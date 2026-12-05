@@ -147,7 +147,20 @@ The adapter exports:
 - `<BoardCanvas>`: the configured `<Excalidraw>` component, loaded on demand, and
   `preloadBoardCanvas()` to start that download early (§12).
 - `CanvasApi`: a narrow typed wrapper over the imperative API. Features use this, not the raw API.
-- Scene helpers: `snapshotScene()`, `applyElements()`, `insertImage()`, `insertElements()`.
+  For the smart layer it has `applyElements(wanted, { undoable })`, which changes the scene to
+  the wanted elements as one undo step or outside the undo history, `isBusy()` (something is
+  being dragged, resized, rotated, drawn or typed), `onPointerDown`/`onPointerUp`,
+  `onScrollChange`, `getSelectedElementIds()` and `showElements(ids, fill)`, which brings
+  elements into view.
+- `applyElements` works out the smallest change (`mergeScene` in `applyElements.ts`): elements
+  that are the same are passed through untouched, changed ones get a new version, new ones are
+  completed by Excalidraw's own `restoreElements`, and ones that are no longer wanted are marked
+  deleted, which is how Excalidraw removes an element.
+- `<BoardCanvas canvasLayer>`: a slot for a layer of the app's own that is drawn over the
+  drawing and under Excalidraw's toolbars. It is rendered as a child of `<Excalidraw>`, takes no
+  pointer input, and gets the same colour filter as the drawing in dark mode. The sheet overlay
+  (§6.2) is the one user.
+- Scene helpers: `snapshotScene()`, `insertImage()`, `insertElements()`.
 - `InitialScene`: a stored draft in the form the canvas opens it. `<BoardCanvas>` takes it as a
   value or a promise, so the canvas can start while storage is still being read.
 - File conversion between stored binaries and Excalidraw's data URLs (`files.ts`). Data URLs never
@@ -308,25 +321,48 @@ type TriyaMeta =
   | { v: 1; kind: "dimension" | "leader" | "revcloud" | "balloon"; role?: string; n?: number };
 ```
 
+The types and the reader that checks them (`readTriyaMeta`) are in `src/core/triyaMeta.ts`, so that
+the pure geometry in `src/core/sheets.ts` can use them. Metadata of an unknown version or kind, or
+with a field missing, reads as "not ours": the element is then an ordinary shape and is left alone.
+
 ### 6.2 Sheets (SHT-1 … SHT-6)
 
 - A sheet is a native `frame` element with `kind: "sheet"`. In plain Excalidraw it is a named frame.
+  Its name is written by the reconciler: "Sheet 2 — A3 landscape".
 - **Units.** One scene unit is 1/96 inch on paper at sheet scale 1. An A3 landscape sheet is
   1587 × 1123 scene units, roughly one screenful, and default 20 px text prints at 15 pt.
 - **Sheet scale.** A sheet frame may be larger than its paper size by a factor *k* ≥ 1. *k* is
   derived from the frame's width, never stored. The PDF maps the frame onto the paper, so content
-  shrinks by 1/*k*. The reconciler forces the frame back to the paper's aspect ratio after a resize.
+  shrinks by 1/*k*. The reconciler forces the frame back to the paper's aspect ratio after a
+  resize, never smaller than the paper and never rotated. The edge or corner that was not dragged
+  stays where it is (D-026).
 - **Order** is `customData.triya.order`, edited through the sheet list panel. It drives
-  "Sheet X of Y" and PDF page order (SHT-4, OUT-2).
+  "Sheet X of Y" and PDF page order (SHT-4, OUT-2). A sheet's number is its rank by `order`;
+  the values themselves are only rewritten when two sheets share one (D-026).
+- **`listSheets(elements)`** in `src/core/sheets.ts` is the one answer to "which sheets are
+  there, in which order, and what is on each": number, name, paper in points, scale, rectangle,
+  the ids of what prints and of what crosses. The sheet list and the overlay use it now; the
+  title strip, the issue preview and the PDF use it later.
 - **What prints** is geometric, not membership-based: every non-deleted element whose bounds
   intersect the sheet rectangle prints, clipped to the rectangle (SHT-3, SHT-6). `frameId` is not
   consulted.
-- **Crossing elements** intersect the rectangle without being contained in it. Frame clipping is
-  turned off on the canvas (`frameRendering.clip = false`), and a transparent overlay canvas above
-  Excalidraw dims the outside part. The same geometry produces the flags in the issue preview.
+- **Crossing elements** intersect the rectangle without being contained in it, with half a unit
+  of tolerance at the edge. Rotated elements are tested as the rotated box they are. Frame
+  clipping is turned off on the canvas (`frameRendering.clip = false`, set again whenever
+  Excalidraw resets it on loading a scene), and a transparent overlay canvas dims the part
+  outside. The overlay is the adapter's canvas layer (§4.2): above the drawing, below the
+  toolbars. It paints a wash of the canvas colour over the box of each crossing element and cuts
+  the sheets out again. The same geometry produces the flags in the issue preview.
 - **Fit** (SHT-5): for each of the ten size/orientation candidates compute
-  *k* = max(1, content ÷ usable area). Pick the smallest *k*, then the smallest paper. Warn when the
-  smallest text would print under 7 pt.
+  *k* = max(1, content ÷ usable area), where the usable area is the paper less a 10 mm margin.
+  Pick the smallest *k*, then the paper family of the last chosen sheet (A sizes, or Letter and
+  Tabloid), then the smallest paper, then the orientation that matches the content. Warn when the
+  smallest text would print under 7 pt. It fits around the selection, or without one around
+  everything that is on no sheet.
+- **Placing** (SHT-1, SHT-2). A new sheet goes to the middle of the view, moved right until it is
+  clear of the other sheets. Shapes that lie wholly inside it and are on no frame yet join it
+  (`frameId`), so they move with it; printing does not depend on that. Removing a sheet from the
+  list removes the frame only: what was on it stays on the canvas.
 
 ### 6.3 Title strip and stamp (TTL-1 … TTL-4)
 
@@ -346,16 +382,27 @@ One pure function:
 
 ```ts
 reconcile(elements, context) → { elements, changed }
-// context: board + project metadata, revisions, author, sheet order
+// context: board + project metadata, revisions, author, and the sheets as last settled
 ```
 
-It regenerates strip and stamp parts, enforces sheet aspect ratios, renumbers balloons and redraws
-revision-cloud scallops. Rules:
+It is a list of rules (`SMART_RULES` in `src/smart/reconcile.ts`), each a pure function from
+elements to elements. Phase 3 has one, the sheet rule: names, paper shape, order. Later phases add
+rules that regenerate strip and stamp parts, renumber balloons and redraw revision-cloud scallops.
+Rules:
 
 - **Idempotent.** Running it on its own output changes nothing. This is a property test.
 - **Runs outside undo history.** Results are applied with `CaptureUpdateAction.NEVER`.
-- **Runs on a settled scene.** Triggered after pointer-up and on metadata changes, never mid-drag.
+- **Runs on a settled scene.** The runner (`src/smart/runner.ts`) looks at the board one task
+  after a change or a pointer-up, and not at all while the pointer is down or `isBusy()` says
+  something is being dragged, resized, drawn or typed. Excalidraw reports pointer-up before it
+  has finished the gesture, hence the task in between. It skips a scene it has already seen.
 - **Never touches user elements** that have no `customData.triya`.
+- **Only the editing window writes.** A read-only window (§5.4) runs the same code to show the
+  sheet list and the overlay, and applies nothing.
+
+The user's own sheet actions (place, reorder, change paper, remove, fit) are pure functions in
+`src/smart/sheetOps.ts` that end with `reconcile`. Each is applied as one undoable step that is
+already in order, so one undo takes it back whole and the reconciler has nothing to add.
 
 ### 6.5 Annotation tools (ANN-1, ANN-2)
 
@@ -594,11 +641,17 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
   before opens it in parallel with the canvas, and a first launch opens it once the blank canvas
   is up.
 - The reconciler and autosave run after pointer-up or on a debounce, never inside pointer-move.
-- The overlay canvas redraws only on scroll, zoom, or a change to a sheet or crossing element.
+- The sheet tools (`src/features/sheets`, with the reconciler) are a chunk of their own, fetched
+  two animation frames after the drawing has been handed to the canvas, which is after its first
+  paint.
+- The overlay canvas redraws only on scroll, zoom, or a change to a sheet or crossing element, at
+  most once per frame, and not at all while nothing crosses a sheet's edge.
 - `bench/` contains a page that mounts bare Excalidraw from the same package. A Playwright check
   compares time-to-interactive canvas between that page and Triya Board's editor and fails when
-  Triya Board is more than 10 % slower. A size budget (`npm run size`) guards the app shell and
-  fails if Excalidraw ever becomes part of it.
+  Triya Board is more than 10 % slower. A second check does the same for a stored board with
+  three sheets and 500 shapes, up to the moment the drawing is on the canvas; plain Excalidraw
+  starts with the same drawing from local storage. A size budget (`npm run size`) guards the app
+  shell and fails if Excalidraw ever becomes part of it.
 - The side-by-side check against excalidraw.com itself is manual, at milestone M4.
 
 ## 13. Build, deploy, environments
@@ -622,5 +675,5 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
 | Sharp PDF images exhaust storage | Phase 7, Phase 8 | Crop at insert, pixel budget, storage meter and limits |
 | iPad canvas input fails the acceptance test | Milestone M4 | Counts as evidence for the fork decision |
 | Safari evicts data of non-installed sites | Phase 8 | `persist()`, firmer reminder and install prompt on iPad |
-| Excalidraw frame behaviour fights the sheet model | Phase 3 | Sheets become plain rectangles with metadata instead of frames; record in DECISIONS.md |
+| Excalidraw frame behaviour fights the sheet model | Phase 3: it does not; native frames are used (D-026) | Sheets become plain rectangles with metadata instead of frames; record in DECISIONS.md |
 | TTF metrics differ from the web fonts | Phase 6 font-metric test | Convert the library's own font files at build time |

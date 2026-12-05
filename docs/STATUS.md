@@ -2,8 +2,8 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 3 — Sheets. Each phase runs in its own session, started once the previous
-phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 3 up.
+**Next:** Phase 4 — Title strip. Each phase runs in its own session, started once the previous
+phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 4 up.
 
 ## Phases
 
@@ -14,7 +14,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 0 | [Foundation](phases/phase-00-foundation.md) | done | [#2](https://github.com/Triya-Labs/Triya-Board/pull/2) | 2026-12-05 |
 | 1 | [Storage core](phases/phase-01-storage-core.md) | done | [#3](https://github.com/Triya-Labs/Triya-Board/pull/3) | 2026-12-05 |
 | 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | done | [#6](https://github.com/Triya-Labs/Triya-Board/pull/6) | 2026-12-05 |
-| 3 | [Sheets](phases/phase-03-sheets.md) | not started | | |
+| 3 | [Sheets](phases/phase-03-sheets.md) | done | [#8](https://github.com/Triya-Labs/Triya-Board/pull/8) | 2026-12-05 |
 | 4 | [Title strip](phases/phase-04-title-strip.md) | not started | | |
 | 5 | [Revisions](phases/phase-05-revisions.md) | not started | | |
 | 6 | [PDF export](phases/phase-06-pdf-export.md) | not started | | |
@@ -77,3 +77,14 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   date when that window is next shown, not while it is in view. (Phase 2)
 - The Trash screen removes an expired item at the next start of the app or the next daily check,
   so an item can be listed as "about to be removed" for up to a day. (Phase 2)
+- A change made in the last half second or so before the page is reloaded or closed can be lost.
+  The autosave waits 500 ms after a change, and the save that is started when the page goes away
+  does not always finish. Seen in a test that placed a sheet and reloaded at once; the autosave
+  itself is from Phase 1. Leaving a board through Home, and handing it to another window, wait
+  for the save and are not affected. (Phase 3)
+- A stored board with a large drawing is on the canvas a little later than the same drawing in
+  plain Excalidraw: with three sheets and 500 shapes about 260 to 290 ms against 240 to 260 ms
+  on a cold start on the development machine. The Phase 2 build was no faster with the same
+  board, so this is the storage read of Phase 1 and not the sheets, whose code is fetched after
+  the first paint. The second PERF-1 check holds it to +10 %. Phase 12 owns the full budgets.
+  (Phase 3)

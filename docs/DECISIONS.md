@@ -387,3 +387,86 @@ a dropped picture still lands on the canvas.
 - **Earlier specs.** `sto-1-persistence` now takes `pasteImage` and `storedRows` from the shared
   helpers instead of its own copies, and `prv-2-offline` gained a test. No assertion was removed
   or loosened.
+
+### D-026 · 2026-12-05 · Sheets and the smart layer
+
+Excalidraw's frames were tried from outside the library before anything was built on them
+(insert, rename, resize, undo, delete, clipping, hit-testing), and they do what a sheet needs. The
+fallback in the risk register, plain rectangles with metadata, is not used, and no fork or patch
+is needed.
+
+- **Sheets are native frames.** A frame can be added through `restoreElements` and `updateScene`,
+  its name can be set from outside, clipping can be switched off (`updateFrameRendering`), and an
+  update with `CaptureUpdateAction.NEVER` stays out of the undo history. A click inside a frame
+  does not select it (its border and name do), so a sheet is not in the way of drawing on it.
+- **Clipping stays off.** `frameRendering.clip` is false from the first scene, and is switched off
+  again whenever Excalidraw turns it on, which it does when it loads a scene. The API hands itself
+  over in Excalidraw's constructor, so the first setting goes in with the initial data and not
+  through the API.
+- **Metadata types live in `src/core/triyaMeta.ts`**, not in `src/smart`: the geometry in
+  `src/core/sheets.ts` reads them and `core` imports nothing from above it.
+- **Order and number.** A sheet's number is its rank by `order`. The reconciler leaves `order`
+  values as they are, gaps included, and renumbers only when two sheets share a value (a pasted
+  copy). That way undoing the removal of a sheet puts it back where it was in the list. The list's
+  own actions write a clean 1…n.
+- **Paper shape after a resize.** The frame goes back to its paper's aspect ratio at the scale of
+  the side that was dragged: the width by default, the height when only the height changed, the
+  larger of the two for a corner. The corner or edge that was not dragged stays where it is. The
+  scale is never under 1 (a sheet cannot be smaller than its paper) and the frame is never
+  rotated. To know what was dragged the runner keeps the sheets' rectangles as it last left them.
+- **A user's sheet action is one undo step.** Place, reorder, change paper, remove and fit are
+  pure functions that end with the reconciler, applied in one undoable update. The reconciler's
+  own corrections (after a resize by hand, a paste, an undo) are applied outside the history.
+- **When the reconciler runs.** One task after a change or pointer-up, never while the pointer is
+  down or Excalidraw reports a drag, resize, rotation, a shape being drawn or text being edited.
+  Excalidraw calls `onPointerUp` before the gesture is over (`isResizing` is still true), which is
+  why the run is put off by a task. Only the window that edits the board applies anything.
+- **Where a new sheet goes.** The middle of the view, moved right in steps until it is clear of
+  the other sheets (80 units apart). The view then shows the whole sheet. The sheet is not
+  selected afterwards: a selection opens Excalidraw's properties panel over the drawing.
+- **Shapes under a new sheet join it.** Shapes wholly inside the new sheet that are on no frame
+  get its `frameId`, whole groups only, so they move when the sheet is moved, as with a frame
+  drawn in Excalidraw. What prints is still decided by geometry alone (ARCHITECTURE §6.2).
+- **Removing a sheet keeps its content.** The frame goes, the shapes stay on the canvas, and undo
+  brings the sheet back with them on it. Nothing a user drew is deleted, so the Trash is not
+  involved. Changing a sheet's paper keeps its top-left corner and its scale.
+- **Fit prefers the paper family in use.** Letter is smaller than A4, and Tabloid smaller than A3,
+  so "the smallest paper" alone would hand Letter to everyone. Among candidates with the same
+  scale, the family of the last chosen sheet wins (A sizes before any choice), then the smaller
+  paper, then the orientation that matches the content. The margin is 10 mm of paper on each
+  side. With a selection the sheet goes around the selection, also when that is on a sheet
+  already; without one, around everything that is on no sheet.
+- **Small text.** The warning counts text elements only, at their font size divided by the
+  sheet's scale, against 7 pt (`MIN_PRINTED_TEXT_PT`). It asks before placing; going on is allowed.
+- **The overlay.** A canvas of the app's own, rendered as a child of `<Excalidraw>` between the
+  drawing and the toolbars (`z-index` 2, as the interactive canvas has; it comes later in the
+  document, so it is on top of it), with `pointer-events: none` and Excalidraw's own dark-mode
+  filter (`--theme-filter`). It washes the box of each crossing element with the canvas colour at
+  65 % and clears the sheets' rectangles again, so what is left dimmed is the part that will not
+  print. It is hidden while something is dragged, and does no work at all while nothing crosses.
+- **Edge tolerance** is half a scene unit: a shape that was snapped to a sheet's edge is inside.
+  Frames are not content, so a sheet never prints on, or crosses, another sheet.
+- **`settings.lastSheet`** remembers the last paper choice (SHT-2). It is an optional addition
+  that older code ignores, so the format generation is unchanged. Changing an existing sheet's
+  paper is not a "last choice".
+- **The sheet tools are a chunk of their own**, fetched two frames after the drawing is handed to
+  the canvas. The app shell is 81.9 kB of its 85 kB budget and does not grow with them.
+- **The adapter is told how to make elements.** `createCanvasApi(api, isGone, tools)` takes
+  Excalidraw's `restoreElements`, `newElementWith` and `CaptureUpdateAction` from the one module
+  that imports the runtime, so `canvasApi.ts` stays testable without it.
+- **Where the controls are.** "Sheet" and "Sheets" on the board bar, and "Add a sheet…", "Fit a
+  sheet around my content" and "Sheets" in the canvas menu, which is also there when the board
+  bar has no room. `prv-1-lockdown.spec.ts` lists the menu's entries and gained these three.
+- **The bench page under the tests.** With the tests' mark set it exposes its API and starts with
+  a drawing left in its local storage. Without the mark it is bare Excalidraw as before.
+- **Performance check with a drawing.** "Time until the canvas accepts input" does not depend on
+  what is on the board, since the canvas never waits for storage (D-020). The check for a board
+  with three sheets and 500 shapes therefore measures until the drawing is on the canvas, against
+  plain Excalidraw starting with the same drawing. On the development machine the ratio was 1.07
+  to 1.13 over several runs, and the Phase 2 build measured the same way was no faster (274 ms
+  against 260 ms for this build, 242 ms for plain Excalidraw): the difference is the storage read,
+  not the sheets. The limit is the same +10 % as for the first check.
+- **Tests wait for what they need.** `andWaitForSave()` can be satisfied by the save of an earlier
+  change, and a reload inside the autosave's 500 ms then loses the last one (STATUS, known
+  issues). The sheet specs wait for the sheets to be in storage. No earlier assertion was removed
+  or loosened; `waitForCanvas()` now also waits for the sheet tools.
