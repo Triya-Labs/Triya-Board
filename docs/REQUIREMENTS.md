@@ -1,0 +1,153 @@
+# Requirement traceability
+
+Every requirement ID in PRD section 4, the phase that delivers it, and how it is verified. The
+wording here is a short reminder only. **The PRD text is what counts.**
+
+Status values: `planned`, `done` (with the test that proves it), `manual` (checked at a gate).
+A phase PR changes `planned` to `done` and fills in "Verified by" with the test file or spec name.
+
+## 4.1 Home and navigation
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| HOME-1 | Home: recent boards, project tree, Quick sketch with shortcut | 2 | planned | |
+| HOME-2 | Quick sketch opens a blank board at once, saved to Unfiled | 1 | planned | |
+| HOME-3 | First launch opens a blank canvas | 1 | planned | |
+| HOME-4 | App icon shortcut "New quick sketch" | 2 | planned | |
+
+## 4.2 Projects, folders, boards
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| ORG-1 | Projects → folders (any depth) → boards | 2 | planned | |
+| ORG-2 | Boards move between folders, projects, Unfiled | 2 | planned | |
+| ORG-3 | Moved board keeps title, number, history; clash warns only | 2, 5 | planned | |
+| ORG-4 | Unfiled is a built-in project (A-B-C, no prefix); boards there can be issued | 1, 2, 5 | planned | |
+
+## 4.3 Canvas and style
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| CAN-1 | Infinite canvas with Excalidraw's tools | 0 | planned | |
+| CAN-2 | Clean style by default, hand-drawn one click away, last style remembered | 1 | planned | |
+| CAN-3 | Dark mode on screen, never in PDFs | 0, 5 | planned | |
+
+## 4.4 Sheets
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| SHT-1 | Sheet frames: A4, A3, A2, Letter, Tabloid; portrait or landscape | 3 | planned | |
+| SHT-2 | First sheet A3 landscape, then last choice | 3 | planned | |
+| SHT-3 | Inside a sheet is issued content; outside never prints | 3, 5 | planned | |
+| SHT-4 | Reorderable sheet list drives "Sheet X of Y" | 3, 4 | planned | |
+| SHT-5 | Fit a sheet around content; warn on very small text | 3 | planned | |
+| SHT-6 | Crossing elements: clipped in PDF, dimmed on canvas, flagged in preview | 3, 5 | planned | |
+
+## 4.5 Title strip and stamp
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| TTL-1 | Locked auto-filled strip: none, minimal, minimal + revision table | 4 | planned | |
+| TTL-2 | Fields; number omitted if blank; project omitted in Unfiled | 4 | planned | |
+| TTL-3 | Author asked once, optional, device only | 4 | planned | |
+| TTL-4 | Compact movable stamp on PDF-background sheets | 7 | planned | |
+
+## 4.6 Document identity
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| DOC-1 | One title, one optional number, one revision sequence per board | 1, 2, 5 | planned | |
+| DOC-2 | Project number prefix; next free number suggested | 2 | planned | |
+| DOC-3 | Duplicate number warns, does not block | 2 | planned | |
+
+## 4.7 Revisions
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| REV-1 | Live draft; issue freezes the whole board | 5 | planned | |
+| REV-2 | Needs a sheet; preview of the generated PDF with crossings flagged | 5, 6 | planned | |
+| REV-3 | Schemes A-B-C, 0-1-2, P1-P2, custom; duplicates blocked | 2, 5 | planned | |
+| REV-4 | Label, date, description; PDF generated and stored at issue | 5 | planned | |
+| REV-5 | Issued content immutable; description editable | 5 | planned | |
+| REV-6 | Withdraw latest only; to Trash 30 days; label freed | 5 | planned | |
+| REV-7 | Old revisions open read-only; stored PDF exportable | 5 | planned | |
+| REV-8 | Restore into this board; open as new board | 5 | planned | |
+| REV-9 | "Draft – changes since Rev X"; DRAFT mark on PDFs | 5 | planned | |
+| REV-10 | Moved board keeps labels and its own sequence | 5 | planned | |
+
+## 4.8 PDF export
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| OUT-1 | Vector where it matches; raster per element otherwise; text always real | 6 | planned | |
+| OUT-2 | One page per sheet, in order, on white | 5 | planned | |
+| OUT-3 | File name and PDF properties from number, revision, title | 5 | planned | |
+| OUT-4 | Casual export for boards without sheets | 6 | planned | |
+| OUT-5 | PDF closely matches the canvas; match wins over vector | 6 | planned | |
+
+## 4.9 PDF page insert
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| IN-1 | Pick a PDF, rendered on device, choose pages from thumbnails | 7 | planned | |
+| IN-2 | Reference image mode (default), centred, 60–70 % of view, in a row | 7 | planned | |
+| IN-3 | Sheet background mode, exact page size, locked background, stamp | 7 | planned | |
+| IN-4 | Dialog remembers last mode | 7 | planned | |
+| IN-5 | Sharp up to A3 and for crops; identical images stored once | 1, 7 | planned | |
+| IN-6 | Draw a region; only it is inserted, sharp | 7 | planned | |
+| IN-7 | A2 and larger whole pages at capped sharpness, with warning | 7 | planned | |
+
+## 4.10 Annotation tools and libraries
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| ANN-1 | Dimension line, leader, revision cloud, numbered balloon | 10 | planned | |
+| ANN-2 | Grid and snap | 10 | planned | |
+| ANN-3 | Custom features are ordinary shapes with metadata | 3, 4, 7, 10 | planned | |
+| LIB-1 | Bundled generic starter library | 11 | planned | |
+| LIB-2 | Personal library; import/export; Excalidraw libraries importable | 11 | planned | |
+
+## 4.11 Storage and backup
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| STO-1 | Browser storage is the single source of truth | 1 | planned | |
+| STO-2 | Optional linked folder with one-way mirror (Chrome, Edge) | 9 | planned | |
+| STO-3 | Backup status always visible; reminder; firmer on iPad | 8, 9 | planned | |
+| STO-4 | Personal library in mirrors and backups | 11 | planned | |
+| STO-5 | Storage meter; warning and critical levels | 8 | planned | |
+| STO-6 | One editor per board; read-only second window; take over | 1 | planned | |
+| STO-7 | Format upgrade keeps old data until the new copy is verified | 1, 12 | planned | |
+
+## 4.12 Export and import
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| EXP-1 | Zip and mirror share one open format | 8, 9 | planned | |
+| EXP-2 | Export at any level | 8 | planned | |
+| EXP-3 | Import always copies, never merges | 8 | planned | |
+| EXP-4 | Boards open sensibly in plain Excalidraw | 3, 4, 8, 10 | planned | |
+| EXP-5 | Plain `.excalidraw` opens as a new board in Unfiled | 2 | planned | |
+| EXP-6 | Paste from excalidraw.com | 2 | planned | |
+
+## 4.13 – 4.16
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| SRCH-1 | Search titles, numbers, canvas text of current drafts | 2 | planned | |
+| TRASH-1 | Deleted items recoverable for 30 days | 2, 5 | planned | |
+| TRASH-2 | Permanent deletion only by emptying Trash or expiry | 2 | planned | |
+| PRV-1 | No user content over the network; removed features | 0 | planned | |
+| PRV-2 | Installable, fully usable offline after first load | 0 | planned | |
+| PRV-3 | Feedback through the user's own email | 12 | planned | |
+| PERF-1 | Never slower than excalidraw.com | 0, 12 | planned | |
+
+## Outside section 4
+
+| Source | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| PRD §2 | Tablet five-flow acceptance test | 12 | planned | M4 on a real iPad |
+| PRD §2 | Phone shows a notice; no phone layout | 0, 12 | planned | |
+| PRD §2 | English only | all | planned | |
+| PRD §8 | MIT licence, open source, self-hostable | 0, 12 | planned | |
+| PRD §9 | Zero unrecoverable data-loss incidents | all | planned | storage, trash and migration tests |
