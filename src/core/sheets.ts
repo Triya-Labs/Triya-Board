@@ -58,12 +58,24 @@ export interface SceneElement extends MetaCarrier {
   readonly points?: readonly (readonly number[])[];
   /** The font size of a text element, in scene units. */
   readonly fontSize?: number;
+  /** Whether the element is locked against selecting and editing. */
+  readonly locked?: boolean;
 }
 
 function paperSizeIn(size: SheetSize, orientation: SheetOrientation, unitsPerMm: number): Size {
   const [short, long] = PORTRAIT_MM[size];
   const [width, height] = orientation === "portrait" ? [short, long] : [long, short];
   return { width: width * unitsPerMm, height: height * unitsPerMm };
+}
+
+/** Millimetres on paper as scene units at sheet scale 1. */
+export function mmToUnits(mm: number): number {
+  return (mm * SCENE_UNITS_PER_INCH) / MM_PER_INCH;
+}
+
+/** Points on paper as scene units at sheet scale 1. */
+export function ptToUnits(points: number): number {
+  return (points * SCENE_UNITS_PER_INCH) / POINTS_PER_INCH;
 }
 
 /** The paper in scene units, which is its size on the canvas at sheet scale 1. */
@@ -480,13 +492,18 @@ export function paperFamily(size: SheetSize): PaperFamily {
  *
  * The family matters because Letter is a little smaller than A4, and Tabloid than A3: without
  * it, someone who works on A-sizes would be handed Letter for every small drawing.
+ *
+ * `bottomMm` is the paper kept free below the content when that is more than the margin: the
+ * room a title strip takes (TTL-1). The content is centred in what is left above it.
  */
 export function fitSheet(
   content: Rect,
   prefer: PaperFamily = "iso",
   marginMm: number = SHEET_FIT_MARGIN_MM,
+  bottomMm: number = marginMm,
 ): FitPlan {
-  const margin = (marginMm * SCENE_UNITS_PER_INCH) / MM_PER_INCH;
+  const margin = mmToUnits(marginMm);
+  const bottom = Math.max(margin, mmToUnits(bottomMm));
   const preferred: SheetOrientation = content.height > content.width ? "portrait" : "landscape";
   /** Lower is better, field by field. */
   type Rank = readonly [scale: number, otherFamily: number, area: number, otherOrientation: number];
@@ -505,7 +522,7 @@ export function fitSheet(
       const scale = Math.max(
         1,
         content.width / (paper.width - 2 * margin),
-        content.height / (paper.height - 2 * margin),
+        content.height / (paper.height - margin - bottom),
       );
       const rank: Rank = [
         scale,
@@ -516,6 +533,8 @@ export function fitSheet(
       if (best && !isBetter(rank, best.rank)) continue;
       const width = paper.width * scale;
       const height = paper.height * scale;
+      // The middle of the room for content: lower margins differ, so it is above the paper's.
+      const roomMiddle = ((margin + paper.height - bottom) / 2) * scale;
       best = {
         rank,
         plan: {
@@ -524,7 +543,7 @@ export function fitSheet(
           scale,
           rect: {
             x: content.x + content.width / 2 - width / 2,
-            y: content.y + content.height / 2 - height / 2,
+            y: content.y + content.height / 2 - roomMiddle,
             width,
             height,
           },

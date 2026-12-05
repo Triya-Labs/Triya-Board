@@ -1,4 +1,6 @@
 import type { StoredElement } from "./model";
+import type { MetaCarrier } from "./triyaMeta";
+import { readTriyaMeta } from "./triyaMeta";
 
 /**
  * Fields of an element that change without the drawing changing: edit counters, timestamps and
@@ -13,16 +15,13 @@ const NOISE_FIELDS: ReadonlySet<string> = new Set([
   "isDeleted",
 ]);
 
+/**
+ * Title strips and stamps are drawn by the app from board data, not by the user (TTL-1): they
+ * are not part of what the user's content is, and their text is not searched.
+ */
 function isGenerated(element: StoredElement): boolean {
-  // Title strips and stamps are drawn by the app from board data, not by the user (Phase 4).
-  const customData = element.customData;
-  if (typeof customData !== "object" || customData === null) return false;
-  const triya = (customData as { triya?: unknown }).triya;
-  return (
-    typeof triya === "object" &&
-    triya !== null &&
-    (triya as { generated?: unknown }).generated === true
-  );
+  const kind = readTriyaMeta(element as MetaCarrier)?.kind;
+  return kind === "titleStrip" || kind === "stamp";
 }
 
 /** JSON with object keys in sorted order, so the same content always gives the same text. */
