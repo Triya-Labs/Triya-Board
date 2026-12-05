@@ -79,9 +79,9 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   so an item can be listed as "about to be removed" for up to a day. (Phase 2)
 - A change made in the last half second or so before the page is reloaded or closed can be lost.
   The autosave waits 500 ms after a change, and the save that is started when the page goes away
-  does not always finish. Seen in a test that placed a sheet and reloaded at once; the autosave
-  itself is from Phase 1. Leaving a board through Home, and handing it to another window, wait
-  for the save and are not affected. (Phase 3)
+  does not always finish. Seen in tests that changed the drawing and reloaded at once; the
+  autosave itself is from Phase 1. Leaving a board through Home, and handing it to another
+  window, wait for the save and are not affected. (Phase 3)
 - A stored board with a large drawing is on the canvas a little later than the same drawing in
   plain Excalidraw: with three sheets and 500 shapes about 260 to 290 ms against 240 to 260 ms
   on a cold start on the development machine. The Phase 2 build was no faster with the same

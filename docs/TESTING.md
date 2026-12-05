@@ -58,9 +58,11 @@ Rules:
   open in storage. On a first launch the canvas is on screen earlier than that
   (`waitForCanvasOnScreen()`), which only the test of that moment needs.
 - A test that changes the drawing and then reloads or leaves wraps the change in
-  `andWaitForSave()`, which waits for the autosave to have written it. After several changes in
-  a row that is not enough: the save it sees may be the one of an earlier change. Wait for what
-  must be in storage instead, as `waitForStoredSheets()` does.
+  `andWaitForSave()`. It waits until the autosave has written once more *and* the stored draft
+  holds the elements the canvas shows, at the versions the canvas has. The count alone is not
+  enough: an action of several steps can have its first step saved while the last is still
+  waiting out the autosave's delay. A test that needs something particular in storage can also
+  wait for exactly that, as `waitForStoredSheets()` does.
 - `openEditor()` and `waitForCanvas()` also wait for the sheet tools, which are fetched after the
   canvas has painted. The canvas menu has all its entries from then on.
 - Sheets are driven through the helpers in `tests/e2e/sheets.ts`. Places on the canvas are given

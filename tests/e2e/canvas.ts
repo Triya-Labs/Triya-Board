@@ -72,8 +72,46 @@ async function saveCount(page: Page): Promise<number> {
 }
 
 /**
+ * Whether the board's stored draft holds exactly the elements the canvas shows now, each at the
+ * version the canvas has. Read from the app's own database, inside the page.
+ */
+async function drawingIsStored(page: Page): Promise<boolean> {
+  const boardId = boardPath(page).replace("/b/", "");
+  return page.evaluate(async (id) => {
+    type Versioned = { id: string; version?: number; isDeleted?: boolean };
+    const listed = (elements: readonly Versioned[]) =>
+      elements
+        .filter((element) => !element.isDeleted)
+        .map((element) => `${element.id}@${element.version}`)
+        .join(" ");
+    const canvas = window.__triyaCanvas;
+    if (!canvas) throw new Error("The canvas test hook is missing");
+    const drawn = listed(canvas.getElements());
+    const open = indexedDB.open("triya-g1");
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      const request = db.transaction("drafts").objectStore("drafts").get(id);
+      const draft = await new Promise<{ elements?: Versioned[] } | undefined>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return listed(draft?.elements ?? []) === drawn;
+    } finally {
+      db.close();
+    }
+  }, boardId);
+}
+
+/**
  * Runs `action`, which must change the drawing, and waits until that change is in storage: the
- * autosave has written at least once more and reports "Saved".
+ * autosave has written at least once more, the stored draft holds what the canvas now shows,
+ * and the autosave reports "Saved".
+ *
+ * The count alone is not enough. An action of several steps can have its first step saved while
+ * the last is still waiting out the autosave's delay, and a reload at that moment loses it.
  */
 export async function andWaitForSave(page: Page, action: () => Promise<void>): Promise<void> {
   const before = await saveCount(page);
@@ -81,6 +119,9 @@ export async function andWaitForSave(page: Page, action: () => Promise<void>): P
   await expect
     .poll(() => saveCount(page), { message: "the draft is saved" })
     .toBeGreaterThan(before);
+  await expect
+    .poll(() => drawingIsStored(page), { message: "the stored draft holds what the canvas shows" })
+    .toBe(true);
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "saved");
 }
 
