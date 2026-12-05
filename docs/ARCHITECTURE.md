@@ -148,6 +148,10 @@ The adapter exports:
   `preloadBoardCanvas()` to start that download early (§12).
 - `CanvasApi`: a narrow typed wrapper over the imperative API. Features use this, not the raw API.
 - Scene helpers: `snapshotScene()`, `applyElements()`, `insertImage()`, `insertElements()`.
+- `InitialScene`: a stored draft in the form the canvas opens it. `<BoardCanvas>` takes it as a
+  value or a promise, so the canvas can start while storage is still being read.
+- File conversion between stored binaries and Excalidraw's data URLs (`files.ts`). Data URLs never
+  leave the adapter.
 - Re-exports of the Excalidraw types the rest of the app needs.
 
 ### 4.3 Privacy lockdown (PRV-1)
@@ -197,6 +201,8 @@ It must not vendor, patch, or monkey-patch the library on its own.
 - Nothing is deleted outside the Trash flow (TRASH-1, TRASH-2).
 - Large binaries are stored once, keyed by content hash (IN-5).
 - On start-up the app calls `navigator.storage.persist()`.
+- Only `src/storage` touches IndexedDB. The rest of the app calls `openStorage()`, which fetches
+  the database code on demand (it is not part of the app shell) and returns the repositories.
 
 ### 5.2 Database
 
@@ -209,7 +215,7 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 | `boards` | `id` | `projectId`, `folderId`, title, number, strip variant, `searchText`, `draftHash`, `issuedHash`, `lastOpenedAt`, timestamps, `trashedAt` |
 | `drafts` | `boardId` | the live draft: elements, persisted app-state subset, referenced file ids |
 | `revisions` | `id` | `boardId`, `seq`, label, date, description, `sceneBlob`, `pdfBlob`, file ids, `pdfEngine`, `trashedAt` |
-| `blobs` | `hash` (SHA-256 hex) | `Blob`, mime type, byte size |
+| `blobs` | `hash` (SHA-256 hex) | the bytes as an `ArrayBuffer` (D-021), mime type, byte size |
 | `trash` | `id` | kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, original location, `trashedAt`, `expiresAt` |
 | `library` | `id` | personal library items |
 | `settings` | `key` | author name, last sheet size, last style, last insert mode, theme, mirror handle, backup bookkeeping |
@@ -217,7 +223,9 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 Notes:
 
 - **Images.** `generateIdForFile` returns the SHA-256 of the file, so an Excalidraw `fileId` *is*
-  the key in `blobs`. A draft and ten revisions that share an image hold one copy.
+  the key in `blobs`. A draft and ten revisions that share an image hold one copy. A draft can be
+  saved before an image's data has arrived; the file is stored by the save that first has it
+  (D-022).
 - **Frozen revisions.** `sceneBlob` is a complete standard `.excalidraw` JSON document without
   embedded file data (file data is re-attached from `blobs` on open and on export). `pdfBlob` is the
   PDF generated at issue time (REV-4). Both are write-once.
@@ -235,6 +243,11 @@ Notes:
 and `updatedAt`. `draftHash` is computed over user content only (generated strip and stamp elements
 are excluded), so "Draft – changes since Rev X" (REV-9) is `draftHash !== issuedHash`.
 
+Excalidraw's `onChange` also fires for things that are not stored, such as the selection. The
+editor compares a cheap fingerprint of what would be stored with the last saved one and writes
+only when it differs, so looking at a board never writes to it. The last save is also flushed when
+the editor unmounts, before the board lock is released.
+
 ### 5.4 One editor per board (STO-6)
 
 Opening a board requests the Web Lock `triya-board:<boardId>` with `ifAvailable`. If it is not
@@ -242,6 +255,10 @@ granted, the board opens in view mode with a "Take over editing here" button. Ta
 message on a `BroadcastChannel`; the current holder flushes, releases the lock and drops to
 read-only; the requester then acquires it. Different boards use different locks, so they can be
 edited side by side.
+
+A take-over waits two seconds for the holder to save and let go and then takes the lock anyway,
+because the holder may be a frozen tab. After a take-over the canvas is reloaded from storage,
+which then holds everything the other window drew.
 
 ### 5.5 Format upgrades (STO-7)
 
@@ -253,7 +270,10 @@ Two kinds of change:
   `triya-g<N>` into `triya-g<N+1>` through a migration function, verifies the copy (record counts
   per table and a hash over every blob key and record id), switches the "current generation"
   pointer, and only then schedules the old database for deletion on the next successful start. If
-  verification fails, the app keeps running on the old generation and shows an error.
+  verification fails, the old generation and the pointer are left untouched, the failed copy is
+  deleted, and the app shows a blocking error instead of opening data in a format it does not
+  expect. The upgrade is tried again on the next start. Data written by a newer version of the
+  app is refused in the same way.
 
 The generation pointer lives in a tiny separate database, `triya-meta`. Phase 1 builds this
 framework and tests it with a synthetic migration, before any real one is needed.
@@ -528,7 +548,10 @@ data of sites that are not installed.
 
 - **Routes.** `/` home, `/b/<boardId>` editor, `/b/<boardId>/r/<revisionId>` read-only revision,
   `/trash`, `/settings`. `/?action=quick-sketch` backs the manifest shortcut (HOME-4).
-- **First launch** goes straight to a blank canvas saved in Unfiled (HOME-3).
+- **First launch** goes straight to a blank canvas saved in Unfiled (HOME-3). The blank canvas is
+  shown before storage is opened; the board is created under an id chosen up front (D-020).
+- **Quick sketch** (HOME-2) is on the home screen, in the canvas menu, and on Alt+N everywhere.
+- **Unknown addresses** lead to `/`. A board address that does not exist says so and links home.
 - **Phone.** A viewport whose shorter side is under 600 CSS px gets a short notice pointing to
   desktop or tablet. No phone layout exists.
 - **Tablet.** Every Triya Board screen works with finger or pencil and no keyboard: targets at
@@ -552,6 +575,10 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
 - Start-up is parallel (D-016): a tiny entry script starts the app shell and the canvas chunk
   together, `index.html` carries preload hints for both, and the canvas is not wrapped in
   `React.lazy`/`<Suspense>`, whose fallback throttle costs about 300 ms.
+- The canvas never waits for storage (D-020). The editor mounts it at once and supplies the stored
+  drawing as a promise. The storage code is a separate chunk; a device that has used the app
+  before opens it in parallel with the canvas, and a first launch opens it once the blank canvas
+  is up.
 - The reconciler and autosave run after pointer-up or on a debounce, never inside pointer-move.
 - The overlay canvas redraws only on scroll, zoom, or a change to a sheet or crossing element.
 - `bench/` contains a page that mounts bare Excalidraw from the same package. A Playwright check

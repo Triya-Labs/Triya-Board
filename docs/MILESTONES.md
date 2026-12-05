@@ -1,12 +1,14 @@
 # Milestone gates
 
-Four points where development pauses for Shubham to check what tests cannot. Each takes about
-15–30 minutes on the live site, https://triya-board.openengtools.com.
+Four points where Shubham checks what tests cannot. Each takes about 15–30 minutes on the live
+site, https://triya-board.openengtools.com, or on a local build while nothing is deployed
+(`npm run build && npm run preview`).
 
 **How a gate works.** The session that finishes the gating phase opens a GitHub issue titled
-"Milestone M<n>" with the checklist below and assigns it to Shubham. Closing the issue (or telling
-Claude "M<n> passed") lets the next phase start. If something fails, comment on the issue or tell
-Claude what you saw; the fix goes in as a small PR and the gate stays open until you are satisfied.
+"Milestone M<n>" with the checklist below and assigns it to Shubham. Since 2026-12-05 development
+does not wait for it (DECISIONS D-002): the next phase starts anyway, and the check can be done
+whenever it suits. Close the issue when it passes. If something fails, comment on the issue or
+tell Claude what you saw; the fix goes in as a small PR of its own.
 
 ---
 

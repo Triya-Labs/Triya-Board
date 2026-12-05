@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
-import { drawShape, elementTypes, interactiveCanvas, openEditor, selectTool } from "./canvas.ts";
-import { expect, test } from "./fixtures.ts";
+import {
+  boardPath,
+  drawShape,
+  elementTypes,
+  interactiveCanvas,
+  openEditor,
+  selectTool,
+  waitForCanvas,
+} from "./canvas.ts";
+import { expect, press, test } from "./fixtures.ts";
 
 /** Resolves once the service worker has installed (everything precached) and is active. */
 async function waitForServiceWorker(page: Page): Promise<void> {
@@ -55,8 +63,18 @@ test.describe("PRV-2: installable and fully usable offline after first load", ()
     await waitForServiceWorker(page);
     await context.setOffline(true);
 
+    // An address the server has no file for is answered by the app itself, from the cache.
     await page.goto("/some/future/route");
-    await expect(interactiveCanvas(page)).toBeVisible();
+    await expect(page.getByTestId("home")).toBeVisible();
+    await expect(page.getByTestId("board-link")).toHaveCount(1);
+
+    // And so is the address of a board.
+    await press(page, page.getByTestId("board-link"));
+    await waitForCanvas(page);
+    const board = boardPath(page);
+    await page.goto(board);
+    await waitForCanvas(page);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   });
 
   test("the service worker precaches every build output, fonts and lazy chunks included", async ({

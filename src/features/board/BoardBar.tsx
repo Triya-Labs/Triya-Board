@@ -1,0 +1,96 @@
+import "./BoardBar.css";
+import { Link } from "wouter";
+import type { StyleMode } from "@/core/style";
+
+export type SaveStatus = "saved" | "saving" | "error";
+
+export interface BoardBarProps {
+  readonly title: string;
+  readonly readOnly: boolean;
+  readonly saveStatus: SaveStatus;
+  /** How many times the draft has been written since the board was opened. For tests. */
+  readonly saveCount: number;
+  readonly styleMode: StyleMode;
+  readonly onRename: () => void;
+  readonly onToggleStyle: () => void;
+}
+
+const SAVE_LABEL: Record<SaveStatus, string> = {
+  saved: "Saved",
+  saving: "Saving…",
+  error: "Not saved",
+};
+
+/**
+ * Triya Board's own controls on the canvas: the way home, the board's title, whether the drawing
+ * is saved, and the drawing style (CAN-2). It sits in the canvas's bottom bar, the one place
+ * Excalidraw leaves free on a portrait tablet. Every action here is in the canvas menu too.
+ */
+export function BoardBar({
+  title,
+  readOnly,
+  saveStatus,
+  saveCount,
+  styleMode,
+  onRename,
+  onToggleStyle,
+}: BoardBarProps) {
+  const handDrawn = styleMode === "hand-drawn";
+  return (
+    <div className="tb-board-bar" data-testid="board-bar">
+      <Link href="/" className="tb-board-bar__control" aria-label="Home" data-testid="board-home">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <title>Home</title>
+          <path
+            d="M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </Link>
+      <button
+        type="button"
+        className="tb-board-bar__control tb-board-bar__title"
+        data-testid="board-title"
+        aria-label={`Board title: ${title}. Rename`}
+        disabled={readOnly}
+        onClick={onRename}
+      >
+        <span>{title}</span>
+      </button>
+      {readOnly ? (
+        <span className="tb-board-bar__status" data-testid="save-status" data-state="read-only">
+          Read-only
+        </span>
+      ) : (
+        <span
+          className="tb-board-bar__status"
+          role="status"
+          data-testid="save-status"
+          data-state={saveStatus}
+          data-save-count={saveCount}
+        >
+          {SAVE_LABEL[saveStatus]}
+        </span>
+      )}
+      <button
+        type="button"
+        className="tb-board-bar__control"
+        data-testid="style-toggle"
+        data-style={styleMode}
+        aria-pressed={handDrawn}
+        aria-label={
+          handDrawn
+            ? "Drawing style: hand-drawn. Switch to clean"
+            : "Drawing style: clean. Switch to hand-drawn"
+        }
+        disabled={readOnly}
+        onClick={onToggleStyle}
+      >
+        {handDrawn ? "Hand-drawn" : "Clean"}
+      </button>
+    </div>
+  );
+}

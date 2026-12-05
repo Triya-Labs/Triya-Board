@@ -19,6 +19,12 @@ test.describe("PRD §2: phones get a notice, not the app", () => {
     // Excalidraw is never downloaded on a phone.
     await page.waitForLoadState("networkidle");
     expect(scripts.filter((url) => /ExcalidrawCanvas/.test(url))).toEqual([]);
+    // Nor is the storage layer, and no database is created.
+    expect(scripts.filter((url) => /storageRuntime/.test(url))).toEqual([]);
+    const databases = await page.evaluate(async () =>
+      (await indexedDB.databases()).map((database) => database.name),
+    );
+    expect(databases.filter((name) => name?.startsWith("triya-"))).toEqual([]);
   });
 
   test("a phone held sideways still gets the notice", async ({ page }) => {

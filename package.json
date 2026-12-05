@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
+    "dexie": "4.4.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "wouter": "3.13.0",
@@ -38,6 +39,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "fake-indexeddb": "6.2.9",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vite-plugin-pwa": "2.0.0",

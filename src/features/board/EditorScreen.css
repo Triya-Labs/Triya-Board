@@ -19,3 +19,26 @@
 .tb-editor__message p {
   margin: 0;
 }
+
+/* Shown over the top of the canvas, where Excalidraw has no toolbar in view mode (STO-6). */
+.tb-read-only {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 144px);
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+  transform: translateX(-50%);
+}

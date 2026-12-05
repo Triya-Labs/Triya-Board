@@ -29,3 +29,19 @@ export const SERVICE_WORKER_DELAY_AFTER_STARTUP_MS = 1_000;
  * finished this long after the app shell has mounted.
  */
 export const STARTUP_SETTLE_FALLBACK_MS = 8_000;
+
+/** How long the canvas must be quiet before the draft is saved (ARCHITECTURE §5.3). */
+export const AUTOSAVE_DEBOUNCE_MS = 500;
+
+/**
+ * How long "Take over editing here" waits for the window that is editing to save and let go,
+ * before it takes the board anyway (STO-6). A window the browser has frozen in the background
+ * cannot answer, and it saved when it was hidden.
+ */
+export const TAKE_OVER_WAIT_MS = 2_000;
+
+/**
+ * A window that finds its board locked looks once more after this long before it settles for
+ * read-only: the lock of a window that is just closing takes a moment to clear.
+ */
+export const LOCK_RETRY_DELAY_MS = 60;

@@ -3,8 +3,14 @@
 This is the protocol for building Triya Board phase by phase with little supervision. It assumes a
 fresh Claude session that knows nothing except what is in this repository.
 
-Standing decision by Shubham (2026-12-05): **phase PRs auto-merge when required checks pass, and
-development pauses at the milestone gates M1–M4.**
+Standing decisions by Shubham (2026-12-05, DECISIONS D-002):
+
+- **Phase PRs auto-merge when required checks pass.** Never merge by hand or past a failing check.
+- **The milestone gates M1–M4 do not pause development.** The gate issue is opened with its
+  checklist and the next phase starts anyway.
+- **A missing or skipped deploy does not hold up a phase.**
+- **One phase, one session.** A session finishes its phase through merge and stops. The next
+  phase starts in a new session.
 
 ## 1. Start of session
 
@@ -19,9 +25,8 @@ Read, in this order:
 Then check three things before writing code:
 
 - **Previous phase merged?** Its PR is merged into `main` and `main` is green.
-- **Gate passed?** If STATUS.md shows a gate between the previous phase and this one, the gate issue
-  on GitHub must be closed by Shubham, or Shubham must have said in the conversation that it
-  passed. If neither, stop and tell Shubham the gate is waiting. Do not start the phase.
+- **Gate open?** A gate that is still `waiting` in STATUS.md does not stop the phase. Read its
+  issue: if Shubham reported a problem there, fix it first in a small PR of its own.
 - **Clean start.** `npm ci && npm run check` passes on `main` (from Phase 1 onward).
 
 ## 2. During the phase
@@ -46,8 +51,13 @@ Then check three things before writing code:
 5. Open the PR using the template. Enable auto-merge (squash).
 6. If the phase ends at a gate: open an issue from the "Milestone gate" template, paste the
    checklist from MILESTONES.md, assign it to `shubhs650`, label it `milestone-gate` (create the
-   label if it does not exist), and set the gate to "waiting" in STATUS.md.
-7. Watch CI. Fix real failures. When the PR has merged, confirm the production deploy succeeded.
+   label if it does not exist), and set the gate to "waiting" in STATUS.md. Do not wait for it.
+7. Watch CI. Fix real failures. When the PR has merged, confirm that `main` is green. The deploy
+   reports "skipped: secrets not configured" until the Cloudflare secrets are set, which is fine.
+8. Stop. Do not start the next phase in the same session.
+
+Enable auto-merge only after the last push: a push to the branch turns auto-merge off again, and
+it cannot be turned back on once the checks have already passed.
 
 ## 4. When to stop and ask
 

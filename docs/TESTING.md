@@ -52,6 +52,13 @@ Rules:
   Excalidraw's properties panel covers the left quarter while a tool is active.
 - Tests read the canvas through `window.__triyaCanvas`, which the app exposes only when the
   fixture has set `window.__TRIYA_E2E__`.
+- `openEditor()` and `waitForCanvas()` return when the canvas shows its board *and* the board is
+  open in storage. On a first launch the canvas is on screen earlier than that
+  (`waitForCanvasOnScreen()`), which only the test of that moment needs.
+- A test that changes the drawing and then reloads or leaves wraps the change in
+  `andWaitForSave()`, which waits for the autosave to have written it.
+- Storage is inspected through the app's own database from inside the page, never changed behind
+  the app's back.
 - Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 
 ### Egress (PRV-1)

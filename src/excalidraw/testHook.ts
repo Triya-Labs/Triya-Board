@@ -18,3 +18,10 @@ export function exposeCanvasToTests(canvas: CanvasApi): void {
     window.__triyaCanvas = canvas;
   }
 }
+
+/** Takes the canvas away from the tests again once it has left the screen. */
+export function hideCanvasFromTests(canvas: CanvasApi | undefined): void {
+  if (canvas !== undefined && window.__triyaCanvas === canvas) {
+    window.__triyaCanvas = undefined;
+  }
+}

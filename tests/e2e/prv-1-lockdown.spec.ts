@@ -17,6 +17,10 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       (text) => text.split("\n")[0]?.trim() ?? "",
     );
     expect(labels.filter((label) => label !== "")).toEqual([
+      "Home",
+      "Quick sketch",
+      "Rename board…",
+      "Hand-drawn style",
       "Dark mode",
       "Export image...",
       "Find on canvas",

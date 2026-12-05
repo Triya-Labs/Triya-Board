@@ -80,3 +80,41 @@ body {
   outline: 3px solid var(--tb-accent);
   outline-offset: 2px;
 }
+
+/* A full-screen message: loading, not found, storage trouble. */
+.tb-message {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--tb-text-muted);
+  text-align: center;
+}
+
+.tb-message h1 {
+  margin: 0;
+  color: var(--tb-text);
+  font-size: 1.25rem;
+}
+
+.tb-message p {
+  max-width: 46ch;
+  margin: 0;
+}
+
+.tb-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+a.tb-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
