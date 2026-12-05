@@ -2,7 +2,7 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 1 — Storage core. Starts when the Phase 0 pull request has merged and `main` is green.
+**Next:** Phase 1 — Storage core, in progress.
 
 ## Phases
 
@@ -11,7 +11,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | # | Phase | Status | PR | Merged |
 | --- | --- | --- | --- | --- |
 | 0 | [Foundation](phases/phase-00-foundation.md) | done | [#2](https://github.com/Triya-Labs/Triya-Board/pull/2) | 2026-12-05 |
-| 1 | [Storage core](phases/phase-01-storage-core.md) | not started | | |
+| 1 | [Storage core](phases/phase-01-storage-core.md) | in progress | | |
 | 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | not started | | |
 | 3 | [Sheets](phases/phase-03-sheets.md) | not started | | |
 | 4 | [Title strip](phases/phase-04-title-strip.md) | not started | | |
