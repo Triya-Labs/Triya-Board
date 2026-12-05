@@ -470,3 +470,21 @@ is needed.
   change, and a reload inside the autosave's 500 ms then loses the last one (STATUS, known
   issues). The sheet specs wait for the sheets to be in storage. No earlier assertion was removed
   or loosened; `waitForCanvas()` now also waits for the sheet tools.
+
+### D-027 · 2026-12-05 · A save records what it wrote, not what the canvas shows afterwards
+
+Found after Phase 3 merged, when `main` ran the suite again and `sto-1-persistence` failed once on
+WebKit.
+
+- **The bug (from Phase 1).** After writing a draft, the saver looked at the canvas again and
+  took *that* as "what is stored". A change made while the write was under way (text finished,
+  another shape, an image's data arriving) was thereby marked as saved without having been
+  written, and the next autosave found nothing to do. The change stayed unsaved until the drawing
+  was changed again. `createDraftSaver` now records the fingerprint of the snapshot it wrote.
+  For a canvas that did not change during the write the two are the same, so nothing else
+  changes. Two unit tests in `draftSaver.test.ts` fail without the fix.
+- **The test's own race.** `andWaitForSave()` waited for "one more save" and "Saved". With an
+  action of several steps, the first step's save satisfied it, and the reload that followed came
+  inside the autosave's delay for the last step (STATUS, known issues). It now also waits until
+  the stored draft holds what the canvas shows. This is a stricter wait; no assertion changed.
+  Repeated 60 times on WebKit: 6 to 8 failures before, none after.

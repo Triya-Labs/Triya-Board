@@ -120,8 +120,11 @@ export function createDraftSaver(options: DraftSaverOptions): () => Promise<Save
         for (const id of held) stored.add(id);
       }
     }
-    // Taken again after the write: the files just stored are no longer "wanted".
-    lastSaved = inspect(canvas, stored)?.fingerprint ?? current.fingerprint;
+    // What is stored now is what the canvas showed when this save began, and nothing later. The
+    // canvas may have changed while the write was under way: text finished, another shape, an
+    // image's data arriving. Looking at it again here would mark that change as saved without
+    // its ever having been written, and the next save would find "nothing changed".
+    lastSaved = current.fingerprint;
     primed = true;
     return { kind: "saved", appState: current.snapshot.appState };
   };

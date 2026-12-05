@@ -120,6 +120,66 @@ describe("createDraftSaver", () => {
     expect((await db.drafts.get(board.id))?.savedAt).toBe(savedAt);
   });
 
+  it("saves a change that was made while the save before it was being written", async () => {
+    const { storage } = await open();
+    const board = await storage.boards.create();
+    const { canvas, state } = fakeCanvas();
+    // `onWriting` is called when a save has taken its picture of the canvas and starts to write.
+    let whileWriting: (() => void) | undefined;
+    const save = createDraftSaver({
+      storage,
+      boardId: board.id,
+      canvas,
+      onWriting: () => {
+        whileWriting?.();
+        whileWriting = undefined;
+      },
+    });
+
+    state.elements = [rectangle("r")];
+    // A second shape is finished while the first is on its way into storage.
+    whileWriting = () => {
+      state.elements = [rectangle("r"), rectangle("s")];
+    };
+    expect((await save()).kind).toBe("saved");
+    expect((await storage.drafts.get(board.id))?.elements).toEqual([rectangle("r")]);
+
+    // The next save must write it: it has never been stored.
+    expect((await save()).kind).toBe("saved");
+    expect((await storage.drafts.get(board.id))?.elements).toEqual([
+      rectangle("r"),
+      rectangle("s"),
+    ]);
+    expect(await save()).toEqual({ kind: "unchanged" });
+  });
+
+  it("stores an image whose data arrived while a save was being written", async () => {
+    const { storage, db } = await open();
+    const board = await storage.boards.create();
+    const { canvas, state } = fakeCanvas();
+    let whileWriting: (() => void) | undefined;
+    const save = createDraftSaver({
+      storage,
+      boardId: board.id,
+      canvas,
+      onWriting: () => {
+        whileWriting?.();
+        whileWriting = undefined;
+      },
+    });
+
+    state.elements = [image("i", "file-1")];
+    whileWriting = () => {
+      state.files["file-1"] = "picture";
+    };
+    expect((await save()).kind).toBe("saved");
+    expect(await db.blobs.count()).toBe(0);
+
+    expect((await save()).kind).toBe("saved");
+    expect(await db.blobs.count()).toBe(1);
+    expect(await save()).toEqual({ kind: "unchanged" });
+  });
+
   it("never saves a canvas that has left the screen", async () => {
     const { storage } = await open();
     const board = await storage.boards.create();
