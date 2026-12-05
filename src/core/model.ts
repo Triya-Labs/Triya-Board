@@ -24,6 +24,8 @@ export interface ProjectRecord {
   /** Prefix for document numbers. Empty for none (DOC-2). */
   readonly numberPrefix: string;
   readonly revisionScheme: RevisionScheme;
+  /** The labels of the "custom" scheme, in order. Absent for the other schemes (REV-3). */
+  readonly customRevisionLabels?: readonly string[];
   readonly defaultStripVariant: StripVariant;
   readonly createdAt: number;
   readonly updatedAt: number;
@@ -115,6 +117,47 @@ export interface PersistedAppState {
 }
 
 /**
+ * What a Trash entry can stand for (TRASH-1). `draft` and `revision` arrive with revisions
+ * (Phase 5) and `libraryItem` with the library (Phase 11).
+ */
+export type TrashKind = "project" | "folder" | "board" | "draft" | "revision" | "libraryItem";
+
+/** Where a deleted item was, so that it can be put back (ARCHITECTURE §7.5). */
+export interface TrashOrigin {
+  readonly projectId: string;
+  /** The folder it sat in, or null at the root of the project. Null for a project. */
+  readonly parentId: string | null;
+  /** The place in words, for the Trash screen: "Pump Station / Sketches". */
+  readonly path: string;
+}
+
+/**
+ * One deletion. Deleting a folder or a project is one entry that names everything that went
+ * with it, so the whole subtree is restored, or removed for good, as a unit.
+ */
+export interface TrashRecord {
+  readonly id: string;
+  /** A `TrashKind`. Kept open: an entry written by a newer version is shown, not understood. */
+  readonly kind: string;
+  /** The id of the deleted item itself. */
+  readonly targetId: string;
+  /** What the item was called when it was deleted. */
+  readonly label: string;
+  readonly origin: TrashOrigin;
+  /** Every record that went to the Trash with this entry, the item itself included. */
+  readonly members: TrashMembers;
+  readonly trashedAt: number;
+  /** When the entry is removed for good unless it is restored first. */
+  readonly expiresAt: number;
+}
+
+export interface TrashMembers {
+  readonly projectIds: readonly string[];
+  readonly folderIds: readonly string[];
+  readonly boardIds: readonly string[];
+}
+
+/**
  * A binary stored once, under a key derived from its content (IN-5).
  *
  * The bytes are kept as an ArrayBuffer, not as a Blob: WebKit cannot put a Blob or File into
@@ -147,6 +190,8 @@ export interface SettingsMap {
   readonly lastStyle: "clean" | "hand-drawn";
   /** The screen theme chosen last (CAN-3). */
   readonly theme: "light" | "dark";
+  /** Projects and folders the user has folded shut in the project tree (HOME-1). */
+  readonly collapsedTreeNodes: readonly string[];
 }
 
 export interface SettingRecord {

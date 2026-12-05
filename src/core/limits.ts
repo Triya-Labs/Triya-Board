@@ -45,3 +45,32 @@ export const TAKE_OVER_WAIT_MS = 2_000;
  * read-only: the lock of a window that is just closing takes a moment to clear.
  */
 export const LOCK_RETRY_DELAY_MS = 60;
+
+const DAY_MS = 24 * 60 * 60 * 1_000;
+
+/** How long a deleted item stays in the Trash before it is removed for good (TRASH-1). */
+export const TRASH_RETENTION_DAYS = 30;
+export const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * DAY_MS;
+
+/** How often an open app looks for expired Trash items, after the check at start-up (TRASH-2). */
+export const TRASH_EXPIRY_CHECK_INTERVAL_MS = DAY_MS;
+
+/** How many boards the home screen lists under "Recent" (HOME-1). */
+export const RECENT_BOARDS_SHOWN = 8;
+
+/** A suggested document number has at least this many digits: SK-001 (DOC-2). */
+export const NUMBER_MIN_DIGITS = 3;
+
+/** Longest name or title of a board, folder or project, and longest document number. */
+export const NAME_MAX_LENGTH = 120;
+export const NUMBER_MAX_LENGTH = 40;
+
+/** The project tree indents this many levels; deeper folders stay at the last indent (ORG-1). */
+export const TREE_MAX_INDENT_LEVELS = 8;
+
+/** Search shows at most this many boards, and this much canvas text around a match (SRCH-1). */
+export const SEARCH_MAX_RESULTS = 100;
+export const SEARCH_SNIPPET_CHARS = 80;
+
+/** The largest `.excalidraw` file the app will try to open (EXP-5). */
+export const MAX_OPEN_FILE_BYTES = 200 * 1024 * 1024;
