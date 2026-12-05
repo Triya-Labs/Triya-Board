@@ -27,6 +27,8 @@
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
     "dexie": "4.4.7",
+    "jspdf": "4.2.1",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "wouter": "3.13.0",

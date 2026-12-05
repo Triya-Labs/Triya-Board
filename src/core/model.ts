@@ -117,8 +117,50 @@ export interface PersistedAppState {
 }
 
 /**
- * What a Trash entry can stand for (TRASH-1). `draft` and `revision` arrive with revisions
- * (Phase 5) and `libraryItem` with the library (Phase 11).
+ * One issued revision of a board (REV-1, REV-4, ARCHITECTURE §5.2). Everything but the
+ * description is written once, at issue, and never changed (REV-5).
+ */
+export interface RevisionRecord {
+  readonly id: string;
+  readonly boardId: string;
+  /** The revision's place in the board's sequence, from 1. A later revision has a higher one. */
+  readonly seq: number;
+  readonly label: string;
+  /**
+   * The date of issue as the user gave it, `YYYY-MM-DD`. A calendar date, not a moment: it does
+   * not shift with the time zone the board is opened in.
+   */
+  readonly date: string;
+  /** The one thing that can be corrected after issue (REV-5). */
+  readonly description: string;
+  /**
+   * Key in the blob store of the frozen board: a standard `.excalidraw` document that holds
+   * every element, scratch space included, and no image data (that is under `fileIds`).
+   */
+  readonly sceneBlob: string;
+  /** Key in the blob store of the PDF generated at issue. Never regenerated. */
+  readonly pdfBlob: string;
+  /** Ids of the images the frozen board uses. Each is a key in the blob store. */
+  readonly fileIds: readonly string[];
+  /** Which engine made the PDF: `raster-1` from Phase 5, `vector-1` from Phase 6. */
+  readonly pdfEngine: string;
+  /** The file name the PDF was given at issue, from number, revision and title (OUT-3). */
+  readonly pdfFileName: string;
+  /**
+   * The draft hash of the frozen content. While this revision is the board's latest it is the
+   * board's `issuedHash`; it is kept here so that withdrawing a later revision can fall back
+   * to it (REV-6, REV-9).
+   */
+  readonly contentHash: string;
+  /** When the revision was stored. */
+  readonly issuedAt: number;
+  /** When the revision was withdrawn to the Trash, or null (REV-6). */
+  readonly trashedAt: number | null;
+}
+
+/**
+ * What a Trash entry can stand for (TRASH-1). `draft` and `revision` are replaced drafts and
+ * withdrawn revisions (Phase 5); `libraryItem` arrives with the library (Phase 11).
  */
 export type TrashKind = "project" | "folder" | "board" | "draft" | "revision" | "libraryItem";
 
@@ -149,12 +191,27 @@ export interface TrashRecord {
   readonly trashedAt: number;
   /** When the entry is removed for good unless it is restored first. */
   readonly expiresAt: number;
+  /**
+   * For a `draft` entry: the draft that was replaced (REV-8). A board has one draft, so the
+   * replaced one has no place of its own and is kept here, whole. Its images stay in the blob
+   * store for as long as this entry exists.
+   */
+  readonly draft?: TrashedDraft;
 }
 
 export interface TrashMembers {
   readonly projectIds: readonly string[];
   readonly folderIds: readonly string[];
   readonly boardIds: readonly string[];
+  /** The withdrawn revision of a `revision` entry (REV-6). Absent on other entries. */
+  readonly revisionIds?: readonly string[];
+}
+
+/** A draft that was replaced by a restored revision, as the Trash keeps it (REV-8). */
+export interface TrashedDraft extends DraftRecord {
+  /** The board's `draftHash` and `searchText` for this draft, put back with it. */
+  readonly draftHash: string;
+  readonly searchText: string;
 }
 
 /**

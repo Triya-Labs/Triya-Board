@@ -45,9 +45,12 @@ function isElement(value: unknown): value is StoredElement {
 
 /**
  * Parses the text of a `.excalidraw` file. Throws `ExcalidrawFileError` for anything that is not
- * one; the caller then creates nothing.
+ * one; the caller then creates nothing. `keepView` keeps the place the view was scrolled to.
  */
-export function parseExcalidrawFile(text: string): ParsedExcalidrawFile {
+export function parseExcalidrawFile(
+  text: string,
+  options: { readonly keepView?: boolean } = {},
+): ParsedExcalidrawFile {
   let document: unknown;
   try {
     document = JSON.parse(text);
@@ -72,13 +75,10 @@ export function parseExcalidrawFile(text: string): ParsedExcalidrawFile {
   const elements = document.elements.filter((element) => element.isDeleted !== true);
 
   // Where the view was scrolled to belongs to another screen. Without it the board opens centred
-  // on its content.
-  const {
-    scrollX: _x,
-    scrollY: _y,
-    zoom: _zoom,
-    ...appState
-  } = pickPersistedAppState(isRecord(document.appState) ? document.appState : {});
+  // on its content. A file the app wrote itself (a frozen revision) keeps its view.
+  const saved = pickPersistedAppState(isRecord(document.appState) ? document.appState : {});
+  const { scrollX: _x, scrollY: _y, zoom: _zoom, ...withoutView } = saved;
+  const appState = options.keepView === true ? saved : withoutView;
 
   const files: EmbeddedFile[] = [];
   const embedded = isRecord(document.files) ? document.files : {};
@@ -100,4 +100,26 @@ export function titleFromFileName(fileName: string): string {
   const base = fileName.replace(/^.*[\\/]/, "").replace(/(\.excalidraw)?(\.json|\.txt)?$/i, "");
   const title = base.replace(/\s+/g, " ").trim().slice(0, NAME_MAX_LENGTH).trim();
   return title === "" ? DEFAULT_BOARD_TITLE : title;
+}
+
+/** What a `.excalidraw` file says made it. A name, not an address anything is fetched from. */
+export const EXCALIDRAW_FILE_SOURCE = "https://triya-board.openengtools.com";
+
+/**
+ * A drawing as the text of a standard `.excalidraw` file, without image data: the form a frozen
+ * revision is kept in (ARCHITECTURE §5.2). The images are stored once, in the blob store, and
+ * are attached again when the revision is opened or exported.
+ */
+export function serialiseExcalidrawFile(scene: {
+  readonly elements: readonly StoredElement[];
+  readonly appState: PersistedAppState;
+}): string {
+  return JSON.stringify({
+    type: "excalidraw",
+    version: 2,
+    source: EXCALIDRAW_FILE_SOURCE,
+    elements: scene.elements.filter((element) => element.isDeleted !== true),
+    appState: pickPersistedAppState(scene.appState as Readonly<Record<string, unknown>>),
+    files: {},
+  });
 }

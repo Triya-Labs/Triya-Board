@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { SchemeSettings } from "./revisions";
 import {
+  inIssueOrder,
   isDuplicateLabel,
+  isRevisionDate,
   isRevisionScheme,
   labelAt,
+  labelProblem,
+  latestRevision,
   lettersAt,
   lettersIndex,
   nextLabel,
+  nextSeq,
+  normaliseDescription,
+  normaliseLabel,
   parseCustomLabels,
   REVISION_SCHEMES,
+  withdrawnRestoreProblem,
 } from "./revisions";
 
 const letters: SchemeSettings = { scheme: "letters" };
@@ -162,5 +170,66 @@ describe("typing a custom list", () => {
     expect(parseCustomLabels("T1\nT2\n\nT3,")).toEqual(["T1", "T2", "T3"]);
     expect(parseCustomLabels("A, a, B,  For   tender ")).toEqual(["A", "B", "For tender"]);
     expect(parseCustomLabels("  ,, ")).toEqual([]);
+  });
+});
+
+describe("what a revision records (REV-4)", () => {
+  it("keeps a label trimmed and on one line", () => {
+    expect(normaliseLabel("  b ")).toBe("b");
+    expect(normaliseLabel("Issued  for\nreview")).toBe("Issued for review");
+    expect(normaliseLabel("x".repeat(100))).toHaveLength(40);
+  });
+
+  it("keeps a description trimmed and on one line", () => {
+    expect(normaliseDescription("  Issued for\n comment ")).toBe("Issued for comment");
+    expect(normaliseDescription("x".repeat(1000))).toHaveLength(300);
+  });
+
+  it("takes a date as YYYY-MM-DD and only a day that exists", () => {
+    expect(isRevisionDate("2026-12-05")).toBe(true);
+    expect(isRevisionDate("2028-02-29")).toBe(true);
+    expect(isRevisionDate("2026-02-29")).toBe(false);
+    expect(isRevisionDate("2026-13-01")).toBe(false);
+    expect(isRevisionDate("5.12.2026")).toBe(false);
+    expect(isRevisionDate("2026-12-05T10:00:00Z")).toBe(false);
+    expect(isRevisionDate("")).toBe(false);
+  });
+
+  it("says what is wrong with a label, in words", () => {
+    expect(labelProblem("C", ["A", "B"])).toBeNull();
+    expect(labelProblem("   ", ["A"])).toMatch(/Give the revision a label/);
+    expect(labelProblem(" b ", ["A", "B"])).toBe(
+      "This board already has a Rev b. Choose another label.",
+    );
+  });
+});
+
+describe("a board's sequence", () => {
+  const a = { seq: 1, label: "A" };
+  const b = { seq: 2, label: "B" };
+  const c = { seq: 3, label: "C" };
+
+  it("is ordered by when each revision was issued", () => {
+    expect(inIssueOrder([c, a, b])).toEqual([a, b, c]);
+    expect(latestRevision([b, c, a])).toBe(c);
+    expect(latestRevision([])).toBeUndefined();
+  });
+
+  it("gives the next revision the place after the latest", () => {
+    expect(nextSeq([])).toBe(1);
+    expect(nextSeq([a, b])).toBe(3);
+    // After a withdrawal the place is taken again.
+    expect(nextSeq([a])).toBe(2);
+  });
+
+  it("lets a withdrawn revision back only as the latest and with a free label (REV-6)", () => {
+    expect(withdrawnRestoreProblem(b, [a])).toBeNull();
+    expect(withdrawnRestoreProblem(a, [])).toBeNull();
+    // B was withdrawn and a new B issued since.
+    expect(withdrawnRestoreProblem(b, [a, { seq: 2, label: "b" }])).toMatch(/new Rev B/);
+    // B was withdrawn and C issued since.
+    expect(withdrawnRestoreProblem(b, [a, { seq: 2, label: "C" }])).toMatch(
+      /later revision, Rev C/,
+    );
   });
 });

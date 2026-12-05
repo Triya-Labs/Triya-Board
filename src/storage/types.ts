@@ -5,6 +5,7 @@ import type {
   FolderRecord,
   PersistedAppState,
   ProjectRecord,
+  RevisionRecord,
   RevisionScheme,
   SettingsMap,
   StoredElement,
@@ -25,6 +26,7 @@ export interface Storage {
   readonly folders: FoldersRepository;
   readonly boards: BoardsRepository;
   readonly drafts: DraftsRepository;
+  readonly revisions: RevisionsRepository;
   readonly blobs: BlobsRepository;
   readonly trash: TrashRepository;
   readonly settings: SettingsRepository;
@@ -178,6 +180,8 @@ export interface DraftToSave {
 
 /** A draft as it was just saved. */
 export interface SavedDraft extends DraftRecord {
+  /** The board's draft hash after this save: what "changes since Rev X" is told by (REV-9). */
+  readonly draftHash: string;
   /**
    * Files the elements use that are not in the blob store after this save: they were not stored
    * before and were not supplied. A caller that holds one of them supplies it with another save.
@@ -195,6 +199,95 @@ export interface DraftsRepository {
    * in the Trash up to date instead of losing what is drawn there.
    */
   save(draft: DraftToSave): Promise<SavedDraft>;
+}
+
+/** Everything that is frozen when a revision is issued (REV-1, REV-4). */
+export interface RevisionToIssue {
+  readonly boardId: string;
+  /** Must not be blank, and not a label the board already has (REV-3). */
+  readonly label: string;
+  /** `YYYY-MM-DD` */
+  readonly date: string;
+  readonly description: string;
+  /**
+   * The whole board as it is frozen, scratch space included, with its title strips already
+   * saying the new label and date. It also becomes the board's draft.
+   */
+  readonly elements: readonly StoredElement[];
+  readonly appState: PersistedAppState;
+  /** Files (images) the elements use that may not be stored yet. */
+  readonly files: readonly StoredFile[];
+  /** The PDF generated from exactly these elements. */
+  readonly pdf: ArrayBuffer;
+  readonly pdfEngine: string;
+  readonly pdfFileName: string;
+}
+
+/** A revision as it was just stored, and its board as it is now. */
+export interface RevisionChange {
+  readonly revision: RevisionRecord;
+  readonly board: BoardRecord;
+}
+
+/** Something that went to the Trash, and the board as it is now. */
+export interface TrashedFromBoard {
+  readonly entry: TrashRecord;
+  readonly board: BoardRecord;
+}
+
+/** A frozen revision in the form the canvas opens it. */
+export interface RevisionScene {
+  readonly elements: readonly StoredElement[];
+  readonly appState: PersistedAppState;
+  readonly files: readonly StoredFile[];
+}
+
+/** A stored PDF, byte for byte as it was generated at issue. */
+export interface StoredPdf {
+  readonly bytes: ArrayBuffer;
+  readonly fileName: string;
+}
+
+/**
+ * Revisions (REV-1 … REV-10, ARCHITECTURE §7). A revision's content is written once; nothing
+ * here changes it afterwards, and its PDF is never generated again.
+ */
+export interface RevisionsRepository {
+  /** A board's revisions that are not in the Trash, oldest first. */
+  listByBoard(boardId: string): Promise<RevisionRecord[]>;
+  /** A revision that is not in the Trash. */
+  get(id: string): Promise<RevisionRecord | undefined>;
+  /**
+   * Issues a revision: the frozen board, its PDF and the revision record are stored, the draft
+   * is replaced by the frozen board and the board is marked as having no unissued changes, all
+   * in one transaction (ARCHITECTURE §7.3). Either all of it is stored or none.
+   *
+   * Rejects with `DuplicateRevisionLabelError` for a label the board has, and with
+   * `InvalidRevisionError` for a blank label or a date that is not one.
+   */
+  issue(input: RevisionToIssue): Promise<RevisionChange>;
+  /** Corrects the description, the one thing that can change after issue (REV-5). */
+  updateDescription(id: string, description: string): Promise<RevisionRecord>;
+  /**
+   * Withdraws the board's latest revision to the Trash (REV-6). Its label is free again and the
+   * board's "changes since" falls back to the revision before it. Any other revision is refused
+   * with `NotLatestRevisionError`.
+   */
+  withdraw(id: string): Promise<TrashedFromBoard>;
+  /**
+   * Makes a revision's frozen board the board's draft (REV-8). The draft it replaces goes to
+   * the Trash; the board's history and its sequence stay as they are.
+   */
+  restoreIntoBoard(id: string): Promise<TrashedFromBoard>;
+  /**
+   * Creates a board from a revision's frozen board, next to the board it came from, with no
+   * revisions and no number of its own (REV-8).
+   */
+  openAsNewBoard(id: string): Promise<BoardRecord>;
+  /** The frozen board of a revision, with its images (REV-7). */
+  scene(id: string): Promise<RevisionScene>;
+  /** The PDF stored when the revision was issued (REV-7). */
+  pdf(id: string): Promise<StoredPdf>;
 }
 
 export interface BlobsRepository {
@@ -253,6 +346,11 @@ export interface TrashRepository {
   /**
    * Puts an entry back, with everything that went to the Trash with it: where it was, or in
    * Unfiled if that place no longer exists.
+   *
+   * A replaced draft becomes its board's draft again, and the draft it replaces takes its place
+   * in the Trash. A withdrawn revision comes back only if its label is still free and it would
+   * again be the board's latest (REV-6). What cannot be put back is refused with
+   * `RestoreBlockedError`, which says why, and stays in the Trash.
    */
   restore(entryId: string): Promise<RestoreResult>;
   /** Removes everything in the Trash for good, and then the binaries nothing refers to. */
