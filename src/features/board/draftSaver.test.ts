@@ -173,9 +173,9 @@ describe("an image that was swept from storage while the editor was open", () =>
     const { storage, db } = await open();
     const board = await storage.boards.create();
     const { canvas, state } = fakeCanvas();
+    const save = createDraftSaver({ storage, boardId: board.id, canvas });
     state.files.img = "bytes";
     state.elements = [image("i", "img")];
-    const save = createDraftSaver({ storage, boardId: board.id, canvas });
     expect((await save()).kind).toBe("saved");
     expect(await storage.blobs.existing(["img"])).toEqual(new Set(["img"]));
 
