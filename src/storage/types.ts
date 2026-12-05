@@ -9,6 +9,7 @@ import type {
   SettingsMap,
   StoredElement,
   StoredFile,
+  StripVariant,
   TrashRecord,
 } from "@/core/model";
 import type { UsedNumber } from "@/core/numbering";
@@ -40,6 +41,8 @@ export interface NewProject {
   readonly revisionScheme?: RevisionScheme;
   /** The labels of the "custom" scheme, in order. Ignored for the other schemes. */
   readonly customRevisionLabels?: readonly string[];
+  /** The title strip of boards that have not chosen their own. Defaults to minimal (TTL-1). */
+  readonly defaultStripVariant?: StripVariant;
 }
 
 /** A place in the tree: the root of a project, or a folder in it (ORG-1). */
@@ -110,6 +113,8 @@ export interface BoardChanges {
   readonly title?: string;
   /** A blank number or null removes the number. */
   readonly number?: string | null;
+  /** The board's own title strip, or null to follow its project's default (TTL-1). */
+  readonly stripVariant?: StripVariant | null;
 }
 
 export interface BoardsRepository {
@@ -135,8 +140,9 @@ export interface BoardsRepository {
   /** Sets the title. A blank title becomes "Untitled sketch". */
   rename(id: string, title: string): Promise<BoardRecord>;
   /**
-   * Sets the title, the document number, or both (DOC-1). A number another board of the project
-   * already has is stored all the same: duplicates warn, they do not block (DOC-3).
+   * Sets the title, the document number, the title strip, or any of them (DOC-1, TTL-1). A
+   * number another board of the project already has is stored all the same: duplicates warn,
+   * they do not block (DOC-3).
    */
   update(id: string, changes: BoardChanges): Promise<BoardRecord>;
   /**

@@ -1,11 +1,14 @@
 import type { SheetInfo } from "@/core/sheets";
 import { TrashIcon } from "@/ui/icons";
-import type { SheetsController } from "./controller";
+import type { SheetsController, StripState } from "./controller";
+import { StripSection } from "./StripSection";
 
 export interface SheetPanelProps {
   readonly controller: SheetsController;
   readonly sheets: readonly SheetInfo[];
   readonly readOnly: boolean;
+  /** The board's title strip. Its controls are shown once the board's data has been read. */
+  readonly strip: StripState;
   /** Runs "Fit a sheet around my content". */
   readonly onFit: () => void;
 }
@@ -36,7 +39,7 @@ function crossingNote(count: number): string {
  * buttons move it up or down the list, change its paper, or remove it. The order here is the
  * order of "Sheet X of Y" and of the pages in the PDF.
  */
-export function SheetPanel({ controller, sheets, readOnly, onFit }: SheetPanelProps) {
+export function SheetPanel({ controller, sheets, readOnly, strip, onFit }: SheetPanelProps) {
   return (
     <aside className="tb-sheets" aria-label="Sheets" data-testid="sheet-panel">
       <header className="tb-sheets__header">
@@ -153,6 +156,7 @@ export function SheetPanel({ controller, sheets, readOnly, onFit }: SheetPanelPr
           ))}
         </ol>
       )}
+      {readOnly || !strip.ready ? null : <StripSection controller={controller} strip={strip} />}
     </aside>
   );
 }

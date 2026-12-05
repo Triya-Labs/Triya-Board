@@ -102,3 +102,46 @@ export const SHEET_VIEW_FILL = 0.9;
 
 /** How strongly the part of a crossing element outside its sheet is washed out (SHT-6). */
 export const CROSSING_DIM_OPACITY = 0.65;
+
+/**
+ * The title strip (TTL-1, TTL-2). Sizes are on the printed sheet, in millimetres and points; on
+ * the canvas they are multiplied by the sheet scale, so the strip always prints the same size.
+ */
+/** How far the strip stays from the sheet's left, right and bottom edges. */
+export const TITLE_STRIP_INSET_MM = 5;
+export const TITLE_STRIP_HEIGHT_MM = 15;
+/** Space between a cell's edge and its text. */
+export const TITLE_STRIP_CELL_PADDING_MM = 1.5;
+/** The small word above each value ("TITLE", "REV"). Not under the small-text threshold. */
+export const TITLE_STRIP_LABEL_PT = 7;
+export const TITLE_STRIP_VALUE_PT = 9;
+/** Title, project, number and author wrap to this many lines and are then cut short (TTL-2). */
+export const TITLE_STRIP_MAX_LINES = 2;
+/** The widths of the cells that do not stretch. Project and title share what is left. */
+export const TITLE_STRIP_CELL_MM = {
+  number: 30,
+  revision: 12,
+  date: 22,
+  sheet: 16,
+  author: 26,
+  scale: 12,
+} as const;
+/** The share of the stretching space the project takes; the title has the rest. */
+export const TITLE_STRIP_PROJECT_SHARE = 0.35;
+
+/** The revision table on Sheet 1 (TTL-1): its widest, its columns and its rows. */
+export const REVISION_TABLE_MAX_WIDTH_MM = 110;
+export const REVISION_TABLE_ROW_MM = 6;
+export const REVISION_TABLE_COLUMN_MM = { revision: 14, date: 24 } as const;
+export const REVISION_TABLE_TEXT_PT = 8;
+/** The table lists at most this many revisions, the latest ones, so it stays on the sheet. */
+export const REVISION_TABLE_MAX_ROWS = 8;
+
+/**
+ * "Fit a sheet around my content" keeps this much paper free between the content and the title
+ * strip (SHT-5, TTL-1).
+ */
+export const SHEET_FIT_STRIP_GAP_MM = 3;
+
+/** Longest author name (TTL-3). */
+export const AUTHOR_MAX_LENGTH = 60;

@@ -1,6 +1,8 @@
 import type { SceneElement } from "@/core/sheets";
 import { paperSize } from "@/core/sheets";
 import type { SheetMeta, SheetOrientation, SheetSize } from "@/core/triyaMeta";
+import type { StripContext } from "./reconcile";
+import type { MeasureText, StripFields } from "./titleStrip";
 
 /** Builders for the smart layer's unit tests. Not part of the app. */
 
@@ -55,3 +57,40 @@ export function randomSource(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** The line height the fake font has. */
+export const FAKE_LINE_HEIGHT = 1.35;
+
+/**
+ * A font for tests in which every character is half as wide as the font is high. Text measured
+ * with it is as wide as its longest line.
+ */
+export const fakeMeasure: MeasureText = (text, fontSize) => {
+  const lines = text.split("\n");
+  const longest = Math.max(...lines.map((line) => Array.from(line).length));
+  return {
+    width: longest * fontSize * 0.5,
+    height: lines.length * fontSize * FAKE_LINE_HEIGHT,
+    lineHeight: FAKE_LINE_HEIGHT,
+  };
+};
+
+/** What a strip says on a board in a project, with every field filled in. */
+export const stripFields = (changes: Partial<StripFields> = {}): StripFields => ({
+  project: "Pump Station",
+  title: "Strainer arrangement",
+  number: "SK-001",
+  revision: "–",
+  date: "2026-12-05",
+  author: "S. Patil",
+  ...changes,
+});
+
+/** What the reconciler is told about a board, for the strip rule. */
+export const stripContext = (changes: Partial<StripContext> = {}): StripContext => ({
+  variant: "minimal",
+  fields: stripFields(),
+  revisions: [],
+  measure: fakeMeasure,
+  ...changes,
+});

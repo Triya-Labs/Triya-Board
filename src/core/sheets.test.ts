@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_PRINTED_TEXT_PT, SHEET_PLACEMENT_GAP } from "./limits";
+import { MIN_PRINTED_TEXT_PT, SHEET_FIT_MARGIN_MM, SHEET_PLACEMENT_GAP } from "./limits";
 import type { Rect, SceneElement } from "./sheets";
 import {
   boundsOfElements,
@@ -11,6 +11,7 @@ import {
   fitSheet,
   isTextTooSmall,
   listSheets,
+  mmToUnits,
   paperDimensions,
   paperSize,
   paperSizePt,
@@ -423,6 +424,52 @@ describe("fitSheet (SHT-5)", () => {
       size: "A3",
       orientation: "landscape",
       scale: 1,
+    });
+  });
+
+  describe("with room kept free at the bottom, for a title strip (TTL-1)", () => {
+    const A4L = paperSize("A4", "landscape");
+    const margin = mmToUnits(SHEET_FIT_MARGIN_MM);
+
+    it("fits the content above that room, with the margin on the other three sides", () => {
+      const bottom = mmToUnits(25);
+      // As high as the paper allows above the strip, at full size.
+      const content = box(900, A4L.height - margin - bottom);
+      const plan = fitSheet(content, "iso", SHEET_FIT_MARGIN_MM, 25);
+      expect(plan).toMatchObject({ size: "A4", orientation: "landscape", scale: 1 });
+      expect(content.y - plan.rect.y).toBeCloseTo(margin, 6);
+      expect(plan.rect.y + plan.rect.height - (content.y + content.height)).toBeCloseTo(bottom, 6);
+      // Left and right it is centred as before.
+      expect(plan.rect.x + plan.rect.width / 2).toBeCloseTo(content.x + content.width / 2, 6);
+    });
+
+    it("needs a larger scale, or more paper, for content that only fitted without it", () => {
+      const content = box(900, A4L.height - 2 * margin);
+      const plain = fitSheet(content);
+      expect(plain).toMatchObject({ size: "A4", orientation: "landscape" });
+      expect(plain.scale).toBeCloseTo(1, 9);
+      const plan = fitSheet(content, "iso", SHEET_FIT_MARGIN_MM, 25);
+      const under = plan.rect.y + plan.rect.height - (content.y + content.height);
+      expect(under).toBeGreaterThanOrEqual(mmToUnits(25) * plan.scale - 1e-6);
+      // A4 landscape at full size no longer does: the next paper up takes it at full size.
+      expect(plan).toMatchObject({ size: "A3", scale: 1 });
+    });
+
+    it("centres smaller content in the room above the strip", () => {
+      const content = box(200, 100);
+      const plan = fitSheet(content, "iso", SHEET_FIT_MARGIN_MM, 25);
+      expect(plan).toMatchObject({ size: "A4", orientation: "landscape", scale: 1 });
+      // The middle of the content is the middle of the room, measured from the sheet's top.
+      const contentMiddle = content.y + content.height / 2 - plan.rect.y;
+      expect(contentMiddle).toBeCloseTo((margin + A4L.height - mmToUnits(25)) / 2, 6);
+    });
+
+    it("is the plain fit when the room is no more than the margin", () => {
+      const content = box(900, 500);
+      expect(fitSheet(content, "iso", SHEET_FIT_MARGIN_MM, 0)).toEqual(fitSheet(content));
+      expect(fitSheet(content, "iso", SHEET_FIT_MARGIN_MM, SHEET_FIT_MARGIN_MM)).toEqual(
+        fitSheet(content),
+      );
     });
   });
 

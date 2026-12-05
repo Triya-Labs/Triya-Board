@@ -175,6 +175,18 @@ describe("folders and settings", () => {
     await storage.settings.set("theme", "dark");
     expect(await storage.settings.get("theme")).toBe("dark");
   });
+
+  it("remembers the author's name, and that none was given (TTL-3)", async () => {
+    const first = await open();
+    // Not there at all: the question has not been asked on this device.
+    expect(await first.storage.settings.get("authorName")).toBeUndefined();
+    await first.storage.settings.set("authorName", null);
+    expect(await first.storage.settings.get("authorName")).toBeNull();
+    await first.storage.settings.set("authorName", "S. Patil");
+    first.storage.close();
+    const second = await open(first.namePrefix);
+    expect(await second.storage.settings.get("authorName")).toBe("S. Patil");
+  });
 });
 
 describe("saving a draft (ARCHITECTURE §5.3)", () => {
@@ -366,6 +378,34 @@ describe("draftHash", () => {
       files: [],
     });
     expect((await second.storage.boards.get(board.id))?.draftHash).not.toBe(hashBefore);
+  });
+});
+
+describe("draftHash and title strips", () => {
+  it("does not change when the app's own strip parts are added, changed or removed", async () => {
+    const { storage } = await open();
+    const board = await storage.boards.create();
+    const drawing = [rectangle("r", { x: 42 }), label("t", "Hello")];
+    const stripPart = (part: string, text: string) => ({
+      ...label(`s1:strip:${part}`, text),
+      locked: true,
+      customData: { triya: { v: 1, kind: "titleStrip", sheetId: "s1", part } },
+    });
+    const save = (elements: Parameters<typeof storage.drafts.save>[0]["elements"]) =>
+      storage.drafts.save({ boardId: board.id, elements, appState: {}, files: [] });
+    const stored = async () => {
+      const record = await storage.boards.get(board.id);
+      return { hash: record?.draftHash, search: record?.searchText };
+    };
+
+    await save(drawing);
+    const plain = await stored();
+    await save([...drawing, stripPart("field:title", "Strainer arrangement")]);
+    expect(await stored()).toEqual(plain);
+    await save([...drawing, stripPart("field:title", "Valve chamber"), stripPart("frame", "x")]);
+    expect(await stored()).toEqual(plain);
+    // The strip's words are not the user's, so they are not searched either.
+    expect(plain.search).toBe("hello");
   });
 });
 

@@ -1,5 +1,8 @@
+import type { StripVariant } from "@/core/model";
 import type { Rect, SceneElement } from "@/core/sheets";
 import { sheetRule } from "./sheetRule";
+import { stripRule } from "./stripRule";
+import type { MeasureText, StripFields, StripRevision } from "./titleStrip";
 
 /**
  * The reconciler (ARCHITECTURE §6.4): the one function that keeps Triya Board's own elements in
@@ -10,7 +13,17 @@ import { sheetRule } from "./sheetRule";
  * outside the undo history.
  */
 
-/** What the reconciler knows besides the elements. Later phases add board and project data. */
+/** What the title strips of a board are made from (TTL-1, TTL-2). */
+export interface StripContext {
+  /** The variant in force: the board's own choice, or its project's default. */
+  readonly variant: StripVariant;
+  readonly fields: StripFields;
+  /** The board's revisions, oldest first, for the revision table. Phase 5 supplies them. */
+  readonly revisions: readonly StripRevision[];
+  readonly measure: MeasureText;
+}
+
+/** What the reconciler knows besides the elements. */
 export interface ReconcileContext {
   /**
    * The rectangle each sheet had when the scene last settled, by element id. It tells a rule
@@ -18,6 +31,11 @@ export interface ReconcileContext {
    * keep a sheet's top-left corner where it is.
    */
   readonly settledSheets?: ReadonlyMap<string, Rect>;
+  /**
+   * The board's data for its title strips. Until it is known the strips are left as they are;
+   * strip parts that belong to no sheet are removed all the same.
+   */
+  readonly strip?: StripContext | undefined;
 }
 
 /**
@@ -36,8 +54,11 @@ export interface SmartRule {
   apply<T extends SceneElement>(elements: readonly T[], context: ReconcileContext): readonly T[];
 }
 
-/** The rules, in the order they run. Title strip, stamp and annotation rules join in later phases. */
-export const SMART_RULES: readonly SmartRule[] = [sheetRule];
+/**
+ * The rules, in the order they run: the sheets are put in shape first, because a strip is laid
+ * out on its sheet. Stamp and annotation rules join in later phases.
+ */
+export const SMART_RULES: readonly SmartRule[] = [sheetRule, stripRule];
 
 export interface ReconcileResult<T extends SceneElement> {
   /** The scene as it should be. Unchanged elements are the same objects as in the input. */

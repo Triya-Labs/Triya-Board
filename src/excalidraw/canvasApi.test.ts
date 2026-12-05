@@ -151,6 +151,14 @@ describe("createCanvasApi", () => {
         ({ ...element, ...changes, version: element.version + 1 }) as ExcalidrawElement,
       complete: (elements) => elements.map((element) => ({ ...element, version: 1 })) as never,
       capture: { undoable: "IMMEDIATELY", never: "NEVER" },
+      text: {
+        measure: (text, fontSize) => ({
+          width: text.length * fontSize,
+          height: fontSize,
+          lineHeight: 1,
+        }),
+        onReady: () => () => undefined,
+      },
     };
     const busyFlags = {
       isResizing: false,

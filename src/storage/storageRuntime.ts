@@ -13,6 +13,7 @@ import type {
 import { DEFAULT_BOARD_TITLE, UNFILED_PROJECT_ID } from "@/core/model";
 import { normaliseNumber } from "@/core/numbering";
 import { DEFAULT_REVISION_SCHEME, isRevisionScheme, parseCustomLabels } from "@/core/revisions";
+import { DEFAULT_STRIP_VARIANT, isStripVariant } from "@/core/strip";
 import { DEFAULT_STYLE_MODE, isStyleMode, styleAppState } from "@/core/style";
 import { folderSubtree } from "@/core/tree";
 import {
@@ -191,7 +192,9 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           numberPrefix: (input.numberPrefix ?? "").trim(),
           revisionScheme: scheme,
           ...customLabels(scheme, input.customRevisionLabels),
-          defaultStripVariant: "minimal",
+          defaultStripVariant: isStripVariant(input.defaultStripVariant)
+            ? input.defaultStripVariant
+            : DEFAULT_STRIP_VARIANT,
           createdAt: time,
           updatedAt: time,
           trashedAt: null,
@@ -222,6 +225,9 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
                 : changes.numberPrefix.trim(),
             revisionScheme: scheme,
             ...customLabels(scheme, changes.customRevisionLabels ?? previousLabels),
+            defaultStripVariant: isStripVariant(changes.defaultStripVariant)
+              ? changes.defaultStripVariant
+              : project.defaultStripVariant,
             updatedAt: now(),
           };
           await db.projects.put(updated);
@@ -356,6 +362,10 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
             ...board,
             title: changes.title === undefined ? board.title : normaliseTitle(changes.title),
             number: changes.number === undefined ? board.number : normaliseNumber(changes.number),
+            stripVariant:
+              changes.stripVariant === null || isStripVariant(changes.stripVariant)
+                ? changes.stripVariant
+                : board.stripVariant,
             updatedAt: now(),
           };
           await db.boards.put(updated);
@@ -565,7 +575,7 @@ async function ensureUnfiledProject(db: TriyaDatabase, now: () => number): Promi
       name: "Unfiled",
       numberPrefix: "",
       revisionScheme: "letters",
-      defaultStripVariant: "minimal",
+      defaultStripVariant: DEFAULT_STRIP_VARIANT,
       createdAt: time,
       updatedAt: time,
       trashedAt: null,

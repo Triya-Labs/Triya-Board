@@ -25,11 +25,12 @@ interface Box {
   readonly height: number;
 }
 
-/** Everything on the canvas that is not a sheet, in drawing order. */
+/** Everything on the canvas that is not a sheet or part of its title strip, in drawing order. */
 async function shapes(page: Page): Promise<Box[]> {
   return page.evaluate(() =>
     (window.__triyaCanvas?.getElements() ?? [])
       .filter((element) => element.type !== "frame")
+      .filter((element) => element.customData?.triya?.kind !== "titleStrip")
       .map((element) => ({
         id: element.id,
         frameId: element.frameId,

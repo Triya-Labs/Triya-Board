@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { boardPath } from "./canvas.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
+import { skipAuthorPrompt } from "./strip.ts";
 
 /**
  * Helpers for sheets (SHT-1 … SHT-6). Triya Board's own controls are tapped or clicked through
@@ -45,6 +46,27 @@ export async function sheetsOnCanvas(page: Page): Promise<SheetOnCanvas[]> {
     }
     return sheets;
   });
+}
+
+/**
+ * A property of what was drawn and of the sheets, in drawing order: everything on the canvas but
+ * the parts of title strips. The app adds a strip to every sheet (TTL-1); the strips have a spec
+ * of their own, and the specs about sheets look at what a person put on the board.
+ */
+export async function drawnValues(page: Page, property: string): Promise<unknown[]> {
+  return page.evaluate((key) => {
+    const canvas = window.__triyaCanvas;
+    if (!canvas) throw new Error("The canvas test hook is missing");
+    return canvas
+      .getElements()
+      .filter((element) => element.customData?.triya?.kind !== "titleStrip")
+      .map((element) => (element as unknown as Record<string, unknown>)[key]);
+  }, property);
+}
+
+/** The types of what was drawn and of the sheets, in drawing order, without title strips. */
+export async function drawnTypes(page: Page): Promise<string[]> {
+  return (await drawnValues(page, "type")) as string[];
 }
 
 /** The names of the sheets' frames, in sheet-list order. */
@@ -105,10 +127,14 @@ export async function openPaperChooser(page: Page): Promise<void> {
 /**
  * Places a sheet through the chooser and waits until it is on the canvas. Without a paper, the
  * chooser's own offer is taken.
+ *
+ * The first sheet on a device brings the question for the author's name with it (TTL-3). It is
+ * skipped here, unless the spec says it wants to answer it itself.
  */
 export async function placeSheet(
   page: Page,
   paper?: { size: PaperSize; orientation: Orientation },
+  options: { readonly authorPrompt?: "skip" | "leave" } = {},
 ): Promise<SheetOnCanvas> {
   const before = (await sheetsOnCanvas(page)).length;
   await openPaperChooser(page);
@@ -118,6 +144,7 @@ export async function placeSheet(
   }
   await press(page, page.getByTestId("paper-confirm"));
   await expect(paperDialog(page)).toHaveCount(0);
+  if (options.authorPrompt !== "leave") await skipAuthorPrompt(page);
   await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(before + 1);
   const placed = (await sheetsOnCanvas(page)).at(-1);
   if (!placed) throw new Error("The sheet was not placed");

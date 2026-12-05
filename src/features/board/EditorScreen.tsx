@@ -12,7 +12,7 @@ import type { StyleMode } from "@/core/style";
 import { DEFAULT_STYLE_MODE, styleAppState, styleModeOf, toggleStyleMode } from "@/core/style";
 import type { CanvasApi, CanvasMenuItem, InitialScene } from "@/excalidraw";
 import { BoardCanvas } from "@/excalidraw";
-import type { SheetsController } from "@/features/sheets";
+import type { SheetsController, StripStore } from "@/features/sheets";
 import type { BoardLock, BoardRole, Storage } from "@/storage";
 import { openBoardLock, openStorage, rememberLaunch } from "@/storage";
 import type { BoardDetails, BoardDetailsDialog } from "@/ui/BoardDetailsDialog";
@@ -344,6 +344,22 @@ function BoardEditor({
       save: (choice) => storage.settings.set("lastSheet", choice),
     });
   }, [sheets, storage]);
+
+  // The title strips say what the board's record says (TTL-2): told once storage is open, and
+  // again whenever the record changes.
+  const stripStore = useMemo<StripStore | undefined>(() => {
+    if (!storage) return undefined;
+    return {
+      loadProject: (projectId) => storage.projects.get(projectId),
+      loadAuthor: () => storage.settings.get("authorName"),
+      saveAuthor: (name) => storage.settings.set("authorName", name),
+      saveVariant: (stripVariant) =>
+        storage.boards.update(boardId, { stripVariant }).then(onBoardChange),
+    };
+  }, [storage, boardId, onBoardChange]);
+  useEffect(() => {
+    if (sheets && stripStore && board) sheets.showBoard(board, stripStore);
+  }, [sheets, stripStore, board]);
 
   const fitSheet = useCallback(() => {
     if (sheets && sheetsModule) sheetsModule.fitSheetAroundContent(sheets);

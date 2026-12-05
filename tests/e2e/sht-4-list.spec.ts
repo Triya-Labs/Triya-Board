@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
-import { boardPath, drawShape, elementTypes, elementValues, openEditor } from "./canvas.ts";
+import { boardPath, drawShape, openEditor } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
+  drawnTypes,
+  drawnValues,
   offeredPaper,
   openSheetList,
   paperDialog,
@@ -15,6 +17,7 @@ import {
   viewCentre,
   waitForStoredSheets,
 } from "./sheets.ts";
+import { skipAuthorPrompt } from "./strip.ts";
 
 const mm = (value: number) => (value * 96) / 25.4;
 
@@ -41,6 +44,8 @@ test.describe("SHT-4: the sheet list", () => {
     await press(page, page.getByTestId("sheet-add"));
     await expect(paperDialog(page)).toBeVisible();
     await press(page, page.getByTestId("paper-confirm"));
+    // The first sheet on a device asks for the author's name (TTL-3); not what this is about.
+    await skipAuthorPrompt(page);
     await expect(page.getByTestId("sheet-item")).toHaveCount(1);
     expect(await sheetListRows(page)).toEqual(["1 A3 landscape"]);
     await expect(page.getByTestId("sheet-list-empty")).toHaveCount(0);
@@ -175,15 +180,15 @@ test.describe("SHT-4: the sheet list", () => {
     const first = await placeSheet(page);
     await placeSheet(page, { size: "A4", orientation: "portrait" });
     await placeSheet(page, { size: "Letter", orientation: "landscape" });
-    expect((await elementValues(page, "frameId"))[0]).toBe(first.id);
+    expect((await drawnValues(page, "frameId"))[0]).toBe(first.id);
     await openSheetList(page);
 
     await press(page, sheetRow(page, 1).getByTestId("sheet-remove"));
     await expect.poll(() => sheetListRows(page)).toEqual(["1 A4 portrait", "2 Letter landscape"]);
     expect(await sheetNames(page)).toEqual(["Sheet 1 — A4 portrait", "Sheet 2 — Letter landscape"]);
     // The rectangle is still there, on no sheet.
-    expect(await elementTypes(page)).toEqual(["rectangle", "frame", "frame"]);
-    expect((await elementValues(page, "frameId"))[0]).toBeNull();
+    expect(await drawnTypes(page)).toEqual(["rectangle", "frame", "frame"]);
+    expect((await drawnValues(page, "frameId"))[0]).toBeNull();
 
     // One undo puts the sheet back where it was in the list, with the rectangle on it.
     await undo(page);
@@ -195,8 +200,8 @@ test.describe("SHT-4: the sheet list", () => {
       "Sheet 2 — A4 portrait",
       "Sheet 3 — Letter landscape",
     ]);
-    const frameIds = await elementValues(page, "frameId");
-    const types = await elementTypes(page);
+    const frameIds = await drawnValues(page, "frameId");
+    const types = await drawnTypes(page);
     expect(frameIds[types.indexOf("rectangle")]).toBe(first.id);
   });
 

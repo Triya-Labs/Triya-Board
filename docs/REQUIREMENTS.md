@@ -40,16 +40,16 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | SHT-2 | First sheet A3 landscape, then last choice | 3 | done | `tests/e2e/sht-1-place.spec.ts` (also after a reload), `src/features/sheets/controller.test.ts` |
 | SHT-3 | Inside a sheet is issued content; outside never prints | 3, 5 | planned | Canvas side (Phase 3): `listSheets()` in `src/core/sheets.ts` says what prints on each sheet, by geometry (`src/core/sheets.test.ts`). The PDF and the issue preview use it from Phase 5 |
 | SHT-4 | Reorderable sheet list drives "Sheet X of Y" | 3, 4 | planned | List, order, names (Phase 3): `tests/e2e/sht-4-list.spec.ts`, `src/smart/sheetOps.test.ts`. The title strip shows "Sheet X of Y" from Phase 4 |
-| SHT-5 | Fit a sheet around content; warn on very small text | 3 | done | `tests/e2e/sht-5-fit.spec.ts`, `src/core/sheets.test.ts` (`fitSheet`, 7 pt threshold), `src/features/sheets/controller.test.ts` |
+| SHT-5 | Fit a sheet around content; warn on very small text | 3 | done | `tests/e2e/sht-5-fit.spec.ts`, `src/core/sheets.test.ts` (`fitSheet`, 7 pt threshold), `src/features/sheets/controller.test.ts`. Since Phase 4 the fit leaves room for the title strip along the bottom |
 | SHT-6 | Crossing elements: clipped in PDF, dimmed on canvas, flagged in preview | 3, 5 | planned | Dimmed on the canvas and reported in the sheet list (Phase 3): `tests/e2e/sht-6-crossing.spec.ts` (overlay pixels), `src/core/sheets.test.ts` (inside, outside, straddling, rotated). PDF clipping and the preview flags: Phase 5 |
 
 ## 4.5 Title strip and stamp
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| TTL-1 | Locked auto-filled strip: none, minimal, minimal + revision table | 4 | planned | |
-| TTL-2 | Fields; number omitted if blank; project omitted in Unfiled | 4 | planned | |
-| TTL-3 | Author asked once, optional, device only | 4 | planned | |
+| TTL-1 | Locked auto-filled strip: none, minimal, minimal + revision table | 4 | done | `tests/e2e/ttl-1-title-strip.spec.ts` (placed, moved and resized with the sheet, cannot be selected or moved, put back when changed, variants, project default), `src/smart/titleStrip.test.ts`, `src/smart/stripRule.test.ts` (idempotence as a property test), `src/core/strip.test.ts`. In plain Excalidraw: `tests/e2e/exp-4-plain-excalidraw.spec.ts`. Real rows in the revision table: Phase 5 |
+| TTL-2 | Fields; number omitted if blank; project omitted in Unfiled | 4 | done | `tests/e2e/ttl-1-title-strip.spec.ts` ("filled in from the board", "renaming the board", "X of Y", "project and number", "long title"), `src/smart/titleStrip.test.ts` (omitted fields close up, wrapping and cutting). Revision and date show "–" and today's date until Phase 5 supplies the issued values |
+| TTL-3 | Author asked once, optional, device only | 4 | done | `tests/e2e/ttl-3-author.spec.ts`, `src/features/sheets/controller.test.ts`, `src/core/strip.test.ts` (`normaliseAuthor`). Device only: the name is a `settings` row and the egress guard is on for every spec |
 | TTL-4 | Compact movable stamp on PDF-background sheets | 7 | planned | |
 
 ## 4.6 Document identity

@@ -1,4 +1,6 @@
-import { SHEET_VIEW_FILL } from "@/core/limits";
+import { SHEET_FIT_MARGIN_MM, SHEET_FIT_STRIP_GAP_MM, SHEET_VIEW_FILL } from "@/core/limits";
+import type { StripVariant } from "@/core/model";
+import { UNFILED_PROJECT_ID } from "@/core/model";
 import type {
   FitPlan,
   Point,
@@ -25,14 +27,29 @@ import {
   rectOf,
   smallestPrintedTextPt,
 } from "@/core/sheets";
+import {
+  DEFAULT_STRIP_VARIANT,
+  effectiveStripVariant,
+  normaliseAuthor,
+  stripDate,
+} from "@/core/strip";
 import type { CanvasApi } from "@/excalidraw";
-import type { ReconcileRunner } from "@/smart";
-import { addSheet, changeSheetPaper, moveSheet, removeSheet, startReconcileRunner } from "@/smart";
+import type { ReconcileContext, ReconcileRunner, StripContext } from "@/smart";
+import {
+  addSheet,
+  changeSheetPaper,
+  moveSheet,
+  NO_REVISION,
+  removeSheet,
+  startReconcileRunner,
+  stripRoomMm,
+} from "@/smart";
 
 /**
- * Sheets on one open board (SHT-1 … SHT-6): the reconciler is kept running, the sheet facts are
- * kept up to date for the list and the overlay, and the user's sheet actions are carried out.
- * The React components in this folder only show what this holds and call its methods.
+ * Sheets on one open board (SHT-1 … SHT-6) and their title strips (TTL-1 … TTL-3): the
+ * reconciler is kept running and told what the strips should say, the sheet facts are kept up
+ * to date for the list and the overlay, and the user's sheet actions are carried out. The React
+ * components in this folder only show what this holds and call its methods.
  */
 
 /** What the overlay draws: the dimmed shapes, and the sheets cut out of them. */
@@ -58,7 +75,51 @@ export type FitProposal =
 export type SheetsDialog =
   | { readonly kind: "place" }
   | { readonly kind: "change"; readonly sheetId: string }
-  | { readonly kind: "small-text"; readonly proposal: FitProposal & { kind: "plan" } };
+  | { readonly kind: "small-text"; readonly proposal: FitProposal & { kind: "plan" } }
+  /**
+   * Asks for the author's name (TTL-3). `first` is the one time the app asks by itself; closing
+   * that dialog in any way counts as an answer.
+   */
+  | { readonly kind: "author"; readonly first: boolean };
+
+/** What the sheet list shows about the board's title strip (TTL-1, TTL-3). */
+export interface StripState {
+  /** False until the board's and its project's data have been read. */
+  readonly ready: boolean;
+  /** The variant in force: the board's own choice, or its project's default. */
+  readonly variant: StripVariant;
+  /** The board's own choice, or null while it follows its project. */
+  readonly ownVariant: StripVariant | null;
+  readonly projectDefault: StripVariant;
+  /**
+   * The author's name. Null: none was given. Undefined: the question has not been asked on this
+   * device yet.
+   */
+  readonly author: string | null | undefined;
+}
+
+/** What a title strip takes from the board's record. */
+export interface StripBoard {
+  readonly projectId: string;
+  readonly title: string;
+  readonly number: string | null;
+  readonly stripVariant: StripVariant | null;
+}
+
+/** Where the strip's data comes from and where the choices made here are kept. */
+export interface StripStore {
+  /** The board's project, or undefined when it cannot be found. */
+  loadProject(
+    projectId: string,
+  ): Promise<
+    { readonly name: string; readonly defaultStripVariant: StripVariant | undefined } | undefined
+  >;
+  /** The stored author name: a name, null for "none", undefined for "never asked". */
+  loadAuthor(): Promise<string | null | undefined>;
+  saveAuthor(name: string | null): Promise<void>;
+  /** Stores the board's own strip variant; null makes it follow its project again. */
+  saveVariant(variant: StripVariant | null): Promise<void>;
+}
 
 export interface SheetsState {
   /** The sheets in list order, with what prints on each. */
@@ -70,6 +131,7 @@ export interface SheetsState {
   readonly dialog: SheetsDialog | undefined;
   /** The paper offered for the next sheet (SHT-2). */
   readonly choice: SheetChoice;
+  readonly strip: StripState;
 }
 
 /** Where the last paper choice is kept between sessions. */
@@ -84,6 +146,8 @@ export interface SheetsControllerOptions {
   readonly canWrite: () => boolean;
   /** Makes the id of a new sheet. */
   readonly newId?: () => string;
+  /** Today's date as the strip shows it. Replaceable for tests. */
+  readonly today?: () => string;
 }
 
 export interface SheetsController {
@@ -91,6 +155,17 @@ export interface SheetsController {
   getState(): SheetsState;
   /** Connects the place where the last paper choice is remembered, once storage is open. */
   rememberChoiceIn(store: SheetChoiceStore): void;
+  /**
+   * Tells the controller which board this is, once storage is open and again whenever the
+   * board's record changes. The title strips follow.
+   */
+  showBoard(board: StripBoard, store: StripStore): void;
+  /** Chooses the board's title strip; null makes it follow its project's default (TTL-1). */
+  setStripVariant(variant: StripVariant | null): void;
+  /** Opens the dialog that changes the author's name. */
+  editAuthor(): void;
+  /** Takes the answer of the author dialog. A blank name or null means "no author" (TTL-3). */
+  saveAuthor(name: string | null): void;
 
   togglePanel(): void;
   closePanel(): void;
@@ -122,6 +197,21 @@ export interface SheetsController {
 const DIM_PAD = 4;
 
 const NO_SHEETS: readonly SheetInfo[] = [];
+const STRIP_NOT_READY: StripState = {
+  ready: false,
+  variant: DEFAULT_STRIP_VARIANT,
+  ownVariant: null,
+  projectDefault: DEFAULT_STRIP_VARIANT,
+  author: undefined,
+};
+
+/** The board's project, as far as a strip is concerned. */
+interface StripProject {
+  readonly id: string;
+  /** Null for Unfiled: the strip then has no project field (TTL-2). */
+  readonly name: string | null;
+  readonly defaultVariant: StripVariant | undefined;
+}
 const NO_DIM: DimModel = { sheets: [], crossing: [] };
 
 function dimModel(elements: readonly SceneElement[], sheets: readonly SheetInfo[]): DimModel {
@@ -138,7 +228,13 @@ function dimModel(elements: readonly SceneElement[], sheets: readonly SheetInfo[
 export function createSheetsController(options: SheetsControllerOptions): SheetsController {
   const { canvas, canWrite } = options;
   const newId = options.newId ?? (() => crypto.randomUUID());
+  const today = options.today ?? (() => stripDate(new Date()));
   const listeners = new Set<() => void>();
+  let board: StripBoard | undefined;
+  let project: StripProject | undefined;
+  let stripStore: StripStore | undefined;
+  /** Counts the reads of project and author, so that an overtaken one is dropped. */
+  let stripLoad = 0;
   let choiceStore: SheetChoiceStore | undefined;
   let choiceWasMade = false;
   let disposed = false;
@@ -150,11 +246,44 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
     panelOpen: false,
     dialog: undefined,
     choice: DEFAULT_SHEET_CHOICE,
+    strip: STRIP_NOT_READY,
   };
 
   const update = (changes: Partial<SheetsState>) => {
     state = { ...state, ...changes };
     for (const listener of [...listeners]) listener();
+  };
+
+  /** What the reconciler is told about the board. Nothing, until the board's data is read. */
+  const stripContext = (): StripContext | undefined => {
+    const { strip } = state;
+    if (!strip.ready || !board || !project) return undefined;
+    return {
+      variant: strip.variant,
+      fields: {
+        project: project.name,
+        title: board.title,
+        number: board.number,
+        // Revisions arrive with Phase 5; until then nothing is issued and the date is today's.
+        revision: NO_REVISION,
+        date: today(),
+        author: strip.author ?? null,
+      },
+      revisions: [],
+      measure: canvas.measureText,
+    };
+  };
+  const context = (): ReconcileContext => ({ strip: stripContext() });
+
+  /**
+   * Asks for the author's name the first time a strip that would show it is on the board
+   * (TTL-3). Once the question has an answer, also "no name", it is never asked again.
+   */
+  const askAuthorOnce = () => {
+    const { strip } = state;
+    if (!strip.ready || strip.author !== undefined || strip.variant === "none") return;
+    if (state.sheets.length === 0 || state.dialog !== undefined || !canWrite()) return;
+    update({ dialog: { kind: "author", first: true } });
   };
 
   const onSettled = (elements: readonly SceneElement[]) => {
@@ -169,9 +298,32 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
       dim: dimModel(elements, sheets),
       moving: false,
     });
+    askAuthorOnce();
   };
 
-  const runner: ReconcileRunner = startReconcileRunner({ canvas, canWrite, onSettled });
+  const runner: ReconcileRunner = startReconcileRunner({
+    canvas,
+    canWrite,
+    getContext: context,
+    onSettled,
+  });
+  // A strip waits for its font; when that has arrived the reconciler has work to do.
+  const stopWaitingForText = canvas.onTextMeasurable(() => runner.requestRun());
+
+  /** Works the strip's state out again from the board, its project and the author's name. */
+  const refreshStrip = (author: string | null | undefined) => {
+    if (!board || !project) return;
+    update({
+      strip: {
+        ready: true,
+        variant: effectiveStripVariant(board.stripVariant, project.defaultVariant),
+        ownVariant: board.stripVariant,
+        projectDefault: effectiveStripVariant(null, project.defaultVariant),
+        author,
+      },
+    });
+    runner.requestRun();
+  };
 
   // While something is dragged the dimming would stay behind at the old place, so it is taken
   // away for the duration. This runs on every change the canvas reports and is three reads.
@@ -183,10 +335,15 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
   });
 
   /** Carries out one of the user's sheet actions as a single undo step. */
-  const act = (change: (elements: readonly SceneElement[]) => readonly SceneElement[]): boolean => {
+  const act = (
+    change: (
+      elements: readonly SceneElement[],
+      context: ReconcileContext,
+    ) => readonly SceneElement[],
+  ): boolean => {
     if (disposed || !canWrite()) return false;
     const elements = canvas.getElements();
-    const next = change(elements);
+    const next = change(elements, context());
     if (next === elements) return false;
     canvas.applyElements(next, { undoable: true });
     // The result is already reconciled: the list and the overlay follow at once.
@@ -204,7 +361,7 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
     const id = newId();
     // The new sheet is not selected: a selection would open Excalidraw's properties panel over
     // the drawing, and the sheet is in full view anyway.
-    if (act((elements) => addSheet(elements, { id, ...choice, rect }))) {
+    if (act((elements, known) => addSheet(elements, { id, ...choice, rect }, known))) {
       canvas.showElements([id], SHEET_VIEW_FILL);
     }
   };
@@ -228,6 +385,61 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
       );
     },
 
+    showBoard(next, store) {
+      stripStore = store;
+      const previous = board;
+      board = next;
+      if (project && previous?.projectId === next.projectId) {
+        const same =
+          previous.title === next.title &&
+          previous.number === next.number &&
+          previous.stripVariant === next.stripVariant;
+        if (!same) refreshStrip(state.strip.author);
+        return;
+      }
+      stripLoad += 1;
+      const load = stripLoad;
+      const projectId = next.projectId;
+      // The author's name is read once; from then on this window knows it.
+      const author = state.strip.ready ? Promise.resolve(state.strip.author) : store.loadAuthor();
+      Promise.all([store.loadProject(projectId), author]).then(
+        ([record, name]) => {
+          if (disposed || load !== stripLoad) return;
+          project = {
+            id: projectId,
+            name: projectId === UNFILED_PROJECT_ID ? null : (record?.name ?? null),
+            defaultVariant: record?.defaultStripVariant,
+          };
+          refreshStrip(name === undefined ? undefined : normaliseAuthor(name));
+        },
+        (error: unknown) => console.error("The board's title strip data could not be read", error),
+      );
+    },
+
+    setStripVariant(variant) {
+      if (disposed || !canWrite() || !board || !state.strip.ready) return;
+      if (board.stripVariant === variant) return;
+      board = { ...board, stripVariant: variant };
+      refreshStrip(state.strip.author);
+      stripStore?.saveVariant(variant).catch((error: unknown) => {
+        console.error("The title strip choice could not be stored", error);
+      });
+    },
+
+    editAuthor() {
+      if (state.strip.ready && canWrite()) update({ dialog: { kind: "author", first: false } });
+    },
+
+    saveAuthor(name) {
+      const author = normaliseAuthor(name);
+      update({ dialog: undefined });
+      if (disposed || !state.strip.ready) return;
+      stripStore?.saveAuthor(author).catch((error: unknown) => {
+        console.error("The author's name could not be stored", error);
+      });
+      refreshStrip(author);
+    },
+
     togglePanel: () => update({ panelOpen: !state.panelOpen }),
     closePanel: () => update({ panelOpen: false }),
     startPlacing: () => update({ dialog: { kind: "place" } }),
@@ -247,15 +459,17 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
 
     changePaper(sheetId, choice) {
       update({ dialog: undefined });
-      act((elements) => changeSheetPaper(elements, sheetId, choice.size, choice.orientation));
+      act((elements, known) =>
+        changeSheetPaper(elements, sheetId, choice.size, choice.orientation, known),
+      );
     },
 
     move(sheetId, by) {
-      act((elements) => moveSheet(elements, sheetId, by));
+      act((elements, known) => moveSheet(elements, sheetId, by, known));
     },
 
     remove(sheetId) {
-      act((elements) => removeSheet(elements, sheetId));
+      act((elements, known) => removeSheet(elements, sheetId, known));
     },
 
     jumpTo(sheetId) {
@@ -269,7 +483,13 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
       if (!bounds) {
         return { kind: "nothing", reason: elements.some(isContent) ? "all-on-sheets" : "empty" };
       }
-      const plan = fitSheet(bounds, paperFamily(state.choice.size));
+      // The sheet gets a strip along its bottom edge: the content is fitted above it.
+      const { strip } = state;
+      const stripRoom =
+        strip.ready && strip.variant !== "none"
+          ? stripRoomMm(strip.variant) + SHEET_FIT_STRIP_GAP_MM
+          : SHEET_FIT_MARGIN_MM;
+      const plan = fitSheet(bounds, paperFamily(state.choice.size), SHEET_FIT_MARGIN_MM, stripRoom);
       const smallestTextPt = smallestPrintedTextPt(chosen.elements, plan.scale);
       const proposal: FitProposal & { kind: "plan" } = {
         kind: "plan",
@@ -291,6 +511,7 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
     dispose() {
       disposed = true;
       stopWatching();
+      stopWaitingForText();
       runner.dispose();
       listeners.clear();
     },

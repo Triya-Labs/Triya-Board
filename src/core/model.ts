@@ -194,6 +194,12 @@ export interface SettingsMap {
   readonly collapsedTreeNodes: readonly string[];
   /** The paper chosen for the sheet placed last, offered again for the next one (SHT-2). */
   readonly lastSheet: { readonly size: string; readonly orientation: string };
+  /**
+   * The name shown as "Drawn by" on title strips (TTL-3). It never leaves this device. Not set
+   * at all means the question has not been asked yet; null means it was asked and no name was
+   * given.
+   */
+  readonly authorName: string | null;
 }
 
 export interface SettingRecord {

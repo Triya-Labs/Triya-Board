@@ -61,9 +61,14 @@ describe("canonicalDraftContent", () => {
     const strip: StoredElement = {
       ...rectangle,
       id: "strip",
-      customData: { triya: { generated: true } },
+      customData: { triya: { v: 1, kind: "titleStrip", sheetId: "s", part: "frame" } },
     };
-    expect(canonicalDraftContent([rectangle, deleted, strip])).toBe(
+    const stamp: StoredElement = {
+      ...rectangle,
+      id: "stamp",
+      customData: { triya: { v: 1, kind: "stamp", sheetId: "s", part: "frame" } },
+    };
+    expect(canonicalDraftContent([rectangle, deleted, strip, stamp])).toBe(
       canonicalDraftContent([rectangle]),
     );
   });
@@ -85,6 +90,15 @@ describe("extractSearchText", () => {
 
   it("skips deleted text", () => {
     expect(extractSearchText([{ ...text, isDeleted: true }])).toBe("");
+  });
+
+  it("skips the text of a title strip, which the app wrote", () => {
+    const field: StoredElement = {
+      ...text,
+      id: "f",
+      customData: { triya: { v: 1, kind: "titleStrip", sheetId: "s", part: "field:title" } },
+    };
+    expect(extractSearchText([text, field])).toBe("pump p-101 suction");
   });
 });
 
