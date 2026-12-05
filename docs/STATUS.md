@@ -13,7 +13,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | --- | --- | --- | --- | --- |
 | 0 | [Foundation](phases/phase-00-foundation.md) | done | [#2](https://github.com/Triya-Labs/Triya-Board/pull/2) | 2026-12-05 |
 | 1 | [Storage core](phases/phase-01-storage-core.md) | done | [#3](https://github.com/Triya-Labs/Triya-Board/pull/3) | 2026-12-05 |
-| 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | not started | | |
+| 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | in progress | | |
 | 3 | [Sheets](phases/phase-03-sheets.md) | not started | | |
 | 4 | [Title strip](phases/phase-04-title-strip.md) | not started | | |
 | 5 | [Revisions](phases/phase-05-revisions.md) | not started | | |
