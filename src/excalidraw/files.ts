@@ -1,4 +1,7 @@
+import { dataUrlToBlob } from "@/core/dataUrl";
 import type { StoredFile } from "@/core/model";
+
+export { dataUrlToBlob };
 
 /**
  * Conversion between how Excalidraw holds an image (a base64 data URL) and how Triya Board
@@ -10,27 +13,6 @@ import type { StoredFile } from "@/core/model";
  */
 
 const CHUNK = 0x8000;
-
-export function dataUrlToBlob(dataUrl: string): Blob {
-  const comma = dataUrl.indexOf(",");
-  if (!dataUrl.startsWith("data:") || comma < 0) {
-    throw new Error("Not a data URL");
-  }
-  const header = dataUrl.slice(5, comma);
-  const payload = dataUrl.slice(comma + 1);
-  const mimeType = header.split(";")[0] || "application/octet-stream";
-
-  if (!/;base64$/i.test(header)) {
-    // Percent-encoded text, as used for small SVGs.
-    return new Blob([decodeURIComponent(payload)], { type: mimeType });
-  }
-  const binary = atob(payload);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new Blob([bytes], { type: mimeType });
-}
 
 export async function blobToDataUrl(blob: Blob, mimeType: string): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());

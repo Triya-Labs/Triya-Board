@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  ExcalidrawFileError,
-  isExcalidrawFileName,
-  parseExcalidrawFile,
-  titleFromFileName,
-} from "./excalidrawFile";
+import { ExcalidrawFileError, parseExcalidrawFile, titleFromFileName } from "./drawingFile";
+import { isExcalidrawFileName } from "./drawingFileName";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -112,6 +108,8 @@ describe("which dropped files are drawings", () => {
     expect(isExcalidrawFileName("a.excalidraw.json")).toBe(true);
     expect(isExcalidrawFileName("a.excalidrawlib")).toBe(false);
     expect(isExcalidrawFileName("a.png")).toBe(false);
-    expect(isExcalidrawFileName("a.json")).toBe(false);
+    expect(isExcalidrawFileName("a.json")).toBe(true);
+    expect(isExcalidrawFileName("a.svg")).toBe(false);
+    expect(isExcalidrawFileName("excalidraw")).toBe(false);
   });
 });

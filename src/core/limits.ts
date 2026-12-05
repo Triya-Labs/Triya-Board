@@ -74,3 +74,6 @@ export const SEARCH_SNIPPET_CHARS = 80;
 
 /** The largest `.excalidraw` file the app will try to open (EXP-5). */
 export const MAX_OPEN_FILE_BYTES = 200 * 1024 * 1024;
+
+/** How long a message that reports success stays up before it goes away by itself. */
+export const INFO_NOTICE_MS = 8_000;

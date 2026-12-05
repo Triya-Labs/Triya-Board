@@ -132,6 +132,17 @@ export default defineConfig({
         scope: "/",
         theme_color: "#1f2a44",
         background_color: "#ffffff",
+        // The installed app's icon offers "New quick sketch" (HOME-4). The address is handled
+        // by src/app/QuickSketchAction.tsx.
+        shortcuts: [
+          {
+            name: "New quick sketch",
+            short_name: "Quick sketch",
+            description: "Open a blank board at once",
+            url: "/?action=quick-sketch",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+          },
+        ],
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

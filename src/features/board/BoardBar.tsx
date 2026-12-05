@@ -6,6 +6,8 @@ export type SaveStatus = "saved" | "saving" | "error";
 
 export interface BoardBarProps {
   readonly title: string;
+  /** The document number, or null when the board has none (DOC-1). */
+  readonly number: string | null;
   readonly readOnly: boolean;
   readonly saveStatus: SaveStatus;
   /** How many times the draft has been written since the board was opened. For tests. */
@@ -28,6 +30,7 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
  */
 export function BoardBar({
   title,
+  number,
   readOnly,
   saveStatus,
   saveCount,
@@ -54,11 +57,14 @@ export function BoardBar({
         type="button"
         className="tb-board-bar__control tb-board-bar__title"
         data-testid="board-title"
-        aria-label={`Board title: ${title}. Rename`}
+        aria-label={`Board title: ${title}. ${number ? `Number: ${number}. ` : ""}Change`}
         disabled={readOnly}
         onClick={onRename}
       >
-        <span>{title}</span>
+        <span>
+          {number ? <span data-testid="board-number">{number} </span> : null}
+          {title}
+        </span>
       </button>
       {readOnly ? (
         <span className="tb-board-bar__status" data-testid="save-status" data-state="read-only">

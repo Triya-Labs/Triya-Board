@@ -1,0 +1,140 @@
+.tb-tree {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-tree__row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-height: var(--tb-target);
+}
+
+.tb-tree__row--project {
+  margin-top: 8px;
+  border-top: 1px solid var(--tb-border);
+  padding-top: 4px;
+}
+
+.tb-tree__row--project:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.tb-tree__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--tb-target);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--tb-radius);
+  background: transparent;
+  color: var(--tb-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-tree__actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tb-target);
+  min-height: var(--tb-target);
+  border: 0;
+  border-radius: var(--tb-radius);
+  background: transparent;
+  color: var(--tb-text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-tree__main:focus-visible,
+.tb-tree__actions:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .tb-tree__main:hover,
+  .tb-tree__actions:hover {
+    background: var(--tb-surface);
+  }
+}
+
+.tb-tree__main svg {
+  flex: none;
+  color: var(--tb-text-muted);
+}
+
+.tb-tree__chevron {
+  display: inline-flex;
+  flex: none;
+  transition: transform 80ms;
+}
+
+.tb-tree__chevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+/* A board has no chevron; this keeps its icon in line with the folders beside it. */
+.tb-tree__row--board .tb-tree__main {
+  padding-left: 32px;
+}
+
+.tb-tree__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-tree__heading {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.tb-tree__heading .tb-tree__name {
+  font-weight: 600;
+}
+
+.tb-tree__number {
+  margin-right: 8px;
+  color: var(--tb-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-tree__badge {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  color: var(--tb-text-muted);
+  font-size: 0.75rem;
+}
+
+.tb-tree__count {
+  flex: none;
+  margin-left: auto;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}

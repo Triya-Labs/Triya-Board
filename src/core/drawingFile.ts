@@ -101,8 +101,3 @@ export function titleFromFileName(fileName: string): string {
   const title = base.replace(/\s+/g, " ").trim().slice(0, NAME_MAX_LENGTH).trim();
   return title === "" ? DEFAULT_BOARD_TITLE : title;
 }
-
-/** True for a file name the app treats as a drawing when it is dropped onto the app. */
-export function isExcalidrawFileName(fileName: string): boolean {
-  return /\.excalidraw(\.json)?$/i.test(fileName);
-}
