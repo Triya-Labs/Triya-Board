@@ -166,6 +166,23 @@ export function trashEntry(page: Page, label: string): Locator {
   return page.locator(`[data-testid="trash-entry"][data-label="${label}"]`);
 }
 
+/**
+ * Waits until storage remembers this many projects and folders as folded shut. Folding shows at
+ * once and is written a moment later, so a test that folds and then reloads waits for this.
+ */
+export async function waitForFoldedCount(page: Page, count: number): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const rows = await storedRows(page, "settings");
+        const folded = rows.find((row) => row.key === "collapsedTreeNodes")?.value;
+        return Array.isArray(folded) ? folded.length : 0;
+      },
+      { message: "the folded rows are stored" },
+    )
+    .toBe(count);
+}
+
 /** Reads a table of the app's database, to check what really is in browser storage. */
 export async function storedRows(page: Page, table: string): Promise<Record<string, unknown>[]> {
   return page.evaluate(async (name) => {

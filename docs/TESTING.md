@@ -69,6 +69,9 @@ Rules:
   `tests/e2e/canvas.ts`.
 - A test that needs another date sets it with `page.clock.setFixedTime()` only after everything
   that has to be saved is saved: the autosave's debounce stands still while the date does.
+- Folding a project or folder shows at once and is written to `settings` a moment later. A test
+  that folds and then reloads calls `waitForFoldedCount()` first; without it the reload can win
+  the race on a busy machine.
 - Fixture files are in `tests/fixtures/`, each listed in its README with how it was made.
 - Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 

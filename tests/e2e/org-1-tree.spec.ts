@@ -10,6 +10,7 @@ import {
   startAtHome,
   treeOutline,
   treeRow,
+  waitForFoldedCount,
 } from "./home.ts";
 
 test.describe("ORG-1: projects contain folders nested to any depth, which contain boards", () => {
@@ -91,7 +92,10 @@ test.describe("ORG-1: projects contain folders nested to any depth, which contai
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(treeRow(page, "board", "Layout")).toHaveCount(0);
     await press(page, treeRow(page, "project", "Unfiled").getByTestId("tree-toggle"));
+    await expect(treeRow(page, "board", "Untitled sketch")).toHaveCount(0);
 
+    // Folding shows at once and is written a moment later; the reload waits for the write.
+    await waitForFoldedCount(page, 2);
     await gotoHome(page);
     expect(await treeOutline(page)).toEqual(["Unfiled", "Plant", "  [Issued]"]);
     // Folded, the folder still says how many boards it holds.
