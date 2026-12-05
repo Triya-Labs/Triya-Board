@@ -1,0 +1,567 @@
+# Triya Board — Architecture
+
+Status: baseline, written before any code. Source of truth for product behaviour is the
+[PRD](<../Triya Board — Product Requirements Document (v0.2) (export).md>). This document says
+how the PRD is built. Where the two disagree, the PRD wins and this document gets fixed.
+
+Requirement IDs (HOME-1, SHT-6, …) refer to PRD section 4.
+
+Facts marked **[verified]** were checked on 2026-12-05 against the published packages. Items marked
+**[assumption]** must be confirmed by the phase that first depends on them, and corrected here if wrong.
+
+---
+
+## 1. Shape of the system
+
+Triya Board is a static, client-only Progressive Web App. There is no backend. Everything the user
+creates lives in the browser's storage on their device (STO-1), and no user content ever crosses the
+network (PRV-1).
+
+```
+┌──────────────────────────────── Browser (one origin) ────────────────────────────────┐
+│                                                                                       │
+│  App shell (React)                                                                    │
+│  ├─ Home · project tree · search · trash · settings · backup/storage status           │
+│  └─ Board editor                                                                      │
+│      ├─ Excalidraw (unmodified npm library)  ◄── excalidraw adapter (only import site)│
+│      ├─ Smart layer: reconciler for sheets, title strip, stamp, annotations           │
+│      ├─ Sheet overlay (dimming, crossing flags)                                       │
+│      └─ Dialogs: place sheet, issue revision, PDF preview, PDF page insert            │
+│                                                                                       │
+│  Domain core (pure TypeScript, no React, no DOM)                                      │
+│  revision schemes · numbering · sheet geometry · fit · file naming · tree rules       │
+│                                                                                       │
+│  Services                                                                             │
+│  ├─ storage   IndexedDB (Dexie): metadata, drafts, revisions, content-addressed blobs │
+│  ├─ pdf       scene snapshot → PDF (jsPDF + svg2pdf.js, raster fallback per element)  │
+│  ├─ pdf-in    PDF page → image (pdf.js, lazy)                                         │
+│  ├─ format    open folder format ↔ storage; zip export/import (fflate)                │
+│  └─ mirror    one-way folder mirror (File System Access API, Chrome/Edge only)        │
+│                                                                                       │
+│  Service worker (Workbox via vite-plugin-pwa): precache everything, offline-first     │
+└───────────────────────────────────────────────────────────────────────────────────────┘
+        │ static files only
+        ▼
+  Cloudflare Pages  →  https://triya-board.openengtools.com   (PR previews on *.pages.dev)
+```
+
+## 2. Technology choices
+
+| Concern | Choice | Notes |
+| --- | --- | --- |
+| Language | TypeScript, `strict` | |
+| UI | React 19 | Excalidraw peer range is `^17.0.2 \|\| ^18.2.0 \|\| ^19.0.0` **[verified]** |
+| Canvas | `@excalidraw/excalidraw` **0.18.1, pinned exactly** | Latest release **[verified]**. Used as a library, never patched (PRD §5) |
+| Build | Vite | |
+| PWA | `vite-plugin-pwa` (Workbox `generateSW`) | |
+| Storage | IndexedDB through Dexie 4 | Single transactional store, see §5 |
+| PDF output | jsPDF + svg2pdf.js | Per-element raster fallback, see §8 |
+| PDF input | `pdfjs-dist` | Lazy-loaded with its worker, see §9 |
+| Zip | fflate | Streaming zip and unzip |
+| App state | Zustand | UI state only; persistent data goes through repositories |
+| Routing | wouter | Path routes; Cloudflare Pages serves `index.html` for unknown paths |
+| Unit tests | Vitest + fake-indexeddb | |
+| End-to-end | Playwright (Chromium, plus WebKit with an iPad profile) | |
+| Lint/format | Biome | |
+| Package manager | npm, with committed `package-lock.json` | |
+| Hosting | Cloudflare Pages, direct upload from GitHub Actions | Decision by Shubham, 2026-12-05 |
+
+Phase 0 installs the latest stable version of each tool, pins exact versions, and records them in
+[DECISIONS.md](DECISIONS.md). Adding a runtime dependency later needs a line in DECISIONS.md saying
+why, and it must not make network requests.
+
+## 3. Repository layout
+
+```
+/
+├─ CLAUDE.md                       working rules for every Claude session
+├─ Triya Board — Product Requirements Document (v0.2) (export).md   (do not rename or edit)
+├─ docs/                           architecture, plan, phases, status, decisions
+├─ public/                         icons, manifest assets, _headers, self-hosted Excalidraw fonts
+├─ src/
+│  ├─ app/                         shell, routes, providers, phone notice, update prompt
+│  ├─ core/                        pure domain logic and types (no React, no DOM, no Excalidraw runtime)
+│  ├─ storage/                     Dexie schema, repositories, blob store, locks, migrations
+│  ├─ excalidraw/                  THE ONLY place that imports the Excalidraw runtime
+│  ├─ smart/                       reconciler and smart-shape definitions (sheets, strip, stamp, annotations)
+│  ├─ pdf/                         PDF output engine
+│  ├─ pdf-insert/                  PDF page rendering and insert dialog
+│  ├─ format/                      open format reader/writer, zip, import
+│  ├─ mirror/                      folder mirror
+│  ├─ features/                    one folder per screen or feature (home, projects, board, sheets,
+│  │                               revisions, search, trash, library, backup, settings)
+│  └─ ui/                          shared components, tokens, icons
+├─ tests/
+│  ├─ e2e/                         Playwright specs
+│  ├─ fixtures/                    .excalidraw scenes, sample PDFs
+│  └─ golden/                      PDF fidelity corpus
+└─ bench/                          plain-Excalidraw baseline page for PERF-1
+```
+
+### Dependency rules
+
+These are enforced by lint rules set up in Phase 0.
+
+1. `src/core` imports nothing from React, the DOM, Dexie, or the Excalidraw runtime. Excalidraw
+   **types** are allowed.
+2. Only `src/excalidraw` imports runtime values from `@excalidraw/excalidraw`. Everything else goes
+   through the adapter. This keeps a future library upgrade, or the PRD's minimal-fork fallback, to
+   one folder.
+3. No deep imports into Excalidraw internals. Use the package's public exports only.
+4. Features do not import each other's internals. Shared logic moves down into `core`, `storage`,
+   `smart`, or `ui`.
+5. UI never talks to Dexie directly. It calls repositories in `src/storage`.
+
+## 4. The Excalidraw boundary
+
+### 4.1 What the library gives us **[verified against 0.18.1 types]**
+
+- `<Excalidraw>` props: `initialData`, `onChange`, `excalidrawAPI`, `onPaste`, `onDuplicate`,
+  `viewModeEnabled`, `gridModeEnabled`, `objectsSnapModeEnabled`, `theme`, `UIOptions`,
+  `renderTopRightUI`, `generateIdForFile`, `validateEmbeddable`, `aiEnabled`, `onLibraryChange`,
+  `children` (for `MainMenu`, `Sidebar`, `Footer`, `WelcomeScreen`).
+- Imperative API: `updateScene`, `getSceneElements`, `getSceneElementsIncludingDeleted`,
+  `getAppState`, `getFiles`, `addFiles`, `updateLibrary`, `setActiveTool` (including
+  `{ type: "custom", customType }`), `registerAction`, `scrollToContent`, `toggleSidebar`,
+  `setToast`, `history.clear`, and subscriptions `onChange`, `onPointerDown`, `onPointerUp`,
+  `onScrollChange`.
+- Helpers: `exportToSvg`, `exportToCanvas`, `exportToBlob` (all accept `exportingFrame`),
+  `restore*`, `loadFromBlob`, `loadLibraryFromBlob`, `serializeAsJSON`, `serializeLibraryAsJSON`,
+  `convertToExcalidrawElements`, `getCommonBounds`, `mergeLibraryItems`, `CaptureUpdateAction`,
+  `viewportCoordsToSceneCoords`, `sceneCoordsToViewportCoords`.
+- Elements: every element has `customData?: Record<string, any>`, `locked`, `frameId`, `groupIds`.
+  Native `frame` elements have a `name`. Arrows support bound text labels and arrowheads
+  (`arrow`, `bar`, `dot`, `triangle`, and more).
+- Fonts: Excalifont, Nunito, Comic Shanns, Lilita One, Liberation Sans, plus legacy Virgil,
+  Helvetica, Cascadia. The package ships the font files in `dist/prod/fonts`.
+
+### 4.2 The adapter (`src/excalidraw`)
+
+The adapter exports:
+
+- `<BoardCanvas>`: the configured `<Excalidraw>` component, lazy-loaded.
+- `CanvasApi`: a narrow typed wrapper over the imperative API. Features use this, not the raw API.
+- Scene helpers: `snapshotScene()`, `applyElements()`, `insertImage()`, `insertElements()`.
+- Re-exports of the Excalidraw types the rest of the app needs.
+
+### 4.3 Privacy lockdown (PRV-1)
+
+The stock package can reach the network. Each path is closed, and the closure is tested.
+
+| Path in the library **[verified]** | How it is closed |
+| --- | --- |
+| Fonts fetched from `esm.sh` when no asset path is set | Copy `dist/prod/fonts` into `public/` at build time and set `window.EXCALIDRAW_ASSET_PATH` to the app origin before the library loads |
+| Library browser link to `libraries.excalidraw.com` and the publish endpoint | Hide the browse and publish controls; no `libraryReturnUrl` |
+| Live collaboration | Never render `LiveCollaborationTrigger`; `isCollaborating` false |
+| AI / text-to-diagram, Mermaid | `aiEnabled={false}`; never render `TTDDialog` or `DiagramToCodePlugin` |
+| Share link / export to backend | `UIOptions.canvasActions.export` has no `onExportToBackend`; our own export UI replaces the stock one |
+| Web embeds (YouTube, Figma, …) | `validateEmbeddable={false}`; embeddable tool hidden |
+| Stock load/save actions | `loadScene` and `saveToActiveFile` off; replaced by Triya Board's own flows |
+
+Two enforcement layers sit on top:
+
+1. **Content Security Policy.** Shipped twice: as `public/_headers` for Cloudflare Pages, and as a
+   `<meta http-equiv>` tag in `index.html` so self-hosted copies get it too. Baseline:
+   `default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; font-src 'self' data:;
+   style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-src 'none'; object-src 'none';
+   base-uri 'self'; form-action 'none'`.
+2. **Egress test.** A Playwright fixture fails any test in which the page requests a URL outside the
+   app origin. It is on for the whole end-to-end suite.
+
+There is no analytics, error reporting, or remote logging of any kind. Feedback is a `mailto:` link
+(PRV-3).
+
+### 4.4 When the library is not enough
+
+The PRD's fallback is a minimal fork, only for a required feature that cannot be built from outside.
+A session that believes it has hit this must stop and report (see [AUTODRIVE.md](AUTODRIVE.md)).
+It must not vendor, patch, or monkey-patch the library on its own.
+
+## 5. Storage
+
+### 5.1 Principles
+
+- IndexedDB is the single source of truth (STO-1). The folder mirror and zip files are copies.
+- Every write that changes more than one record happens in one transaction.
+- Nothing is deleted outside the Trash flow (TRASH-1, TRASH-2).
+- Large binaries are stored once, keyed by content hash (IN-5).
+- On start-up the app calls `navigator.storage.persist()`.
+
+### 5.2 Database
+
+One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
+
+| Table | Key | Holds |
+| --- | --- | --- |
+| `projects` | `id` | name, `numberPrefix`, `revisionScheme`, default strip variant, timestamps, `trashedAt`. The built-in Unfiled project has the fixed id `unfiled` (ORG-4) |
+| `folders` | `id` | `projectId`, `parentId` (null at root), name, sort key, `trashedAt` |
+| `boards` | `id` | `projectId`, `folderId`, title, number, strip variant, `searchText`, `draftHash`, `issuedHash`, `lastOpenedAt`, timestamps, `trashedAt` |
+| `drafts` | `boardId` | the live draft: elements, persisted app-state subset, referenced file ids |
+| `revisions` | `id` | `boardId`, `seq`, label, date, description, `sceneBlob`, `pdfBlob`, file ids, `pdfEngine`, `trashedAt` |
+| `blobs` | `hash` (SHA-256 hex) | `Blob`, mime type, byte size |
+| `trash` | `id` | kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, original location, `trashedAt`, `expiresAt` |
+| `library` | `id` | personal library items |
+| `settings` | `key` | author name, last sheet size, last style, last insert mode, theme, mirror handle, backup bookkeeping |
+
+Notes:
+
+- **Images.** `generateIdForFile` returns the SHA-256 of the file, so an Excalidraw `fileId` *is*
+  the key in `blobs`. A draft and ten revisions that share an image hold one copy.
+- **Frozen revisions.** `sceneBlob` is a complete standard `.excalidraw` JSON document without
+  embedded file data (file data is re-attached from `blobs` on open and on export). `pdfBlob` is the
+  PDF generated at issue time (REV-4). Both are write-once.
+- **Blob garbage collection.** Mark-and-sweep over drafts, revisions, trashed items and the library.
+  It runs only after the Trash is emptied or items expire.
+- **Sheet order** is not a table. It lives on the sheet elements themselves (§6.2), so a frozen
+  revision carries its own order.
+- **Search (SRCH-1).** `boards.searchText` is refreshed from the draft's text elements on save.
+  Search is a case-insensitive scan over title, number and `searchText`. Revisions are not searched.
+
+### 5.3 Autosave
+
+`onChange` from Excalidraw is debounced (about 500 ms) and also flushed on `visibilitychange` and
+`pagehide`. One transaction writes the draft, any new blobs, the board's `searchText`, `draftHash`
+and `updatedAt`. `draftHash` is computed over user content only (generated strip and stamp elements
+are excluded), so "Draft – changes since Rev X" (REV-9) is `draftHash !== issuedHash`.
+
+### 5.4 One editor per board (STO-6)
+
+Opening a board requests the Web Lock `triya-board:<boardId>` with `ifAvailable`. If it is not
+granted, the board opens in view mode with a "Take over editing here" button. Take-over posts a
+message on a `BroadcastChannel`; the current holder flushes, releases the lock and drops to
+read-only; the requester then acquires it. Different boards use different locks, so they can be
+edited side by side.
+
+### 5.5 Format upgrades (STO-7)
+
+Two kinds of change:
+
+- **Additive** (new optional field, new index, new table): a normal Dexie version bump inside the
+  current generation.
+- **Breaking** (anything that rewrites existing records): a new generation. The app copies
+  `triya-g<N>` into `triya-g<N+1>` through a migration function, verifies the copy (record counts
+  per table and a hash over every blob key and record id), switches the "current generation"
+  pointer, and only then schedules the old database for deletion on the next successful start. If
+  verification fails, the app keeps running on the old generation and shows an error.
+
+The generation pointer lives in a tiny separate database, `triya-meta`. Phase 1 builds this
+framework and tests it with a synthetic migration, before any real one is needed.
+
+### 5.6 Storage meter and limits (STO-5)
+
+`navigator.storage.estimate()` gives usage and quota. Constants in `core/limits.ts`:
+
+- warning at **70 %** of quota
+- critical at **90 %** of quota
+
+At critical, new PDF inserts and new revisions are refused with a message whose first action is
+"Empty Trash". Draft edits, exports and backups keep working.
+
+## 6. The smart layer (ANN-3, EXP-4)
+
+### 6.1 Rule
+
+Every Triya Board feature on the canvas is made of ordinary Excalidraw elements. Meaning is carried
+in `customData.triya`. Opened in plain Excalidraw, a board is a normal drawing with normal shapes.
+
+```ts
+// element.customData.triya
+type TriyaMeta =
+  | { v: 1; kind: "sheet"; size: SheetSize; orientation: "portrait" | "landscape";
+      order: number; paper?: { widthPt: number; heightPt: number }; source?: "pdf" }
+  | { v: 1; kind: "sheetBackground"; sheetId: string }
+  | { v: 1; kind: "titleStrip"; sheetId: string; part: string }   // part = "frame" | "field:revision" | …
+  | { v: 1; kind: "stamp"; sheetId: string; part: string }
+  | { v: 1; kind: "dimension" | "leader" | "revcloud" | "balloon"; role?: string; n?: number };
+```
+
+### 6.2 Sheets (SHT-1 … SHT-6)
+
+- A sheet is a native `frame` element with `kind: "sheet"`. In plain Excalidraw it is a named frame.
+- **Units.** One scene unit is 1/96 inch on paper at sheet scale 1. An A3 landscape sheet is
+  1587 × 1123 scene units, roughly one screenful, and default 20 px text prints at 15 pt.
+- **Sheet scale.** A sheet frame may be larger than its paper size by a factor *k* ≥ 1. *k* is
+  derived from the frame's width, never stored. The PDF maps the frame onto the paper, so content
+  shrinks by 1/*k*. The reconciler forces the frame back to the paper's aspect ratio after a resize.
+- **Order** is `customData.triya.order`, edited through the sheet list panel. It drives
+  "Sheet X of Y" and PDF page order (SHT-4, OUT-2).
+- **What prints** is geometric, not membership-based: every non-deleted element whose bounds
+  intersect the sheet rectangle prints, clipped to the rectangle (SHT-3, SHT-6). `frameId` is not
+  consulted.
+- **Crossing elements** intersect the rectangle without being contained in it. Frame clipping is
+  turned off on the canvas (`frameRendering.clip = false`), and a transparent overlay canvas above
+  Excalidraw dims the outside part. The same geometry produces the flags in the issue preview.
+- **Fit** (SHT-5): for each of the ten size/orientation candidates compute
+  *k* = max(1, content ÷ usable area). Pick the smallest *k*, then the smallest paper. Warn when the
+  smallest text would print under 7 pt.
+
+### 6.3 Title strip and stamp (TTL-1 … TTL-4)
+
+- The strip is a group of locked rectangles, lines and text elements placed along the bottom edge
+  inside the sheet, scaled by *k* so it prints at a fixed paper size.
+- Field values come from board and project metadata: project, title, number, revision, date,
+  "Sheet X of Y", author, "NTS". Blank number and Unfiled project are omitted (TTL-2).
+- Variants: none, minimal, minimal plus revision table on Sheet 1 (TTL-1).
+- A PDF-background sheet carries a compact stamp instead (TTL-4): number, revision, date,
+  "MARKED-UP". The stamp can be dragged as a unit but its content is restored if edited.
+- In a draft, the revision field shows the last issued label. At issue, the strip is reconciled
+  with the new label and date *before* the snapshot is frozen.
+
+### 6.4 The reconciler
+
+One pure function:
+
+```ts
+reconcile(elements, context) → { elements, changed }
+// context: board + project metadata, revisions, author, sheet order
+```
+
+It regenerates strip and stamp parts, enforces sheet aspect ratios, renumbers balloons and redraws
+revision-cloud scallops. Rules:
+
+- **Idempotent.** Running it on its own output changes nothing. This is a property test.
+- **Runs outside undo history.** Results are applied with `CaptureUpdateAction.NEVER`.
+- **Runs on a settled scene.** Triggered after pointer-up and on metadata changes, never mid-drag.
+- **Never touches user elements** that have no `customData.triya`.
+
+### 6.5 Annotation tools (ANN-1, ANN-2)
+
+| Tool | Built from |
+| --- | --- |
+| Dimension line | native arrow, arrowheads at both ends, bound text label holding the typed value |
+| Leader | native arrow with one arrowhead, grouped with a text element at the tail |
+| Revision cloud | closed `line` element whose points are regenerated from its bounds on resize |
+| Numbered balloon | ellipse with bound text; number assigned by the reconciler |
+
+Tools are entered through `setActiveTool({ type: "custom", customType })` and pointer subscriptions,
+from a Triya Board tool strip. Grid and snap use the library's `gridModeEnabled` and
+`objectsSnapModeEnabled`.
+
+## 7. Documents and revisions
+
+### 7.1 Identity (DOC-1 … DOC-3)
+
+A board has one title, one optional number and one revision sequence. A project may define a number
+prefix; the suggested number is the next free one under that prefix. Duplicate numbers warn, never
+block.
+
+### 7.2 Revision schemes (REV-3, REV-10)
+
+Pure functions in `core/revisions.ts`: `nextLabel(scheme, existingLabels)`. Schemes are A-B-C,
+0-1-2, P1-P2 and custom. The suggestion continues the board's **own** sequence, so a board moved to
+a project with a different scheme keeps its labels and its sequence. Duplicate labels on one board
+are blocked.
+
+### 7.3 Issue flow (REV-1, REV-2, REV-4)
+
+```
+Issue revision
+ 1. No sheet?  → offer "Fit a sheet around my content" (SHT-5)
+ 2. Collect label (suggested), date, description
+ 3. Reconcile strip/stamp with the new label and date on a working copy of the scene
+ 4. Generate the PDF from that copy
+ 5. Preview the generated PDF (rendered with pdf.js), with crossing elements flagged
+ 6. Confirm → one transaction:
+      store sceneBlob + pdfBlob, add the revision row,
+      replace the draft with the reconciled scene, set issuedHash = draftHash
+```
+
+The whole board is frozen, scratch space included (REV-1). Cancel at step 5 changes nothing.
+
+### 7.4 After issue (REV-5 … REV-9)
+
+- Content is immutable. Only `description` can be edited.
+- Withdraw: latest revision only, after confirmation. The row goes to the Trash for 30 days and its
+  label is free again.
+- Old revisions open in view mode from `sceneBlob`. Their stored PDF can be exported as is.
+- "Restore into this board": the current draft goes to the Trash, the revision's scene becomes the
+  draft, the sequence continues. "Open as new board": a new board with a fresh history.
+- A draft that differs from the last issue shows "Draft – changes since Rev X", and any PDF exported
+  in that state carries a DRAFT mark.
+
+### 7.5 Trash (TRASH-1, TRASH-2)
+
+Deleting sets `trashedAt` and adds a `trash` row; trashed items disappear from every normal query.
+Restore puts the item back, or into Unfiled if its parent is gone. Expiry is 30 days, checked at
+start-up and daily. Permanent deletion happens only through "Empty Trash" or expiry.
+
+## 8. PDF output (OUT-1 … OUT-5)
+
+This is the highest-risk part of the product. The design goal, in priority order: **match the
+canvas, keep text real, stay vector.**
+
+### 8.1 Pipeline
+
+```
+scene snapshot + sheet list + metadata
+   └─ for each sheet, in order:
+        page = paper size in points, white background, clip to page
+        transform = scale(72/96 ÷ k) · translate(−sheet.x, −sheet.y)
+        for each printing element, in z-order:
+           text           → text emitter      (always real text)
+           vector-safe    → vector emitter    (Excalidraw SVG for the element → svg2pdf.js)
+           everything else→ raster emitter    (exportToCanvas for the element → image in place)
+   └─ document properties and file name from number, revision, title (OUT-3)
+   └─ DRAFT mark when the board has unissued changes (REV-9)
+```
+
+- **Vector emitter.** Uses the library's own `exportToSvg`, so shape geometry is exactly what the
+  canvas drew, including rough.js strokes for the hand-drawn style. Dark mode is never applied.
+- **Text emitter.** Draws each line of the element's already-wrapped `text` at the position
+  Excalidraw computes (x, y, line height, alignment, angle, font metrics). Line breaks therefore
+  come from the canvas (OUT-1). Fonts are embedded as subsets.
+- **Raster emitter.** Renders one element at 300 DPI on paper and places it at the same bounds.
+- **Which emitter.** A table in `pdf/fidelity.ts` keyed on element type and properties. It starts
+  conservative and is widened only when the golden tests pass for that case. This is how "match
+  wins over vector, per element" (OUT-5) is made mechanical.
+- **Text that cannot be drawn** (glyphs missing from the embedded font, such as CJK or emoji): the
+  element is rasterised and the same text is added as an invisible text layer, so it stays
+  searchable.
+
+### 8.2 Fonts
+
+jsPDF embeds TrueType. The app ships a TTF for each Excalidraw family, lazy-loaded and precached.
+Helvetica maps to Liberation Sans, as in Excalidraw. A unit test compares glyph advance widths
+between each TTF and the web font Excalidraw uses; a mismatch fails the build, because it would
+shift text in the PDF. **[assumption]** upstream TTFs match the library's WOFF2 metrics.
+
+### 8.3 Staging
+
+The PRD builds revisions before PDF export. Phase 5 therefore ships the PDF *document assembly*
+(pages, sizes, order, properties, file name, DRAFT mark) with every sheet rendered through the
+raster emitter. Phase 6 adds the vector and text emitters. Each stored revision records which
+engine produced its PDF in `revisions.pdfEngine`.
+
+### 8.4 Casual export (OUT-4)
+
+A board without sheets can export "fit everything" or a selected area onto a chosen paper size.
+Same engine, with a temporary sheet rectangle. Never recorded as a revision.
+
+### 8.5 How fidelity is tested
+
+`tests/golden` holds a corpus of scenes. For each one the test generates the PDF, rasterises it with
+pdf.js, renders the same sheet with `exportToCanvas`, and compares them with a pixel-difference
+threshold. It also extracts text with pdf.js and asserts that every text element appears as real
+text with the canvas's line breaks. See [TESTING.md](TESTING.md).
+
+## 9. PDF page insert (IN-1 … IN-7)
+
+- pdf.js and its worker load only when the dialog opens. They are bundled and precached, never
+  fetched from a CDN.
+- The dialog shows thumbnails, multi-select, a mode switch (reference image or sheet background,
+  last mode remembered), and a region tool to crop a page.
+- **Sharpness policy** (`core/limits.ts`): render at **300 DPI**, limited by a pixel budget of
+  **16.7 megapixels** per image (4096 × 4096, the classic iOS canvas ceiling **[assumption]**,
+  verified on a real iPad at milestone M3). A3 lands at about 294 DPI, A2 at 208, A1 at 147,
+  A0 at 104. Whole pages of A2 or larger show the "small text may be soft" warning (IN-7). A cropped
+  region gets the full 300 DPI for its own area (IN-6).
+- **Reference image mode.** Images go in through `addFiles` plus image elements, centred in the
+  view at 60–70 % of the visible area, several pages in a row (IN-2).
+- **Sheet background mode.** For each page: a sheet frame with the page's exact size
+  (`paper.widthPt/heightPt`), a locked image element tagged `sheetBackground`, and the stamp (IN-3).
+- Original vectors and text of the source PDF are not preserved (PRD non-goal).
+
+## 10. Open format, export, import, mirror
+
+### 10.1 One format (EXP-1)
+
+The zip and the mirror folder have the same layout. The full specification is
+[DATA-FORMAT.md](DATA-FORMAT.md). In short:
+
+```
+Triya Board/
+├─ triya.json                      format version, app version, written-at
+├─ library.excalidrawlib           personal library (STO-4)
+├─ Unfiled/
+│  ├─ project.json
+│  └─ <board folder>/ …
+└─ <Project name>/
+   ├─ project.json                 project settings, folder tree, board identity, revision records
+   └─ <Folder>/<Sub-folder>/
+      └─ <Number> <Title>/
+         ├─ <Number> <Title>.excalidraw        the draft, a standard file with images embedded
+         └─ revisions/
+            └─ Rev <label>/
+               ├─ <Number> Rev <label> <Title>.excalidraw   frozen
+               └─ <Number> Rev <label> <Title>.pdf          stored at issue
+```
+
+Every `.excalidraw` file is standard and self-contained, so each one opens in plain Excalidraw
+(EXP-4, "records outlive the tool"). The cost is that images are repeated across revision files on
+disk; they are still stored once in the browser.
+
+### 10.2 Export and import (EXP-2, EXP-3, EXP-5, EXP-6)
+
+- Export at any level (everything, project, folder, board) walks the tree through one writer
+  interface with two back ends: zip stream and directory handle.
+- Import reads the same layout and **always creates copies with new ids**. It never merges.
+- A plain `.excalidraw` file, dropped or picked, becomes a new board in Unfiled with no sheets,
+  number or revisions.
+- Pasting elements copied in excalidraw.com works through the library's own clipboard handling.
+
+### 10.3 Folder mirror (STO-2)
+
+Chrome and Edge only (`showDirectoryPicker`). The directory handle is kept in `settings`. After each
+save, a debounced job writes what changed. It is one-way: the app never reads the mirror back.
+Revisions are immutable, so each is written once. If permission is lost, the backup status says so
+and offers to re-link.
+
+### 10.4 Backup status (STO-3)
+
+Always visible next to the storage meter. "Backed up" means the mirror is current or a full export
+has happened since the last change. After about seven days of changes with no backup a reminder
+appears. On iPad the reminder is firmer and comes with an install prompt, because Safari may evict
+data of sites that are not installed.
+
+## 11. App shell
+
+- **Routes.** `/` home, `/b/<boardId>` editor, `/b/<boardId>/r/<revisionId>` read-only revision,
+  `/trash`, `/settings`. `/?action=quick-sketch` backs the manifest shortcut (HOME-4).
+- **First launch** goes straight to a blank canvas saved in Unfiled (HOME-3).
+- **Phone.** A viewport whose shorter side is under 600 CSS px gets a short notice pointing to
+  desktop or tablet. No phone layout exists.
+- **Tablet.** Every Triya Board screen works with finger or pencil and no keyboard: targets at
+  least 44 px, no hover-only controls, no keyboard-only actions. Canvas input is whatever Excalidraw
+  does.
+- **Theme.** Dark mode affects the screen only. PDF output is always light on white (CAN-3).
+- **Style.** New elements default to roughness 0 and the clean font (Nunito). One click switches to
+  hand-drawn. The last-used style is stored in `settings` (CAN-2).
+- **Updates.** The service worker precaches every asset, including lazy chunks, fonts and the pdf.js
+  worker (PRV-2). A new version is offered through a "Reload to update" prompt, never applied in the
+  middle of a drawing session.
+
+## 12. Performance (PERF-1)
+
+The claim to hold: start-up and drawing are never slower than excalidraw.com on the same machine.
+
+- The editor route loads the app shell and Excalidraw and nothing else. PDF output, pdf.js, TTF
+  fonts, zip and the mirror are dynamic imports.
+- The reconciler and autosave run after pointer-up or on a debounce, never inside pointer-move.
+- The overlay canvas redraws only on scroll, zoom, or a change to a sheet or crossing element.
+- `bench/` contains a page that mounts bare Excalidraw from the same package. A Playwright check
+  compares time-to-interactive canvas between that page and Triya Board's editor and fails when
+  Triya Board is more than 10 % slower. A bundle-size budget guards the initial chunk.
+- The side-by-side check against excalidraw.com itself is manual, at milestone M4.
+
+## 13. Build, deploy, environments
+
+- `npm run build` produces a fully static `dist/`.
+- GitHub Actions runs lint, type-check, unit tests, build and end-to-end tests on every PR.
+- Deploys use `cloudflare/wrangler-action` with `pages deploy dist --project-name=triya-board`.
+  Pushes to `main` deploy production. PR branches deploy previews on `*.pages.dev`.
+- Preview deployments are separate origins, so they never see production data.
+- The deploy job is skipped when the Cloudflare secrets are missing, so forks and early phases stay
+  green.
+- Self-hosting: copy `dist/` to any static host that serves `index.html` for unknown paths.
+
+## 14. Risk register
+
+| Risk | Where handled | Fallback (from PRD §5) |
+| --- | --- | --- |
+| Vector PDF does not match the canvas | Phase 6, golden tests | Rasterise that element in place; text stays real |
+| A feature cannot be built from outside Excalidraw | Any phase; stop and report | Minimal fork, only with Shubham's approval |
+| Sharp PDF images exhaust storage | Phase 7, Phase 8 | Crop at insert, pixel budget, storage meter and limits |
+| iPad canvas input fails the acceptance test | Milestone M4 | Counts as evidence for the fork decision |
+| Safari evicts data of non-installed sites | Phase 8 | `persist()`, firmer reminder and install prompt on iPad |
+| Excalidraw frame behaviour fights the sheet model | Phase 3 | Sheets become plain rectangles with metadata instead of frames; record in DECISIONS.md |
+| TTF metrics differ from the web fonts | Phase 6 font-metric test | Convert the library's own font files at build time |
