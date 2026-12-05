@@ -12,6 +12,7 @@ import type { StyleMode } from "@/core/style";
 import { DEFAULT_STYLE_MODE, styleAppState, styleModeOf, toggleStyleMode } from "@/core/style";
 import type { CanvasApi, CanvasMenuItem, InitialScene } from "@/excalidraw";
 import { BoardCanvas } from "@/excalidraw";
+import type { SheetsController } from "@/features/sheets";
 import type { BoardLock, BoardRole, Storage } from "@/storage";
 import { openBoardLock, openStorage, rememberLaunch } from "@/storage";
 import type { BoardDetails, BoardDetailsDialog } from "@/ui/BoardDetailsDialog";
@@ -44,6 +45,9 @@ interface Numbering {
   readonly suggestion: string | null;
 }
 const NO_NUMBERING: Numbering = { used: [], suggestion: null };
+
+/** The sheet tools, which are downloaded once the canvas is up (PERF-1). */
+type SheetsModule = typeof import("@/features/sheets");
 
 type Flush = () => Promise<void>;
 const nothingToFlush: Flush = () => Promise.resolve();
@@ -253,6 +257,11 @@ function BoardEditor({
   const [numbering, setNumbering] = useState<Numbering>(NO_NUMBERING);
   const number = board?.number ?? null;
   const [takingOver, setTakingOver] = useState(false);
+  const [sheetsModule, setSheetsModule] = useState<SheetsModule>();
+  /** Sheets on this board: the reconciler, the sheet list and the overlay (SHT-1 … SHT-6). */
+  const [sheets, setSheets] = useState<SheetsController>();
+  const roleNow = useRef(role);
+  roleNow.current = role;
   /** The style last written to the settings, as far as this editor knows. */
   const rememberedStyle = useRef<StyleMode | undefined>(undefined);
   /** What the canvas showed when it opened, which is what storage holds. */
@@ -291,6 +300,54 @@ function BoardEditor({
     },
     [onCanvasReady],
   );
+
+  // The sheet tools are fetched once the canvas has painted the drawing, not before: a board
+  // opens with the app shell and the canvas and nothing else (PERF-1). `canvas` is set when the
+  // drawing has been handed to Excalidraw, and the two frames that follow are its first paint.
+  useEffect(() => {
+    if (!canvas) return;
+    let cancelled = false;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        import("@/features/sheets").then(
+          (module) => {
+            if (!cancelled) setSheetsModule(module);
+          },
+          (error: unknown) => console.error("The sheet tools could not be loaded", error),
+        );
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [canvas]);
+
+  useEffect(() => {
+    if (!canvas || !sheetsModule) return;
+    const controller = sheetsModule.createSheetsController({
+      canvas,
+      // Only the window that edits the board keeps its sheets in order; the others look on.
+      canWrite: () => roleNow.current === "editor",
+    });
+    setSheets(controller);
+    return () => {
+      controller.dispose();
+      setSheets(undefined);
+    };
+  }, [canvas, sheetsModule]);
+
+  useEffect(() => {
+    if (!sheets || !storage) return;
+    sheets.rememberChoiceIn({
+      load: () => storage.settings.get("lastSheet"),
+      save: (choice) => storage.settings.set("lastSheet", choice),
+    });
+  }, [sheets, storage]);
+
+  const fitSheet = useCallback(() => {
+    if (sheets && sheetsModule) sheetsModule.fitSheetAroundContent(sheets);
+  }, [sheets, sheetsModule]);
 
   // Autosave (ARCHITECTURE §5.3). A layout effect, because its clean-up must take the last
   // snapshot before the canvas underneath unmounts and its scene is gone.
@@ -414,6 +471,15 @@ function BoardEditor({
       { id: "home", label: "Home", onSelect: () => navigate("/") },
       { id: "quick-sketch", label: "Quick sketch", onSelect: onQuickSketch },
     ];
+    if (sheets) {
+      if (!readOnly) {
+        items.push(
+          { id: "add-sheet", label: "Add a sheet…", onSelect: sheets.startPlacing },
+          { id: "fit-sheet", label: "Fit a sheet around my content", onSelect: fitSheet },
+        );
+      }
+      items.push({ id: "sheets", label: "Sheets", onSelect: sheets.togglePanel });
+    }
     if (!readOnly) {
       items.push(
         { id: "rename-board", label: "Rename board…", onSelect: startRenaming },
@@ -439,6 +505,8 @@ function BoardEditor({
     toggleStyle,
     theme,
     toggleTheme,
+    sheets,
+    fitSheet,
   ]);
 
   return (
@@ -460,8 +528,15 @@ function BoardEditor({
               styleMode={styleMode}
               onRename={startRenaming}
               onToggleStyle={toggleStyle}
+              onAddSheet={sheets?.startPlacing}
+              onToggleSheets={sheets?.togglePanel}
             />
           )
+        }
+        canvasLayer={
+          canvas && sheets && sheetsModule ? (
+            <sheetsModule.SheetOverlay controller={sheets} canvas={canvas} />
+          ) : undefined
         }
         onReady={handleReady}
         loadingFallback={<div className="tb-editor__message">Loading canvas…</div>}
@@ -491,6 +566,9 @@ function BoardEditor({
             {takingOver ? "Taking over…" : "Take over editing here"}
           </button>
         </div>
+      ) : null}
+      {sheets && sheetsModule ? (
+        <sheetsModule.SheetsUi controller={sheets} readOnly={readOnly} />
       ) : null}
       {renaming && board !== undefined && DetailsDialog ? (
         <DetailsDialog
