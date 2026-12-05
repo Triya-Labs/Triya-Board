@@ -1,0 +1,47 @@
+{
+  "name": "triya-board",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fast engineering whiteboards. Revisioned, offline, not to scale.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "predev": "node scripts/copy-excalidraw-assets.ts",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-excalidraw-assets.ts",
+    "build": "vite build",
+    "build:bench": "node scripts/copy-excalidraw-assets.ts && vite build --config bench/vite.config.ts",
+    "preview": "vite preview",
+    "preview:bench": "vite preview --config bench/vite.config.ts",
+    "lint": "biome check . && node scripts/lint-layers.ts",
+    "format": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
+    "test": "vitest run",
+    "size": "node scripts/check-size.ts",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run size",
+    "e2e": "npm run build && npm run build:bench && playwright test"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "wouter": "3.13.0",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2",
+    "workbox-window": "7.4.1"
+  }
+}

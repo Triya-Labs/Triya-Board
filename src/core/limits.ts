@@ -1,0 +1,31 @@
+/**
+ * Limits and thresholds. Every tunable number in the app lives here (CLAUDE.md).
+ */
+
+/**
+ * A viewport whose shorter side is below this many CSS pixels is treated as a phone and gets the
+ * notice instead of the app (PRD §2, ARCHITECTURE §11).
+ */
+export const PHONE_MAX_SHORT_SIDE_PX = 600;
+
+/** Smallest touch target for Triya Board's own controls, in CSS pixels (PRD §2). */
+export const MIN_TOUCH_TARGET_PX = 44;
+
+/**
+ * How much slower than plain Excalidraw the editor may be to become interactive, as a ratio
+ * (PERF-1, ARCHITECTURE §12). 1.1 means "at most 10 % slower". Checked by tests/e2e/perf.spec.ts.
+ */
+export const MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW = 1.1;
+
+/**
+ * How long after the first screen is ready the service worker is registered. Registering starts
+ * the download of everything needed offline (about 20 MB on a first visit), which must not
+ * compete with start-up (PERF-1).
+ */
+export const SERVICE_WORKER_DELAY_AFTER_STARTUP_MS = 1_000;
+
+/**
+ * If no screen reports that it is ready (for example on the phone notice), start-up counts as
+ * finished this long after the app shell has mounted.
+ */
+export const STARTUP_SETTLE_FALLBACK_MS = 8_000;

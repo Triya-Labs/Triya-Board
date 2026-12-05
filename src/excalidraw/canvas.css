@@ -1,0 +1,9 @@
+.triya-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Triya Board's own items in the canvas menu follow the app's touch-target rule (PRD §2). */
+.excalidraw .triya-menu-item {
+  min-height: 44px;
+}

@@ -1,0 +1,28 @@
+/*
+ * Privacy lockdown, the part that props cannot reach (PRV-1, ARCHITECTURE §4.3).
+ *
+ * Excalidraw 0.18.1 always renders these controls and offers no prop to remove them, so they are
+ * hidden from outside. Nothing here changes the library. The Content Security Policy is the
+ * second layer: even if one of these were reached, `connect-src 'self'` and `frame-src 'none'`
+ * stop the request. tests/e2e/lockdown.spec.ts checks every rule in this file.
+ */
+
+/* "Web Embed" and "Mermaid to Excalidraw" in the extra-tools menu. The library gives both the
+   same test id. Embeds would load third-party pages; Mermaid belongs to the removed
+   text-to-diagram dialog. The "Generate" heading above them is the only inline-styled div. */
+.excalidraw .App-toolbar__extra-tools-dropdown [data-testid="toolbar-embeddable"],
+.excalidraw .App-toolbar__extra-tools-dropdown [data-testid="toolbar-magicframe"],
+.excalidraw .App-toolbar__extra-tools-dropdown .dropdown-menu-container > div[style] {
+  display: none !important;
+}
+
+/* "Browse libraries" opens libraries.excalidraw.com. */
+.excalidraw .library-menu-browse-button {
+  display: none !important;
+}
+
+/* "Publish" sends library items to Excalidraw's public library. In 0.18.1 the publish item
+   carries the test id "lib-dropdown--remove" (the real remove item has none). */
+.excalidraw .library-menu-dropdown-container [data-testid="lib-dropdown--remove"] {
+  display: none !important;
+}

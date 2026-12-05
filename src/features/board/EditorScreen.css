@@ -1,0 +1,21 @@
+.tb-editor {
+  position: fixed;
+  inset: 0;
+}
+
+.tb-editor__message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--tb-text-muted);
+  text-align: center;
+}
+
+.tb-editor__message p {
+  margin: 0;
+}
