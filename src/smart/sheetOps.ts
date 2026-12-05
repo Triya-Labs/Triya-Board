@@ -2,12 +2,15 @@ import type { Rect, SceneElement } from "@/core/sheets";
 import { elementsToAdopt, findSheets, paperSize, sheetScale } from "@/core/sheets";
 import type { SheetMeta, SheetOrientation, SheetSize } from "@/core/triyaMeta";
 import { withTriyaMeta } from "@/core/triyaMeta";
+import type { ReconcileContext } from "./reconcile";
 import { reconcile } from "./reconcile";
 
 /**
  * What the user can do to sheets, as pure functions from one scene to the next (SHT-1, SHT-4).
  * Each result is already reconciled, so that one action is one step in the undo history: the
- * new order and the new names arrive together and leave together.
+ * new order, the new names and the title strips arrive together and leave together. `context` is
+ * what the reconciler should know about the board; without it the strips are left for its next
+ * run.
  *
  * `elements` is always the scene without deleted elements, in drawing order.
  */
@@ -28,6 +31,7 @@ export interface NewSheet {
 export function addSheet(
   elements: readonly SceneElement[],
   sheet: NewSheet,
+  context: ReconcileContext = {},
 ): readonly SceneElement[] {
   const sheets = findSheets(elements);
   const lastOrder = sheets.reduce((max, found) => Math.max(max, found.meta.order), 0);
@@ -58,13 +62,14 @@ export function addSheet(
     ),
     frame,
   ];
-  return reconcile(next).elements;
+  return reconcile(next, context).elements;
 }
 
 /** Writes the sheet list in the given order. Ids that are not sheets are ignored. */
 export function reorderSheets(
   elements: readonly SceneElement[],
   orderedIds: readonly string[],
+  context: ReconcileContext = {},
 ): readonly SceneElement[] {
   const sheets = findSheets(elements);
   const known = new Set(sheets.map((sheet) => sheet.element.id));
@@ -80,7 +85,7 @@ export function reorderSheets(
     if (order === undefined || meta === undefined || meta.order === order) return element;
     return { ...element, customData: withTriyaMeta(element.customData, { ...meta, order }) };
   });
-  return reconcile(next).elements;
+  return reconcile(next, context).elements;
 }
 
 /** Moves a sheet one place up (-1) or down (+1) the sheet list. */
@@ -88,13 +93,14 @@ export function moveSheet(
   elements: readonly SceneElement[],
   sheetId: string,
   by: -1 | 1,
+  context: ReconcileContext = {},
 ): readonly SceneElement[] {
   const ids = findSheets(elements).map((sheet) => sheet.element.id);
   const from = ids.indexOf(sheetId);
   const to = from + by;
   if (from < 0 || to < 0 || to >= ids.length) return elements;
   ids.splice(to, 0, ...ids.splice(from, 1));
-  return reorderSheets(elements, ids);
+  return reorderSheets(elements, ids, context);
 }
 
 /**
@@ -106,6 +112,7 @@ export function changeSheetPaper(
   sheetId: string,
   size: SheetSize,
   orientation: SheetOrientation,
+  context: ReconcileContext = {},
 ): readonly SceneElement[] {
   const sheet = findSheets(elements).find((found) => found.element.id === sheetId);
   if (!sheet) return elements;
@@ -125,7 +132,7 @@ export function changeSheetPaper(
         }
       : element,
   );
-  return reconcile(next).elements;
+  return reconcile(next, context).elements;
 }
 
 /**
@@ -135,10 +142,11 @@ export function changeSheetPaper(
 export function removeSheet(
   elements: readonly SceneElement[],
   sheetId: string,
+  context: ReconcileContext = {},
 ): readonly SceneElement[] {
   if (!findSheets(elements).some((sheet) => sheet.element.id === sheetId)) return elements;
   const next = elements
     .filter((element) => element.id !== sheetId)
     .map((element) => (element.frameId === sheetId ? { ...element, frameId: null } : element));
-  return reconcile(next).elements;
+  return reconcile(next, context).elements;
 }
