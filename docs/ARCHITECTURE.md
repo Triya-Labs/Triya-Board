@@ -210,15 +210,15 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 
 | Table | Key | Holds |
 | --- | --- | --- |
-| `projects` | `id` | name, `numberPrefix`, `revisionScheme`, default strip variant, timestamps, `trashedAt`. The built-in Unfiled project has the fixed id `unfiled` (ORG-4) |
+| `projects` | `id` | name, `numberPrefix`, `revisionScheme`, `customRevisionLabels` (custom scheme only), default strip variant, timestamps, `trashedAt`. The built-in Unfiled project has the fixed id `unfiled` (ORG-4) |
 | `folders` | `id` | `projectId`, `parentId` (null at root), name, sort key, `trashedAt` |
 | `boards` | `id` | `projectId`, `folderId`, title, number, strip variant, `searchText`, `draftHash`, `issuedHash`, `lastOpenedAt`, timestamps, `trashedAt` |
 | `drafts` | `boardId` | the live draft: elements, persisted app-state subset, referenced file ids |
 | `revisions` | `id` | `boardId`, `seq`, label, date, description, `sceneBlob`, `pdfBlob`, file ids, `pdfEngine`, `trashedAt` |
 | `blobs` | `hash` (SHA-256 hex) | the bytes as an `ArrayBuffer` (D-021), mime type, byte size |
-| `trash` | `id` | kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, original location, `trashedAt`, `expiresAt` |
+| `trash` | `id` | one row per deletion: kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, label, original location (`origin`), the records that went with it (`members`), `trashedAt`, `expiresAt` |
 | `library` | `id` | personal library items |
-| `settings` | `key` | author name, last sheet size, last style, last insert mode, theme, mirror handle, backup bookkeeping |
+| `settings` | `key` | author name, last sheet size, last style, last insert mode, theme, folded tree nodes, mirror handle, backup bookkeeping |
 
 Notes:
 
@@ -230,7 +230,9 @@ Notes:
   embedded file data (file data is re-attached from `blobs` on open and on export). `pdfBlob` is the
   PDF generated at issue time (REV-4). Both are write-once.
 - **Blob garbage collection.** Mark-and-sweep over drafts, revisions, trashed items and the library.
-  It runs only after the Trash is emptied or items expire.
+  It runs only when the Trash is emptied or items expire, inside the transaction that removes
+  them. A blob and the first record that refers to it are always written in one transaction, so
+  the sweep cannot remove a blob that something is about to use (D-024).
 - **Sheet order** is not a table. It lives on the sheet elements themselves (§6.2), so a frozen
   revision carries its own order.
 - **Search (SRCH-1).** `boards.searchText` is refreshed from the draft's text elements on save.
@@ -373,8 +375,9 @@ from a Triya Board tool strip. Grid and snap use the library's `gridModeEnabled`
 ### 7.1 Identity (DOC-1 … DOC-3)
 
 A board has one title, one optional number and one revision sequence. A project may define a number
-prefix; the suggested number is the next free one under that prefix. Duplicate numbers warn, never
-block.
+prefix; the suggested number is the next free one under that prefix: one more than the highest in
+use, boards in the Trash included (`core/numbering.ts`, D-025). Duplicate numbers warn, never
+block, when a board is created, renumbered or moved into another project.
 
 ### 7.2 Revision schemes (REV-3, REV-10)
 
@@ -413,8 +416,12 @@ The whole board is frozen, scratch space included (REV-1). Cancel at step 5 chan
 ### 7.5 Trash (TRASH-1, TRASH-2)
 
 Deleting sets `trashedAt` and adds a `trash` row; trashed items disappear from every normal query.
-Restore puts the item back, or into Unfiled if its parent is gone. Expiry is 30 days, checked at
-start-up and daily. Permanent deletion happens only through "Empty Trash" or expiry.
+A folder or project goes with everything in it as one entry, in one transaction, and comes back
+the same way. Restore puts the item back, or into Unfiled if its parent is gone. Expiry is 30
+days, checked at start-up and daily. Permanent deletion happens only through "Empty Trash" or
+expiry, removes only records that are in the Trash at that moment, and is followed by blob
+garbage collection in the same transaction. An entry of a kind the running version does not know
+is listed and otherwise left alone. Details: D-024.
 
 ## 8. PDF output (OUT-1 … OUT-5)
 
@@ -527,7 +534,10 @@ disk; they are still stored once in the browser.
   interface with two back ends: zip stream and directory handle.
 - Import reads the same layout and **always creates copies with new ids**. It never merges.
 - A plain `.excalidraw` file, dropped or picked, becomes a new board in Unfiled with no sheets,
-  number or revisions.
+  number or revisions, titled from the file's name and shown centred on its drawing. A file that
+  is not a drawing is refused with a message and creates nothing. A drop is taken by a capture
+  listener on `window` before the canvas sees it, because the canvas would load the file into the
+  open board (D-023).
 - Pasting elements copied in excalidraw.com works through the library's own clipboard handling.
 
 ### 10.3 Folder mirror (STO-2)
@@ -548,10 +558,14 @@ data of sites that are not installed.
 
 - **Routes.** `/` home, `/b/<boardId>` editor, `/b/<boardId>/r/<revisionId>` read-only revision,
   `/trash`, `/settings`. `/?action=quick-sketch` backs the manifest shortcut (HOME-4).
+- **Lazy screens.** The home screen, the Trash and the board's title dialog are separate chunks,
+  downloaded when first shown and precached for offline use, so a start on a board loads the app
+  shell and the canvas and nothing else (D-025).
 - **First launch** goes straight to a blank canvas saved in Unfiled (HOME-3). The blank canvas is
   shown before storage is opened; the board is created under an id chosen up front (D-020).
 - **Quick sketch** (HOME-2) is on the home screen, in the canvas menu, and on Alt+N everywhere.
-- **Unknown addresses** lead to `/`. A board address that does not exist says so and links home.
+- **Unknown addresses** lead to `/`. A board address that does not exist says so and links home
+  and to the Trash.
 - **Phone.** A viewport whose shorter side is under 600 CSS px gets a short notice pointing to
   desktop or tablet. No phone layout exists.
 - **Tablet.** Every Triya Board screen works with finger or pencil and no keyboard: targets at

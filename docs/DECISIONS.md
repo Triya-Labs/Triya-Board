@@ -304,3 +304,86 @@ the `drafts` table.
   `prv-2-offline` (an offline deep link reaches the home screen and then the board),
   `phone-notice` (stricter: a phone also never downloads the storage layer or creates a
   database). No assertion was removed or loosened.
+
+### D-023 · 2026-12-05 · Dropped drawings are taken before the canvas sees them
+
+EXP-5 says a plain `.excalidraw` file "opens as a new board in Unfiled". Excalidraw's canvas has a
+drop handler of its own that loads such a file *into* the open board and replaces its drawing,
+which is the opposite. The library has no prop to turn that off. So the app listens for `drop` on
+`window` in the capture phase (`src/app/useDroppedFiles.ts`): on a board it takes files named
+`.excalidraw` or `.json`, stops the event and opens them as new boards; any other file, a picture
+for example, is left alone and reaches the canvas as before. Outside a board every dropped file is
+taken, and one that is not a drawing gets an error that names it. Excalidraw is not patched,
+wrapped or imported for this; an ordinary DOM listener decides which events it receives.
+`exp-5-open-file.spec.ts` proves both halves: a dropped drawing leaves the open board untouched, and
+a dropped picture still lands on the canvas.
+
+### D-024 · 2026-12-05 · How the Trash is stored and emptied
+
+- **One entry per deletion.** Deleting a folder or a project trashes everything inside it in one
+  transaction and writes one `trash` row. The row lists its `members` (project, folder and board
+  ids), so restore and permanent deletion act on exactly what that deletion took, as one unit. A
+  board that was already in the Trash on its own stays its own entry.
+- **Restore** clears `trashedAt` on the members. The target goes back to where it was. If the
+  folder or project it was in is gone, or is itself in the Trash, it goes to the top of Unfiled
+  and the user is told so.
+- **Only trashed records are ever removed.** Emptying and expiry delete a member only if its
+  `trashedAt` is set at that moment. A stale or damaged entry can therefore never take a live
+  board with it.
+- **Unknown kinds.** A `trash` row whose kind this version does not handle (`draft`, `revision`,
+  `libraryItem` from later phases, or anything a newer version wrote) is listed generically with
+  no Restore button, and is neither restored, emptied nor expired by this version.
+- **Blob garbage collection runs inside the same transaction** that removes the records, so there
+  is no moment in which a blob is unreferenced but a new reference could appear. It keeps every
+  blob named by a draft's `fileIds`, and every blob whose hash appears anywhere in a revision,
+  trash or library row (a deep scan for 64-character hex strings, so rows written by later phases
+  are honoured without this code knowing their shape). Expiry sweeps only when something expired.
+- **The rule that makes the sweep safe:** a blob and the first record that refers to it are
+  written in one transaction. `drafts.save` and `boards.importScene` do this.
+- **A board in the Trash is still saved.** A window that has the board open when it is deleted
+  elsewhere keeps saving into the trashed board, which is the copy a restore brings back. Only a
+  board that has been removed for good refuses the save.
+- **An image swept from under an open editor is stored again.** `drafts.save` reports the file
+  ids it has no bytes for (`missingFileIds`); the saver offers those files again on its next save.
+- **Expiry** is checked once start-up has settled and then every 24 hours while the app is open.
+  An entry expires when it has been in the Trash for 30 full days.
+
+### D-025 · 2026-12-05 · Projects, home and search details
+
+- **Next free number** (DOC-2) is one more than the highest number under the project's prefix,
+  padded to at least three digits (`SK-001`), counting boards in the Trash. It is not the first
+  gap: a number that was handed out once is not suggested again. Numbers are compared without
+  regard to case. A new board has the suggestion filled in; an existing board without a number is
+  offered it on a button and never has it filled in unasked.
+- **A move never renumbers.** Moving a board, or a folder of boards, into a project where a
+  number is taken shows a warning in the Move dialog and goes ahead (ORG-3).
+- **Tree order.** Unfiled first, then projects by name; inside each, folders before boards, both
+  by name, with numbers in names ordered as numbers ("Area 2" before "Area 10"). `sortKey` on
+  folders is kept for a manual order later; there is no drag-and-drop reordering (out of scope).
+- **Folding** of projects and folders is remembered in `settings.collapsedTreeNodes`.
+- **The custom revision scheme** stores its labels in `projects.customRevisionLabels`. Both this
+  and `collapsedTreeNodes` are optional additions that older code ignores, so the format
+  generation is unchanged (§5.5 is for changes that old data must be converted for).
+- **Home and Trash are downloaded on demand**, like the board's title dialog. A start that goes
+  straight to a board loads none of them (PERF-1); a start on the home screen begins the download
+  from the entry script. They are precached, so they work offline without ever having been
+  opened online (`prv-2-offline.spec.ts`). The app shell is 81 kB of its 85 kB budget.
+- **`LazyScreen` looks its screen up by loader on every render.** Two routes render it in the same
+  place; remembering the loaded screen in state made Home and Trash show each other.
+- **A board opened from a file is shown centred on its drawing.** The view position saved in the
+  file belongs to another screen and is dropped; the draft is stored without one and the canvas
+  scrolls to the content on first open.
+- **The file picker has no `accept` filter.** iPadOS greys out files whose type it does not
+  know, and `.excalidraw` is one of them. A file that is not a drawing is refused with a message
+  instead.
+- **Size guard and chunk names.** `scripts/check-size.ts` fails when a file of the app shell has
+  "excalidraw" in its name. Modules that the shell or the home screen load are therefore named
+  for what they do (`core/drawingFile.ts`, `core/dataUrl.ts`), and the home screen does not
+  import the Excalidraw adapter.
+- **`/?action=quick-sketch`** replaces its own history entry with the new board, so Back does not
+  create another. On a first launch it leads to the first board, not to a second one.
+- **One end-to-end test writes to storage directly**: the Trash entry of an unknown kind, which
+  stands in for data from a later version and cannot be made through this version's screens.
+- **Earlier specs.** `sto-1-persistence` now takes `pasteImage` and `storedRows` from the shared
+  helpers instead of its own copies, and `prv-2-offline` gained a test. No assertion was removed
+  or loosened.

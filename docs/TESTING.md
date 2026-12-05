@@ -59,8 +59,17 @@ Rules:
   (`waitForCanvasOnScreen()`), which only the test of that moment needs.
 - A test that changes the drawing and then reloads or leaves wraps the change in
   `andWaitForSave()`, which waits for the autosave to have written it.
-- Storage is inspected through the app's own database from inside the page, never changed behind
-  the app's back.
+- Storage is inspected through the app's own database from inside the page (`storedRows()` in
+  `tests/e2e/home.ts`), never changed behind the app's back. The one exception stands in for data
+  written by a later version of the app: the Trash entry of an unknown kind in
+  `trash-1-trash.spec.ts`.
+- The home screen, the project tree and the Trash are driven through the helpers in
+  `tests/e2e/home.ts`, which tap and type like a person. Files and clipboard contents reach the
+  app as the browser delivers them: `dropFiles()`, `pasteImage()` and `pasteText()` in
+  `tests/e2e/canvas.ts`.
+- A test that needs another date sets it with `page.clock.setFixedTime()` only after everything
+  that has to be saved is saved: the autosave's debounce stands still while the date does.
+- Fixture files are in `tests/fixtures/`, each listed in its README with how it was made.
 - Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 
 ### Egress (PRV-1)

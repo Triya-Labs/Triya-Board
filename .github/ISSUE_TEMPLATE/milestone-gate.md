@@ -1,12 +1,13 @@
 ---
 name: Milestone gate
-about: Hands-on check by Shubham before the next phase starts
+about: Hands-on check by Shubham at a milestone
 title: "Milestone M<n> — <name>"
 labels: milestone-gate
 assignees: shubhs650
 ---
 
-Development is paused here until this issue is closed.
+Development does not wait for this check (DECISIONS D-002): the next phase starts anyway. Do it
+whenever it suits; it takes about 15 to 30 minutes.
 
 **Gate:** M<n>, after Phase <N>
 **Phase PR:** #
@@ -18,5 +19,5 @@ Development is paused here until this issue is closed.
 
 ## How to respond
 
-- Everything fine: close this issue. The next phase starts.
+- Everything fine: close this issue.
 - Something is wrong: comment with what you saw. A fix PR will follow and this issue stays open.

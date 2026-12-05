@@ -2,8 +2,8 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 2 — Projects, home, trash, search. Each phase runs in its own session, started
-once the previous phase's PR has merged.
+**Next:** Phase 3 — Sheets. Each phase runs in its own session, started once the previous
+phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 3 up.
 
 ## Phases
 
@@ -13,7 +13,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | --- | --- | --- | --- | --- |
 | 0 | [Foundation](phases/phase-00-foundation.md) | done | [#2](https://github.com/Triya-Labs/Triya-Board/pull/2) | 2026-12-05 |
 | 1 | [Storage core](phases/phase-01-storage-core.md) | done | [#3](https://github.com/Triya-Labs/Triya-Board/pull/3) | 2026-12-05 |
-| 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | in progress | | |
+| 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | done | [#6](https://github.com/Triya-Labs/Triya-Board/pull/6) | 2026-12-05 |
 | 3 | [Sheets](phases/phase-03-sheets.md) | not started | | |
 | 4 | [Title strip](phases/phase-04-title-strip.md) | not started | | |
 | 5 | [Revisions](phases/phase-05-revisions.md) | not started | | |
@@ -35,7 +35,7 @@ checked it.
 
 | Gate | After phase | Status | Issue | Passed on |
 | --- | --- | --- | --- | --- |
-| M1 | 2 | not reached | | |
+| M1 | 2 | waiting | [#5](https://github.com/Triya-Labs/Triya-Board/issues/5) | |
 | M2 | 6 | not reached | | |
 | M3 | 9 | not reached | | |
 | M4 | 12 | not reached | | |
@@ -73,3 +73,7 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - A board opened in a second window shows Excalidraw's editing tools for a moment, until the lock
   has answered and the window turns read-only. The drawing is not on screen yet in that moment
   and nothing can be saved from it. (Phase 1)
+- A list on the home screen or in the Trash that is open in a second window is brought up to
+  date when that window is next shown, not while it is in view. (Phase 2)
+- The Trash screen removes an expired item at the next start of the app or the next daily check,
+  so an item can be listed as "about to be removed" for up to a day. (Phase 2)
