@@ -45,7 +45,9 @@ Rules:
 - One spec file per user flow, named after the requirement it proves, for example
   `rev-issue.spec.ts`.
 - Each test starts from an empty profile. Helpers seed data through the app's own repositories.
-- No fixed sleeps. Wait on visible state.
+- No fixed sleeps. Wait on visible state. That includes keyboard focus: an Excalidraw dialog takes
+  focus a moment after it appears and only handles Escape once it has, so wait for focus inside
+  `.Modal` before pressing it.
 - Drawing on the canvas goes through pointer events on the real canvas, not through injected scene
   data, except when a test is about something other than drawing. Helpers are in
   `tests/e2e/canvas.ts`. Keep test drawings in the right half of the canvas: on a portrait iPad
