@@ -8,13 +8,16 @@ collected at the four gates in [MILESTONES.md](MILESTONES.md).
 
 | Command | What it runs |
 | --- | --- |
-| `npm run check` | lint, type-check, unit tests, production build |
+| `npm run check` | lint (with dependency rules), type-check, unit tests, production build, size budget |
 | `npm run test` | unit tests (Vitest) |
 | `npm run e2e` | end-to-end tests (Playwright) against the production build |
 | `npm run e2e -- --project=webkit-ipad` | one browser project |
 | `npm run golden` | PDF fidelity suite (from Phase 6) |
 
 CI runs `check` in the `verify` job and `e2e` in the `e2e` job. Both are required to merge.
+
+To run the end-to-end tests on a machine that has its own Chromium, set
+`PW_CHROMIUM_EXECUTABLE=/path/to/chromium`. WebKit comes from `npx playwright install webkit`.
 
 ## Layers
 
@@ -29,10 +32,13 @@ CI runs `check` in the `verify` job and `e2e` in the `e2e` job. Both are require
 
 ### End-to-end (Playwright)
 
-Two projects, both run on every PR:
+Three projects, all run on every PR:
 
 - `chromium` — desktop viewport, mouse and keyboard.
-- `webkit-ipad` — iPad viewport, touch enabled. Specs for Triya Board's own screens use taps only.
+- `webkit-ipad` — iPad viewport (810 × 1080, portrait), touch enabled. Specs for Triya Board's own
+  screens use taps only (the `press()` helper taps on touch projects and clicks elsewhere).
+- `perf` — the start-up comparison. It runs after the other two have finished, on its own, so
+  parallel tests do not disturb the timings.
 
 Rules:
 
@@ -41,17 +47,31 @@ Rules:
 - Each test starts from an empty profile. Helpers seed data through the app's own repositories.
 - No fixed sleeps. Wait on visible state.
 - Drawing on the canvas goes through pointer events on the real canvas, not through injected scene
-  data, except when a test is about something other than drawing.
+  data, except when a test is about something other than drawing. Helpers are in
+  `tests/e2e/canvas.ts`. Keep test drawings in the right half of the canvas: on a portrait iPad
+  Excalidraw's properties panel covers the left quarter while a tool is active.
+- Tests read the canvas through `window.__triyaCanvas`, which the app exposes only when the
+  fixture has set `window.__TRIYA_E2E__`.
+- Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 
 ### Egress (PRV-1)
 
-A shared Playwright fixture intercepts every request. Anything not addressed to the app's own
-origin fails the test with the offending URL. It applies to every spec automatically. `blob:` and
-`data:` are allowed.
+A shared Playwright fixture (`tests/e2e/fixtures.ts`) watches every browser context. It applies to
+every spec automatically and fails the test, naming the URL, when the browser:
+
+1. requests anything not addressed to the app's own origin (`blob:` and `data:` are allowed),
+2. opens a WebSocket to another origin, or
+3. reports a Content-Security-Policy violation. The CSP blocks off-origin requests before they are
+   sent, so the network never sees them; the violation report is how they show up.
+
+The fixture listens rather than intercepts, so it does not change how the browser loads the app.
+`prv-1-egress.spec.ts` contains tests of the guard itself: it must catch a `fetch` and a WebSocket
+to another origin, with and without the CSP in the way.
 
 ### Offline (PRV-2)
 
-A spec loads the app once, cuts the network, reloads, and completes a short flow. From Phase 7 on
+A spec loads the app once, waits for the service worker, cuts the network, reloads, and completes
+a short flow that includes text (so a font is needed that was never requested online). From Phase 7 on
 it also inserts a PDF page offline; from Phase 6 on it also exports a PDF offline.
 
 ### PDF fidelity (OUT-1, OUT-5), from Phase 6
@@ -87,11 +107,14 @@ count and types.
 
 ### Performance (PERF-1)
 
-- Start-up: time until the canvas accepts input, app editor versus bench page, median of several
-  runs. Fails above +10 %.
+- Start-up: time until the canvas accepts input, app editor versus bench page. Each measurement is
+  a cold start in a fresh browser context; app and bench alternate; the first pair is discarded;
+  the medians of 25 runs are compared. Fails above +10 % (`core/limits.ts`). The timings are
+  attached to the test report.
 - Drawing (from Phase 12): frame times during scripted strokes on a 1 000-element board. Fails
   above +10 %.
-- Size budget for the initial chunk.
+- Size budget for the app shell (`npm run size`, part of `check`). It also fails if Excalidraw is
+  ever loaded unconditionally.
 
 These are guards against regressions. The real comparison with excalidraw.com is done by hand at
 M4.
@@ -102,6 +125,12 @@ M4.
 - The migration runner has tests for success, failed verification and interruption.
 - A database fixture captured after Phase 2 is opened by every later build (from Phase 12, and
   earlier if a format change is made).
+
+### New versions (ARCHITECTURE §11)
+
+`update-prompt.spec.ts` needs to "deploy" while the app is open. Each of its tests serves `dist/`
+from its own small server (`tests/e2e/distServer.ts`) that can start sending a changed service
+worker, so one test's deployment cannot disturb another.
 
 ## What cannot be automated
 

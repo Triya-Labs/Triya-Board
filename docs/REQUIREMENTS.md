@@ -28,9 +28,9 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| CAN-1 | Infinite canvas with Excalidraw's tools | 0 | planned | |
+| CAN-1 | Infinite canvas with Excalidraw's tools | 0 | done | `tests/e2e/can-1-draw.spec.ts` |
 | CAN-2 | Clean style by default, hand-drawn one click away, last style remembered | 1 | planned | |
-| CAN-3 | Dark mode on screen, never in PDFs | 0, 5 | planned | |
+| CAN-3 | Dark mode on screen, never in PDFs | 0, 5 | planned | On screen (Phase 0): `tests/e2e/can-3-theme.spec.ts`, `src/core/theme.test.ts`. PDFs: Phase 5 |
 
 ## 4.4 Sheets
 
@@ -137,17 +137,17 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | SRCH-1 | Search titles, numbers, canvas text of current drafts | 2 | planned | |
 | TRASH-1 | Deleted items recoverable for 30 days | 2, 5 | planned | |
 | TRASH-2 | Permanent deletion only by emptying Trash or expiry | 2 | planned | |
-| PRV-1 | No user content over the network; removed features | 0 | planned | |
-| PRV-2 | Installable, fully usable offline after first load | 0 | planned | |
+| PRV-1 | No user content over the network; removed features | 0 | done | `tests/e2e/prv-1-egress.spec.ts`, `tests/e2e/prv-1-lockdown.spec.ts`, the egress guard in `tests/e2e/fixtures.ts` (on for every spec), `config/csp.test.ts`, `src/excalidraw/lockdown.test.ts`, `src/excalidraw/fontSources.test.ts` |
+| PRV-2 | Installable, fully usable offline after first load | 0 | done | `tests/e2e/prv-2-offline.spec.ts`, `tests/e2e/update-prompt.spec.ts` |
 | PRV-3 | Feedback through the user's own email | 12 | planned | |
-| PERF-1 | Never slower than excalidraw.com | 0, 12 | planned | |
+| PERF-1 | Never slower than excalidraw.com | 0, 12 | planned | Harness (Phase 0): `tests/e2e/perf.spec.ts`, `scripts/check-size.ts`. Full budgets: Phase 12 |
 
 ## Outside section 4
 
 | Source | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
 | PRD §2 | Tablet five-flow acceptance test | 12 | planned | M4 on a real iPad |
-| PRD §2 | Phone shows a notice; no phone layout | 0, 12 | planned | |
+| PRD §2 | Phone shows a notice; no phone layout | 0, 12 | planned | Notice (Phase 0): `tests/e2e/phone-notice.spec.ts`, `src/core/viewport.test.ts`. Final check: Phase 12 |
 | PRD §2 | English only | all | planned | |
-| PRD §8 | MIT licence, open source, self-hostable | 0, 12 | planned | |
+| PRD §8 | MIT licence, open source, self-hostable | 0, 12 | planned | Build and self-host steps in `README.md` (Phase 0). Final check: Phase 12 |
 | PRD §9 | Zero unrecoverable data-loss incidents | all | planned | storage, trash and migration tests |

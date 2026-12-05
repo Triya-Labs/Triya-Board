@@ -21,16 +21,22 @@ When documents disagree: PRD, then ARCHITECTURE, then the phase file. Fix the lo
 
 ## Commands
 
-Phase 0 creates these. Until it has merged there is no code and no commands.
-
 ```
 npm ci                 install
 npm run dev            dev server
-npm run check          lint + typecheck + unit tests + build   (run before every commit)
+npm run check          lint + typecheck + unit tests + build + size budget   (run before every commit)
+npm run lint           Biome and the layer rules (scripts/lint-layers.ts)
+npm run format         Biome, writing fixes
+npm run typecheck      tsc for the app and for scripts, tests and config
 npm run test           unit tests (Vitest)
-npm run e2e            end-to-end tests (Playwright: chromium and webkit-ipad)
+npm run e2e            builds the app and the bench page, then Playwright:
+                       chromium, webkit-ipad, then the PERF-1 start-up check
 npm run golden         PDF fidelity suite (from Phase 6)
 ```
+
+Playwright needs its browsers once: `npx playwright install chromium webkit`. To run one spec
+against an existing build: `npx playwright test tests/e2e/<file> --project=chromium --trace off`.
+See `docs/TESTING.md`.
 
 ## Rules that are never broken
 

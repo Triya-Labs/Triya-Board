@@ -88,22 +88,130 @@ TRASH-1 does not list them, but product principle 3 covers everything.
 npm, Vite, React, TypeScript strict, Dexie, Zustand, wouter, fflate, Vitest, Playwright, Biome.
 Phase 0 pins exact versions and lists them here.
 
-| Package | Version seen on 2026-12-05 | Pinned in Phase 0 |
+| Package | Version seen on 2026-12-05 | Pinned |
 | --- | --- | --- |
-| @excalidraw/excalidraw | 0.18.1 | |
-| react / react-dom | 19.3.1 | |
-| vite | 8.4.1 | |
-| vite-plugin-pwa | 2.0.0 | |
-| typescript | 7.0.2 | |
-| dexie | 4.4.7 | |
-| jspdf | 4.2.1 | |
-| svg2pdf.js | 2.9.0 | |
-| pdfjs-dist | 6.5.438 | |
-| fflate | 0.8.3 | |
-| zustand | 5.1.0 | |
-| wouter | 3.13.0 | |
-| vitest | 5.1.2 | |
-| @playwright/test | 1.65.2 | |
-| @biomejs/biome | 2.6.10 | |
-| fake-indexeddb | 6.2.9 | |
-| pixelmatch | 8.0.0 | |
+| @excalidraw/excalidraw | 0.18.1 | 0.18.1 (Phase 0) |
+| react / react-dom | 19.3.1 | 19.3.1 (Phase 0) |
+| vite | 8.4.1 | 8.4.1 (Phase 0) |
+| @vitejs/plugin-react | 6.3.1 | 6.3.1 (Phase 0) |
+| vite-plugin-pwa | 2.0.0 | 2.0.0 (Phase 0) |
+| workbox-window | 7.4.1 | 7.4.1 (Phase 0) |
+| typescript | 7.0.2 | 7.0.2 (Phase 0) |
+| zustand | 5.1.0 | 5.1.0 (Phase 0) |
+| wouter | 3.13.0 | 3.13.0 (Phase 0) |
+| vitest | 5.1.2 | 5.1.2 (Phase 0) |
+| @playwright/test | 1.65.2 | 1.65.2 (Phase 0) |
+| @biomejs/biome | 2.6.10 | 2.6.10 (Phase 0) |
+| @types/react / @types/react-dom | 19.3.3 / 19.3.0 | 19.3.3 / 19.3.0 (Phase 0) |
+| @types/node | 22.20.7 | 22.20.7 (Phase 0) |
+| dexie | 4.4.7 | when first used (Phase 1) |
+| fake-indexeddb | 6.2.9 | when first used (Phase 1) |
+| jspdf | 4.2.1 | when first used (Phase 5) |
+| svg2pdf.js | 2.9.0 | when first used (Phase 6) |
+| pixelmatch | 8.0.0 | when first used (Phase 6) |
+| pdfjs-dist | 6.5.438 | when first used (Phase 5) |
+| fflate | 0.8.3 | when first used (Phase 8) |
+
+### D-013 · 2026-12-05 · Phase 0 tooling details
+
+- **Only what is used is installed.** Phase 0 pins the packages it uses. The others in D-012 are
+  pinned, at whatever is then the latest stable version, by the phase that first imports them, so
+  the lock file never carries an unused dependency. The table above is updated each time.
+- **Node 22** (`.nvmrc`). Scripts under `scripts/` are TypeScript run directly by Node's built-in
+  type stripping, so there is no build step for tooling. Revisit before Node 22 leaves
+  maintenance (April 2027).
+- **Dependency rules are a script, not a Biome rule.** Biome's `noRestrictedImports` cannot tell a
+  type-only import from a runtime import, and ARCHITECTURE §3 allows Excalidraw *types* everywhere.
+  `scripts/layers.ts` holds the five rules, `scripts/layers.test.ts` proves each one fires, and
+  `scripts/lint-layers.ts` runs them as part of `npm run lint`. "No DOM in `src/core`" is a Biome
+  `noRestrictedGlobals` override.
+- **`npm run check` also runs the size budget** (`npm run size`), after the build.
+- **`@/` is an alias for `src/`.**
+- **`bench/` and `config/`** are new top-level folders: the plain-Excalidraw page, and build
+  configuration shared between Vite and the tests (the CSP).
+
+### D-014 · 2026-12-05 · A font origin guard around the browser's `FontFace`
+
+Excalidraw 0.18.1 declares each of its roughly 230 font faces with two sources: the asset path the
+app configures, and a hard-coded fallback on `esm.sh`. The fallback cannot be turned off through
+any prop or setting. The CSP stops it from ever being fetched, but the browser still evaluates
+every source when a font face is created, so each start produced about 230 CSP violation reports,
+and a failed local font would have been retried against the CDN (and blocked).
+
+`src/excalidraw/fontGuard.ts` wraps `window.FontFace` before the library loads and removes
+sources on other origins from the list. Excalidraw itself is untouched: no fork, no patch, no
+deep import; the app narrows a browser API for its own page. This sits close to the "no
+monkey-patching" rule, so it is recorded here and flagged in the Phase 0 PR. The alternative was
+to accept the violation reports and exempt them in the egress test, which would have weakened the
+test that guards PRV-1. Revisit when an Excalidraw upgrade makes the fallback configurable.
+
+### D-015 · 2026-12-05 · CSP: `script-src 'self' 'wasm-unsafe-eval'`
+
+The baseline policy in ARCHITECTURE §4.3 had no `script-src`, so scripts fell under
+`default-src 'self'`, which forbids compiling WebAssembly. Excalidraw compiles WebAssembly that is
+already inside the bundle to resize pasted images and to subset fonts, and pdf.js (Phase 7) does
+the same for some image formats. Without the permission the image path fell back to slower
+JavaScript and logged a violation on every pasted image. `'wasm-unsafe-eval'` allows only that:
+JavaScript `eval` and inline scripts stay forbidden, and no origin other than the app's own is
+named anywhere in the policy. `config/csp.ts` is the single source; a unit test keeps
+`public/_headers` identical to it.
+
+### D-016 · 2026-12-05 · How the editor starts (PERF-1)
+
+The first version of the start-up check measured the editor at about twice plain Excalidraw
+(407 ms against 191 ms). Four causes were found and removed; the editor now measures level with
+the bench page.
+
+1. **No `React.lazy` + `<Suspense>` for the canvas.** React holds back content that replaces a
+   Suspense fallback for about 300 ms to avoid flicker. `<BoardCanvas>` loads the Excalidraw chunk
+   itself and renders it the moment it arrives.
+2. **A tiny entry script** (`src/main.ts`, under 2 kB) with neither React nor Excalidraw in it. It
+   starts the app shell and the canvas chunk downloading at the same time.
+3. **Preload hints in `index.html`** for both, written by a small Vite plugin, so the browser
+   fetches them while still parsing the page. The canvas hints carry a media query matching
+   `isPhoneViewport()`, so phones never download Excalidraw.
+4. **The service worker registers after start-up**, one second after the first screen is ready
+   (`core/startup.ts`). Registration starts the precache download of about 20 MB, which was
+   competing with the first paint.
+
+Also decided here: the service worker uses `clientsClaim`, so the page that installed it is
+controlled at once (lazy chunks then work offline in the first session). A new version still
+waits for the user; `skipWaiting` only runs when they press "Reload to update".
+
+### D-017 · 2026-12-05 · Lockdown details beyond the ARCHITECTURE table
+
+- "Web Embed" and "Mermaid to Excalidraw" in the extra-tools menu have no prop to remove them and
+  share one test id, so both are hidden with CSS in `src/excalidraw/lockdown.css`, along with the
+  "Browse libraries" link and the library "Publish" action. The CSP is the second layer for all
+  of them. Mermaid conversion is local, but it lives in the removed text-to-diagram dialog and is
+  not in the PRD; it can come back as a deliberate feature.
+- The canvas menu is composed by the adapter: Triya Board's items first, then export image,
+  find on canvas, help, reset the canvas, and canvas background. The stock open, save, export,
+  collaboration, theme and social entries are not rendered.
+- Known leftover: the empty library panel still shows Excalidraw's text about installing from the
+  public repository. Phase 11 replaces the panel.
+
+### D-018 · 2026-12-05 · CI and deploy pipeline
+
+- `ci.yml` runs on pull requests only and provides the two required checks, `verify` and `e2e`.
+- `deploy.yml` has two jobs. `preview` builds a pull request from this repository (never from a
+  fork) and uploads it to its branch address. `production` runs on every push to `main`: it runs
+  `npm run check` and `npm run e2e` on the merged commit and then uploads the `dist/` those tests
+  ran against. So `main` is tested as merged, and the tested build is the shipped build (D-003).
+- Both jobs report "skipped: secrets not configured" and succeed when the Cloudflare secrets are
+  missing.
+- Actions are referenced by major version tag (`actions/checkout@v7`, `actions/setup-node@v7`,
+  `actions/upload-artifact@v7`, `cloudflare/wrangler-action@v4`). Pinning them to commit hashes
+  is a possible hardening step for Phase 12.
+
+### D-019 · 2026-12-05 · Small app-shell choices
+
+- **Phone notice.** The rule is the architecture's (shorter viewport side under 600 px). The
+  notice is an overlay: once the app has been shown, shrinking the window covers it instead of
+  unmounting it, so nothing is lost by resizing.
+- **Theme.** Starts from the system preference; toggled from the canvas menu; kept in memory
+  until Phase 1 stores it.
+- **Test hook.** When the end-to-end tests set `window.__TRIYA_E2E__` before the app loads, the
+  adapter exposes its `CanvasApi` as `window.__triyaCanvas`. Nothing is exposed otherwise.
+- **Egress test design.** The fixture listens instead of intercepting, so it does not change how
+  the browser loads the app, and it also fails on any CSP violation report. See TESTING.md.
