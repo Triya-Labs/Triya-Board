@@ -70,7 +70,7 @@ matches. PDFs are always light on white.
 
 ## Working conventions
 
-- One phase, one PR. Stay in the phase's scope. Do not start the next phase.
+- One phase, one PR, one session. Stay in the phase's scope. Do not start the next phase.
 - TypeScript strict. No `any` without a comment saying why.
 - Layering (lint-enforced): `src/core` is pure; UI reaches storage only through repositories in
   `src/storage`; features do not import each other's internals. See ARCHITECTURE §3.
@@ -96,8 +96,9 @@ matches. PDFs are always light on white.
   `docs/ARCHITECTURE.md` when a design choice was made or changed.
 - Enable auto-merge (squash). Shubham decided on 2026-12-05 that phase PRs merge on green checks.
   Never merge by hand or bypass checks.
-- If the phase ends at a milestone gate (after phases 2, 6, 9, 12), open the gate issue and stop.
-  The next phase waits until Shubham closes it or says it passed.
+- If the phase ends at a milestone gate (after phases 2, 6, 9, 12), open the gate issue. Since
+  2026-12-05 the gates do not pause development (DECISIONS D-002): the next phase starts anyway.
+- A missing or skipped Cloudflare deploy does not hold up a phase.
 
 ## When to stop and ask Shubham
 

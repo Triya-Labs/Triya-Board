@@ -27,6 +27,18 @@ shows current iPads allow more, or cannot handle this much.
 Decided by Shubham. Phase PRs auto-merge when required checks pass. Development pauses at four
 milestone gates (M1–M4) for hands-on checks. See AUTODRIVE.md and MILESTONES.md.
 
+**Changed by Shubham later the same day:**
+
+- "Don't wait for cloudflare deployment, continue autodrive phase after phase." A missing or
+  skipped deploy never holds up a phase.
+- "Don't stop for my hand checks, proceed everything till end." The gates no longer pause
+  development. The gate issue is still opened with its checklist, so the hands-on check can be
+  done whenever Shubham chooses, and whatever it finds is fixed in a small PR of its own.
+- "Use new threads for new phases." Each phase runs in its own session, started after the
+  previous phase's PR has merged.
+
+Auto-merge and the required checks are unchanged: nothing merges by hand or past a failing check.
+
 ### D-003 · 2026-12-05 · Hosting on Cloudflare Pages
 
 Decided by Shubham. Production at triya-board.openengtools.com, a preview URL for every PR.
@@ -104,8 +116,8 @@ Phase 0 pins exact versions and lists them here.
 | @biomejs/biome | 2.6.10 | 2.6.10 (Phase 0) |
 | @types/react / @types/react-dom | 19.3.3 / 19.3.0 | 19.3.3 / 19.3.0 (Phase 0) |
 | @types/node | 22.20.7 | 22.20.7 (Phase 0) |
-| dexie | 4.4.7 | when first used (Phase 1) |
-| fake-indexeddb | 6.2.9 | when first used (Phase 1) |
+| dexie | 4.4.7 | 4.4.7 (Phase 1) |
+| fake-indexeddb | 6.2.9 | 6.2.9 (Phase 1) |
 | jspdf | 4.2.1 | when first used (Phase 5) |
 | svg2pdf.js | 2.9.0 | when first used (Phase 6) |
 | pixelmatch | 8.0.0 | when first used (Phase 6) |
@@ -215,3 +227,80 @@ waits for the user; `skipWaiting` only runs when they press "Reload to update".
   adapter exposes its `CanvasApi` as `window.__triyaCanvas`. Nothing is exposed otherwise.
 - **Egress test design.** The fixture listens instead of intercepting, so it does not change how
   the browser loads the app, and it also fails on any CSP violation report. See TESTING.md.
+
+### D-020 · 2026-12-05 · Storage and start-up (PERF-1)
+
+With boards read from storage the start-up check first measured the editor 17 % behind plain
+Excalidraw (limit 10 %). The causes, and what was done about each:
+
+1. **The database library is not in the app shell.** `openStorage()` in `src/storage/index.ts`
+   fetches `storageRuntime` (Dexie and the repositories, about 34 kB gzip) on demand. The shell
+   stays inside its size budget.
+2. **The canvas does not wait for storage.** `EditorScreen` puts `<BoardCanvas>` on screen at once
+   and hands it the stored drawing as a promise. Excalidraw shows the board when the read is done.
+3. **A first launch reads nothing before the canvas is up.** There is nothing to read, and opening
+   a new database competed with the canvas for the processor. A hint in `localStorage`
+   (`triya:launched`, `src/storage/launchHint.ts`) says whether the device has been here before.
+   Without it, `/` goes straight to `/b/<new id>`, the editor shows a blank canvas, and only then
+   opens storage and creates the board under that id. The database's `firstRunDone` setting stays
+   the truth: when the hint is wrong, the first-board call returns nothing and the app goes to the
+   home screen, leaving the blank canvas it showed for that instant. The hint holds no user
+   content.
+4. **What is drawn before storage is ready is kept.** The editor notes what the canvas showed when
+   it opened; autosave compares against that, so an early stroke is written by the first save.
+   Proven by an end-to-end test that holds the storage chunk back.
+5. **No preload hint for the storage chunk.** A device that has been here before asks for it from
+   the entry script, in parallel with the canvas. On a first launch a hint would only compete.
+6. **No work at module load.** A date formatter built when the home screen's module loaded cost
+   about 15 ms on every start; it is now built on first use.
+
+Measured after these changes on the development machine: the editor between 3 % ahead of and 7 %
+behind plain Excalidraw across runs (Phase 0: about 4 % ahead).
+
+### D-021 · 2026-12-05 · Binaries are stored as `ArrayBuffer`, not `Blob`
+
+ARCHITECTURE §5.2 originally put a `Blob` in each `blobs` row. WebKit refuses to store a `Blob` or
+`File` in IndexedDB in a private or ephemeral session ("Error preparing Blob/File data to be stored
+in object store"), which is also how the iPad end-to-end project runs. An `ArrayBuffer` is stored
+everywhere. The repository converts at its boundary: callers still pass and receive `Blob`s with a
+mime type. The phase pitfall "blobs, not data URLs" holds: a test checks that no data URL reaches
+the `drafts` table.
+
+### D-022 · 2026-12-05 · Storage core details
+
+- **Image ids.** `generateIdForFile` returns the SHA-256 of the file the user chose, and that id is
+  the key in `blobs`. Excalidraw may shrink a large image before storing it; the stored bytes are
+  then the shrunk image under the original file's hash. Identical files still share one row. A
+  scene pasted from elsewhere keeps the file ids it came with.
+- **A draft may be saved before its image data has arrived.** Excalidraw adds an image element
+  before the file is decoded. The draft is saved as it is and the file is stored by the save that
+  first has it; the arrival of the data counts as a change.
+- **Persisted app state** is an allow-list in `src/core/appState.ts`: background, grid, the current
+  item style, scroll position and zoom.
+- **Autosave** runs 500 ms after the last change and is flushed on `visibilitychange`, `pagehide`
+  and when the editor unmounts. Excalidraw reports many changes that are not stored (selection,
+  hover); a fingerprint of what would be stored keeps those from causing writes, so opening or
+  looking at a board writes nothing.
+- **The canvas is "ready"** when Excalidraw clears `appState.isLoading`, which is when it has
+  applied the stored drawing. Changes from then on are the user's.
+- **Format upgrade failure.** When stored data cannot be brought to the current format, the app
+  shows a blocking message and does not open the data at all, rather than run on a format it does
+  not understand. The old generation and the pointer are untouched; a copy that failed
+  verification is deleted. Data written by a newer version of the app is refused the same way.
+- **Board lock.** If the lock is not free on the first try the request is repeated once after
+  60 ms, because a window that has just navigated away releases it a moment later. A take-over
+  waits 2 s for the editor to save and let go, then takes the lock regardless (the editor may be a
+  frozen tab). Browsers without Web Locks let every window edit.
+- **Where the controls are.** Home, the board title, the save status and the style toggle sit in
+  Excalidraw's `<Footer>` slot, the only free space on a portrait iPad that leaves the canvas the
+  whole viewport. Excalidraw has no footer in its narrow layout, so every action is also in the
+  canvas menu.
+- **Quick sketch shortcut: Alt+N.** Browsers keep Ctrl+N and Cmd+N for themselves, and Excalidraw
+  does not use Alt+N.
+- **Theme** is now remembered in `settings` (it was in memory only, D-019).
+- **Phase 0 tests that changed, and why.** `can-1-draw` (the page title now carries the board
+  title; an unknown address leads to the first board on a first launch and to the home screen
+  afterwards), `prv-1-lockdown` (the exact menu list gained Triya Board's new entries),
+  `prv-2-offline` (an offline deep link reaches the home screen and then the board),
+  `phone-notice` (stricter: a phone also never downloads the storage layer or creates a
+  database). No assertion was removed or loosened.

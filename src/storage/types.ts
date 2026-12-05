@@ -63,8 +63,11 @@ export interface BoardsRepository {
   /**
    * On the very first launch on this device, creates the first blank board in Unfiled and returns
    * it (HOME-3). On every later call it returns null. Safe when two windows start at once.
+   *
+   * A caller that has already shown a blank canvas passes the id it chose for the board. Asking
+   * again with the same id returns that board, so the call can be repeated.
    */
-  createFirstBoardOnFirstRun(): Promise<BoardRecord | null>;
+  createFirstBoardOnFirstRun(id?: string): Promise<BoardRecord | null>;
   /** A board that is not in the Trash. */
   get(id: string): Promise<BoardRecord | undefined>;
   /** Boards that are not in the Trash, most recently opened first. */
@@ -81,7 +84,8 @@ export interface DraftToSave {
   readonly appState: PersistedAppState;
   /**
    * Files (images) the elements use that may not be stored yet. Files already stored are left
-   * as they are; a file the elements use that is neither here nor stored is an error.
+   * as they are. A file the elements use that is neither here nor stored (an image that is still
+   * loading, or failed to load) does not stop the save; supply it with a later one.
    */
   readonly files: readonly StoredFile[];
 }

@@ -2,7 +2,8 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 1 — Storage core, in progress.
+**Next:** Phase 2 — Projects, home, trash, search. Each phase runs in its own session, started
+once the previous phase's PR has merged.
 
 ## Phases
 
@@ -11,7 +12,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | # | Phase | Status | PR | Merged |
 | --- | --- | --- | --- | --- |
 | 0 | [Foundation](phases/phase-00-foundation.md) | done | [#2](https://github.com/Triya-Labs/Triya-Board/pull/2) | 2026-12-05 |
-| 1 | [Storage core](phases/phase-01-storage-core.md) | in progress | | |
+| 1 | [Storage core](phases/phase-01-storage-core.md) | done | [#3](https://github.com/Triya-Labs/Triya-Board/pull/3) | 2026-12-05 |
 | 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | not started | | |
 | 3 | [Sheets](phases/phase-03-sheets.md) | not started | | |
 | 4 | [Title strip](phases/phase-04-title-strip.md) | not started | | |
@@ -28,6 +29,10 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 
 Status values: `not reached`, `waiting` (issue open, Shubham to check), `passed`.
 
+Since 2026-12-05 a gate no longer pauses development (DECISIONS D-002): the gate issue is opened
+with its checklist and the next phase starts anyway. A gate stays `waiting` until Shubham has
+checked it.
+
 | Gate | After phase | Status | Issue | Passed on |
 | --- | --- | --- | --- | --- |
 | M1 | 2 | not reached | | |
@@ -40,8 +45,9 @@ Status values: `not reached`, `waiting` (issue open, Shubham to check), `passed`
 - Preview deploys: **skipped: secrets not configured** on the Phase 0 pull request (#2). The
   Deploy workflow is in place and green; it publishes nothing until `CLOUDFLARE_API_TOKEN` and
   `CLOUDFLARE_ACCOUNT_ID` are set ([REPO-SETUP.md](REPO-SETUP.md) §5).
-- Production: not deployed yet, for the same reason. The secrets are needed before gate M1, which
-  is checked on the live site.
+- Production: not deployed yet, for the same reason. Shubham decided on 2026-12-05 that missing
+  deploys do not hold up any phase. Until the secrets are set, a gate checklist can be walked on a
+  local build (`npm run build && npm run preview`).
 
 ## Blocked
 
@@ -57,5 +63,13 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - `npm audit` lists advisories in packages that Excalidraw 0.18.1 depends on (Mermaid, nanoid).
   They cannot be changed without altering the pinned library. The Mermaid dialog is hidden and the
   CSP blocks any off-origin request. Review when Excalidraw is next upgraded. (Phase 0)
-- Drawings are held in memory only and are lost on reload. This is by design until Phase 1.
-  (Phase 0)
+- A remembered dark theme is applied when storage has opened, a moment after the first paint, so
+  someone who chose a theme that differs from their system's sees the system's for an instant at
+  start-up. (Phase 1)
+- On a warm reload of an existing board the canvas appears about 15 to 20 ms after bare
+  Excalidraw's does (about 85 ms against 68 ms on the development machine; Phase 0 measured 79 ms).
+  The PERF-1 guard measures cold starts, where the two are level. Phase 12 owns the full
+  performance budgets. (Phase 1)
+- A board opened in a second window shows Excalidraw's editing tools for a moment, until the lock
+  has answered and the window turns read-only. The drawing is not on screen yet in that moment
+  and nothing can be saved from it. (Phase 1)

@@ -1,4 +1,5 @@
 import { canonicalDraftContent, extractSearchText, referencedFileIds } from "@/core/draftContent";
+import { sha256Hex } from "@/core/hash";
 import type {
   BlobRecord,
   BoardRecord,
@@ -13,7 +14,6 @@ import { DEFAULT_STYLE_MODE, isStyleMode, styleAppState } from "@/core/style";
 import { BoardNotFoundError } from "./errors";
 import type { TriyaDatabase } from "./generations";
 import { CURRENT_GENERATION, GENERATIONS, openCurrentDatabase } from "./generations";
-import { sha256Hex } from "./hash";
 import type { Migration } from "./migrate";
 import { deleteObsoleteGenerations, MIGRATIONS, resolveGeneration } from "./migrate";
 import type { DraftToSave, NewBoard, NewFolder, Storage } from "./types";
@@ -68,12 +68,12 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
   };
 
   /** Must run inside a transaction over boards, drafts and settings. */
-  const insertBoard = async (input: NewBoard): Promise<BoardRecord> => {
+  const insertBoard = async (input: NewBoard, id = newId()): Promise<BoardRecord> => {
     const remembered = (await db.settings.get("lastStyle"))?.value;
     const style = isStyleMode(remembered) ? remembered : DEFAULT_STYLE_MODE;
     const time = now();
     const board: BoardRecord = {
-      id: newId(),
+      id,
       projectId: input.projectId ?? UNFILED_PROJECT_ID,
       folderId: input.folderId ?? null,
       title: normaliseTitle(input.title),
@@ -153,12 +153,13 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
 
     boards: {
       create: createBoard,
-      async createFirstBoardOnFirstRun() {
+      async createFirstBoardOnFirstRun(id) {
         return db.transaction("rw", db.boards, db.drafts, db.settings, async () => {
           const done = (await db.settings.get("firstRunDone"))?.value === true;
-          if (done) return null;
+          // Asking again for the same first board returns it; any other call gets nothing.
+          if (done) return id === undefined ? null : ((await liveBoard(id)) ?? null);
           await db.settings.put({ key: "firstRunDone", value: true });
-          return insertBoard({});
+          return insertBoard({}, id);
         });
       },
       get: liveBoard,
@@ -191,7 +192,11 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
         const draftHash = await sha256Hex(canonicalDraftContent(input.elements));
         const searchText = extractSearchText(input.elements);
         const time = now();
-        const offered = new Map(input.files.map((file) => [file.id, file]));
+        const offered = new Map(
+          await Promise.all(
+            input.files.map(async (file) => [file.id, await blobRecord(file, time)] as const),
+          ),
+        );
         const draft: DraftRecord = {
           boardId: input.boardId,
           elements: input.elements,
@@ -208,11 +213,10 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           const missing: BlobRecord[] = [];
           fileIds.forEach((id, index) => {
             if (stored[index]) return;
-            const file = offered.get(id);
-            if (!file) {
-              throw new Error(`The draft uses file ${id}, which is neither stored nor supplied`);
-            }
-            missing.push(blobRecord(file, time));
+            // An image that is still loading, or failed to load, has no data yet. The draft is
+            // saved all the same; the file is stored by the save that first supplies it.
+            const record = offered.get(id);
+            if (record) missing.push(record);
           });
           if (missing.length > 0) await db.blobs.bulkAdd(missing);
 
@@ -226,11 +230,9 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
     blobs: {
       async put(blob, mimeType) {
         const hash = await sha256Hex(blob);
-        const time = now();
+        const record = await blobRecord({ id: hash, blob, mimeType }, now());
         await db.transaction("rw", db.blobs, async () => {
-          if (!(await db.blobs.get(hash))) {
-            await db.blobs.add(blobRecord({ id: hash, blob, mimeType }, time));
-          }
+          if (!(await db.blobs.get(hash))) await db.blobs.add(record);
         });
         return hash;
       },
@@ -241,7 +243,7 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
         const records = await db.blobs.bulkGet([...hashes]);
         const files: StoredFile[] = [];
         for (const record of records) {
-          if (record) files.push({ id: record.hash, blob: record.blob, mimeType: record.mimeType });
+          if (record) files.push(storedFile(record));
         }
         return files;
       },
@@ -273,13 +275,23 @@ function normaliseTitle(title: string | undefined): string {
   return trimmed === "" ? DEFAULT_BOARD_TITLE : trimmed;
 }
 
-function blobRecord(file: StoredFile, time: number): BlobRecord {
+/** Reads the bytes out of a file. Async, so it must happen before a transaction starts. */
+async function blobRecord(file: StoredFile, time: number): Promise<BlobRecord> {
+  const bytes = await file.blob.arrayBuffer();
   return {
     hash: file.id,
-    blob: file.blob,
+    bytes,
     mimeType: file.mimeType,
-    size: file.blob.size,
+    size: bytes.byteLength,
     createdAt: time,
+  };
+}
+
+function storedFile(record: BlobRecord): StoredFile {
+  return {
+    id: record.hash,
+    blob: new Blob([record.bytes], { type: record.mimeType }),
+    mimeType: record.mimeType,
   };
 }
 

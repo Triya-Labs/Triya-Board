@@ -33,8 +33,11 @@ const NOT_PHONE_MEDIA = `(min-width: ${PHONE_MAX_SHORT_SIDE_PX}px) and (min-heig
  * it is still parsing the page (PERF-1, DECISIONS D-016). Without these hints the two chunks
  * are only discovered once the entry script has run, one network round trip later.
  *
- * The canvas hints carry a media query, so a phone, which only ever shows the notice, does not
- * download Excalidraw.
+ * The hint for the canvas carries a media query, so a phone, which only ever shows the notice,
+ * does not download it. There is deliberately no hint for the storage layer: on a first launch
+ * nothing is read from storage until the canvas is up, and a hint would make its download compete
+ * with the canvas for nothing. A device that has been here before asks for it from the entry
+ * script (src/main.ts).
  */
 function preloadStartupChunks(): Plugin {
   const SHELL = "src/app/start.tsx";

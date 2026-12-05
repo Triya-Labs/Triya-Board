@@ -43,7 +43,9 @@ async function seedGeneration1(prefix: string): Promise<void> {
     { id: "b2", projectId: "unfiled", folderId: null, title: "Second", lastOpenedAt: 2 },
   ]);
   await db.table("drafts").add({ boardId: "b1", elements: [{ id: "e", type: "rectangle" }] });
-  await db.table("blobs").add({ hash: "abc123", blob: new Blob(["x"]), mimeType: "image/png" });
+  await db
+    .table("blobs")
+    .add({ hash: "abc123", bytes: new Uint8Array([1]).buffer, mimeType: "image/png" });
   db.close();
 }
 
@@ -160,7 +162,7 @@ describe("format upgrades (STO-7, ARCHITECTURE §5.5)", () => {
       async copy(source, target) {
         await copyEverything(source, target);
         await target.table("blobs").delete("abc123");
-        await target.table("blobs").add({ hash: "ffffff", blob: new Blob(["x"]) });
+        await target.table("blobs").add({ hash: "ffffff", bytes: new Uint8Array([1]).buffer });
       },
     };
     await expect(

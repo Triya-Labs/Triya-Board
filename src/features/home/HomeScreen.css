@@ -1,0 +1,101 @@
+.tb-home {
+  box-sizing: border-box;
+  max-width: 720px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+
+.tb-home__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.tb-home h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.tb-home h2 {
+  margin: 0 0 8px;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tb-home__quick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tb-home__shortcut {
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+/* A keyboard hint is noise on a device without a keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .tb-home__shortcut {
+    display: none;
+  }
+}
+
+.tb-home__empty {
+  margin: 0;
+  color: var(--tb-text-muted);
+}
+
+.tb-home__boards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-home__board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  box-sizing: border-box;
+  min-height: var(--tb-target);
+  padding: 10px 14px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.tb-home__board:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 2px;
+}
+
+.tb-home__board-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-home__board-meta {
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}

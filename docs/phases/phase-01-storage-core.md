@@ -43,22 +43,28 @@ Projects and folders UI, trash UI, search, document numbers, import of files, st
 
 ## Done when
 
-- [ ] E2E: draw, reload, the drawing is there. Same with an image pasted in.
-- [ ] E2E: first launch lands on a blank canvas, not an empty home.
-- [ ] E2E: Quick sketch from the home screen and by shortcut opens a blank board that appears under
-      Unfiled.
-- [ ] E2E: two pages on the same board — the second is read-only, "Take over" swaps the roles, and
+- [x] E2E: draw, reload, the drawing is there. Same with an image pasted in.
+      `tests/e2e/sto-1-persistence.spec.ts`
+- [x] E2E: first launch lands on a blank canvas, not an empty home.
+      `tests/e2e/home-launch.spec.ts`
+- [x] E2E: Quick sketch from the home screen and by shortcut opens a blank board that appears under
+      Unfiled. `tests/e2e/home-launch.spec.ts`
+- [x] E2E: two pages on the same board — the second is read-only, "Take over" swaps the roles, and
       no edit is lost. Two pages on different boards can both edit.
-- [ ] E2E: style toggle changes new shapes; a new board starts with the last-used style.
-- [ ] Unit: the same image stored from two boards occupies one `blobs` row.
-- [ ] Unit: autosave writes draft, blobs and board row in one transaction (a forced failure leaves
-      none of them changed).
-- [ ] Unit: migration runner — success switches generation and keeps the old one until the next
+      `tests/e2e/sto-6-one-editor.spec.ts`
+- [x] E2E: style toggle changes new shapes; a new board starts with the last-used style.
+      `tests/e2e/can-2-style.spec.ts`
+- [x] Unit: the same image stored from two boards occupies one `blobs` row.
+      `src/storage/storageRuntime.test.ts`
+- [x] Unit: autosave writes draft, blobs and board row in one transaction (a forced failure leaves
+      none of them changed). `src/storage/storageRuntime.test.ts`
+- [x] Unit: migration runner — success switches generation and keeps the old one until the next
       start; a failed verification leaves the pointer and old data untouched; an interrupted copy
-      can be retried.
-- [ ] Unit: `draftHash` is stable across reloads and ignores element order-insensitive noise such
-      as `versionNonce`.
-- [ ] Performance check from Phase 0 still passes with persistence on.
+      can be retried. `src/storage/migrate.test.ts`
+- [x] Unit: `draftHash` is stable across reloads and ignores element order-insensitive noise such
+      as `versionNonce`. `src/storage/storageRuntime.test.ts`, `src/core/draftContent.test.ts`
+- [x] Performance check from Phase 0 still passes with persistence on. `tests/e2e/perf.spec.ts`
+      (see DECISIONS D-020)
 
 ## Pitfalls
 

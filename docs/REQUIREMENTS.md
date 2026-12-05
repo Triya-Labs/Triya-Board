@@ -11,8 +11,8 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
 | HOME-1 | Home: recent boards, project tree, Quick sketch with shortcut | 2 | planned | |
-| HOME-2 | Quick sketch opens a blank board at once, saved to Unfiled | 1 | planned | |
-| HOME-3 | First launch opens a blank canvas | 1 | planned | |
+| HOME-2 | Quick sketch opens a blank board at once, saved to Unfiled | 1 | done | `tests/e2e/home-launch.spec.ts` (home button, Alt+N, canvas menu), `src/storage/storageRuntime.test.ts` |
+| HOME-3 | First launch opens a blank canvas | 1 | done | `tests/e2e/home-launch.spec.ts`, `src/storage/storageRuntime.test.ts` ("first start") |
 | HOME-4 | App icon shortcut "New quick sketch" | 2 | planned | |
 
 ## 4.2 Projects, folders, boards
@@ -22,14 +22,14 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | ORG-1 | Projects → folders (any depth) → boards | 2 | planned | |
 | ORG-2 | Boards move between folders, projects, Unfiled | 2 | planned | |
 | ORG-3 | Moved board keeps title, number, history; clash warns only | 2, 5 | planned | |
-| ORG-4 | Unfiled is a built-in project (A-B-C, no prefix); boards there can be issued | 1, 2, 5 | planned | |
+| ORG-4 | Unfiled is a built-in project (A-B-C, no prefix); boards there can be issued | 1, 2, 5 | planned | Phase 1: the built-in project exists, `src/storage/storageRuntime.test.ts` ("first start"). Moving boards: Phase 2. Issuing: Phase 5 |
 
 ## 4.3 Canvas and style
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
 | CAN-1 | Infinite canvas with Excalidraw's tools | 0 | done | `tests/e2e/can-1-draw.spec.ts` |
-| CAN-2 | Clean style by default, hand-drawn one click away, last style remembered | 1 | planned | |
+| CAN-2 | Clean style by default, hand-drawn one click away, last style remembered | 1 | done | `tests/e2e/can-2-style.spec.ts`, `src/core/style.test.ts` |
 | CAN-3 | Dark mode on screen, never in PDFs | 0, 5 | planned | On screen (Phase 0): `tests/e2e/can-3-theme.spec.ts`, `src/core/theme.test.ts`. PDFs: Phase 5 |
 
 ## 4.4 Sheets
@@ -56,7 +56,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| DOC-1 | One title, one optional number, one revision sequence per board | 1, 2, 5 | planned | |
+| DOC-1 | One title, one optional number, one revision sequence per board | 1, 2, 5 | planned | Phase 1: the title, `tests/e2e/sto-1-persistence.spec.ts` ("DOC-1: a board has a title"). Number: Phase 2. Revision sequence: Phase 5 |
 | DOC-2 | Project number prefix; next free number suggested | 2 | planned | |
 | DOC-3 | Duplicate number warns, does not block | 2 | planned | |
 
@@ -93,7 +93,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | IN-2 | Reference image mode (default), centred, 60–70 % of view, in a row | 7 | planned | |
 | IN-3 | Sheet background mode, exact page size, locked background, stamp | 7 | planned | |
 | IN-4 | Dialog remembers last mode | 7 | planned | |
-| IN-5 | Sharp up to A3 and for crops; identical images stored once | 1, 7 | planned | |
+| IN-5 | Sharp up to A3 and for crops; identical images stored once | 1, 7 | planned | Phase 1: stored once, `tests/e2e/sto-1-persistence.spec.ts`, `src/storage/storageRuntime.test.ts`. Sharpness: Phase 7 |
 | IN-6 | Draw a region; only it is inserted, sharp | 7 | planned | |
 | IN-7 | A2 and larger whole pages at capped sharpness, with warning | 7 | planned | |
 
@@ -111,13 +111,13 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| STO-1 | Browser storage is the single source of truth | 1 | planned | |
+| STO-1 | Browser storage is the single source of truth | 1 | done | `tests/e2e/sto-1-persistence.spec.ts`, `src/storage/storageRuntime.test.ts`, `src/features/board/draftSaver.test.ts`, `src/core/autosave.test.ts`, `src/core/draftContent.test.ts` |
 | STO-2 | Optional linked folder with one-way mirror (Chrome, Edge) | 9 | planned | |
 | STO-3 | Backup status always visible; reminder; firmer on iPad | 8, 9 | planned | |
 | STO-4 | Personal library in mirrors and backups | 11 | planned | |
 | STO-5 | Storage meter; warning and critical levels | 8 | planned | |
-| STO-6 | One editor per board; read-only second window; take over | 1 | planned | |
-| STO-7 | Format upgrade keeps old data until the new copy is verified | 1, 12 | planned | |
+| STO-6 | One editor per board; read-only second window; take over | 1 | done | `tests/e2e/sto-6-one-editor.spec.ts`, `src/storage/boardLock.test.ts` |
+| STO-7 | Format upgrade keeps old data until the new copy is verified | 1, 12 | planned | Phase 1: the framework, proven with a synthetic upgrade, `src/storage/migrate.test.ts`. Rehearsal on real data: Phase 12 |
 
 ## 4.12 Export and import
 
@@ -134,13 +134,13 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| SRCH-1 | Search titles, numbers, canvas text of current drafts | 2 | planned | |
+| SRCH-1 | Search titles, numbers, canvas text of current drafts | 2 | planned | Phase 1 already keeps `boards.searchText` current on every save |
 | TRASH-1 | Deleted items recoverable for 30 days | 2, 5 | planned | |
 | TRASH-2 | Permanent deletion only by emptying Trash or expiry | 2 | planned | |
 | PRV-1 | No user content over the network; removed features | 0 | done | `tests/e2e/prv-1-egress.spec.ts`, `tests/e2e/prv-1-lockdown.spec.ts`, the egress guard in `tests/e2e/fixtures.ts` (on for every spec), `config/csp.test.ts`, `src/excalidraw/lockdown.test.ts`, `src/excalidraw/fontSources.test.ts` |
 | PRV-2 | Installable, fully usable offline after first load | 0 | done | `tests/e2e/prv-2-offline.spec.ts`, `tests/e2e/update-prompt.spec.ts` |
 | PRV-3 | Feedback through the user's own email | 12 | planned | |
-| PERF-1 | Never slower than excalidraw.com | 0, 12 | planned | Harness (Phase 0): `tests/e2e/perf.spec.ts`, `scripts/check-size.ts`. Full budgets: Phase 12 |
+| PERF-1 | Never slower than excalidraw.com | 0, 12 | planned | Harness (Phase 0): `tests/e2e/perf.spec.ts`, `scripts/check-size.ts`; still passing with storage on (Phase 1). Full budgets: Phase 12 |
 
 ## Outside section 4
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model";
 import type { Theme } from "@/core/theme";
 import type { CanvasApi } from "./canvasApi";
 import type { CanvasComponent } from "./loader";
@@ -13,12 +14,38 @@ export interface CanvasMenuItem {
   readonly onSelect: () => void;
 }
 
+/** What the canvas shows when it opens: a stored draft. */
+export interface InitialScene {
+  readonly elements: readonly StoredElement[];
+  readonly appState: PersistedAppState;
+  /** The image data the elements refer to. */
+  readonly files: readonly StoredFile[];
+}
+
 export interface BoardCanvasProps {
   /** Screen theme. Controlled by the app shell. */
   readonly theme: Theme;
+  /**
+   * The drawing to open with. Read once, when the canvas mounts; give the canvas a new `key` to
+   * load another. A promise lets the canvas start up while storage is still being read.
+   */
+  readonly initialScene?: InitialScene | Promise<InitialScene>;
+  /** Shows the drawing without letting it be changed (STO-6). */
+  readonly readOnly?: boolean;
+  /** The board's title. Used as the file name when a picture is saved from the canvas. */
+  readonly name?: string;
   /** Triya Board's own menu entries, shown above the canvas's built-in ones. */
   readonly menuItems?: readonly CanvasMenuItem[];
-  /** Called once the canvas can be driven from outside. */
+  /**
+   * Triya Board's own controls for the bottom bar, between the zoom buttons and help. Excalidraw
+   * has no bottom bar on narrow layouts, so everything here must also be reachable from
+   * `menuItems`.
+   */
+  readonly footer?: ReactNode;
+  /**
+   * Called once the canvas shows `initialScene` and can be driven from outside. Changes from
+   * this moment on are the user's.
+   */
   readonly onReady?: (canvas: CanvasApi) => void;
 }
 

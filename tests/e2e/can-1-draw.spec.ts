@@ -4,7 +4,8 @@ import { expect, test } from "./fixtures.ts";
 test.describe("CAN-1: infinite canvas with Excalidraw's drawing tools", () => {
   test("the app loads straight into a canvas and a rectangle can be drawn", async ({ page }) => {
     await openEditor(page);
-    await expect(page).toHaveTitle("Triya Board");
+    // The page is titled after the board, which is new and unnamed (DOC-1).
+    await expect(page).toHaveTitle("Untitled sketch · Triya Board");
     expect(await elementTypes(page)).toEqual([]);
 
     await drawShape(page, "rectangle");
@@ -32,9 +33,21 @@ test.describe("CAN-1: infinite canvas with Excalidraw's drawing tools", () => {
     expect(Math.round(box?.height ?? 0)).toBe(viewport?.height);
   });
 
-  test("unknown paths fall back to the canvas", async ({ page }) => {
+  test("an unknown path falls back to the start: a blank board on a first launch", async ({
+    page,
+  }) => {
     await openEditor(page, "/no/such/page");
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/\/b\/[\w-]+$/);
     await selectTool(page, "rectangle");
+  });
+
+  test("an unknown path falls back to the start: the home screen from then on", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await page.goto("/no/such/page");
+    await expect(page).toHaveURL("/");
+    await expect(page.getByTestId("home")).toBeVisible();
+    await expect(page.getByTestId("board-link")).toHaveCount(1);
   });
 });

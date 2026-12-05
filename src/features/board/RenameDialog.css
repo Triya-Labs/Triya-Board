@@ -1,0 +1,49 @@
+.tb-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 35%);
+}
+
+.tb-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 20px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+}
+
+.tb-dialog h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.tb-dialog__input {
+  min-height: var(--tb-target);
+  padding: 0 12px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  font: inherit;
+}
+
+.tb-dialog__input:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 1px;
+}
+
+.tb-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

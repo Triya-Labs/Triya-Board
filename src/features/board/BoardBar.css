@@ -1,0 +1,69 @@
+/* Sits inside Excalidraw's bottom bar, so it borrows the canvas's own colours. */
+.tb-board-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-inline: 12px;
+  font-family: var(--tb-font);
+  font-size: 0.875rem;
+}
+
+/* `.excalidraw` in front: the canvas styles its own links and buttons, and would win otherwise. */
+.excalidraw .tb-board-bar__control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--tb-target);
+  min-height: var(--tb-target);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--tb-radius);
+  background: var(--color-surface-low, var(--tb-surface));
+  color: var(--text-primary-color, var(--tb-text));
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.excalidraw .tb-board-bar__control:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 1px;
+}
+
+.excalidraw .tb-board-bar__control:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.excalidraw .tb-board-bar__control[aria-pressed="true"] {
+  border-color: var(--tb-accent);
+}
+
+.excalidraw .tb-board-bar__title {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 22rem;
+  font-weight: 600;
+}
+
+.tb-board-bar__title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-board-bar__status {
+  flex: none;
+  color: var(--tb-text-muted);
+  white-space: nowrap;
+}
+
+.tb-board-bar__status[data-state="error"] {
+  color: #c62828;
+  font-weight: 600;
+}

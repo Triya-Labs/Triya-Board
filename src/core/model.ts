@@ -114,14 +114,19 @@ export interface PersistedAppState {
   readonly currentItemArrowType?: string;
 }
 
-/** A binary stored once, under a key derived from its content (IN-5). */
+/**
+ * A binary stored once, under a key derived from its content (IN-5).
+ *
+ * The bytes are kept as an ArrayBuffer, not as a Blob: WebKit cannot put a Blob or File into
+ * IndexedDB in a private window, and fails the whole write (DECISIONS D-021).
+ */
 export interface BlobRecord {
   /**
    * The key. For an image added on the canvas this is the SHA-256 of the file the user chose,
-   * which is also its Excalidraw file id. See DECISIONS D-021.
+   * which is also its Excalidraw file id.
    */
   readonly hash: string;
-  readonly blob: Blob;
+  readonly bytes: ArrayBuffer;
   readonly mimeType: string;
   readonly size: number;
   readonly createdAt: number;

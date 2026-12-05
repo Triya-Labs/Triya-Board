@@ -1,10 +1,10 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it } from "vitest";
 import { canonicalDraftContent } from "@/core/draftContent";
+import { sha256Hex } from "@/core/hash";
 import type { StoredElement, StoredFile } from "@/core/model";
 import { DEFAULT_BOARD_TITLE, UNFILED_PROJECT_ID } from "@/core/model";
 import { BoardNotFoundError } from "./errors";
-import { sha256Hex } from "./hash";
 import type { OpenedStorage } from "./storageRuntime";
 import { openStorageRuntime } from "./storageRuntime";
 
@@ -79,6 +79,17 @@ describe("first start", () => {
     expect(first).toMatchObject({ projectId: UNFILED_PROJECT_ID, title: DEFAULT_BOARD_TITLE });
     expect(await storage.boards.createFirstBoardOnFirstRun()).toBeNull();
     expect(await storage.boards.listRecent()).toHaveLength(1);
+  });
+
+  it("gives the first board the id the caller chose, and returns it again when asked again", async () => {
+    const { storage } = await open();
+    const first = await storage.boards.createFirstBoardOnFirstRun("chosen-id");
+    expect(first).toMatchObject({ id: "chosen-id", title: DEFAULT_BOARD_TITLE });
+    expect(await storage.boards.createFirstBoardOnFirstRun("chosen-id")).toEqual(first);
+    expect(await storage.boards.createFirstBoardOnFirstRun("another-id")).toBeNull();
+    expect(await storage.boards.createFirstBoardOnFirstRun()).toBeNull();
+    expect(await storage.boards.listRecent()).toHaveLength(1);
+    expect(await storage.drafts.get("chosen-id")).toMatchObject({ elements: [], fileIds: [] });
   });
 
   it("creates one first board when two windows start at the same moment", async () => {
@@ -192,8 +203,14 @@ describe("saving a draft (ARCHITECTURE §5.3)", () => {
 
     const blob = await storage.blobs.get(file.id);
     expect(blob).toMatchObject({ hash: file.id, mimeType: "image/png", size: 3 });
-    if (!blob) throw new Error("The file was not stored");
-    expect(new Uint8Array(await blob.blob.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    // Stored as plain bytes, never as a Blob, which WebKit cannot always store (D-021).
+    expect(blob?.bytes).toBeInstanceOf(ArrayBuffer);
+    expect(new Uint8Array(blob?.bytes ?? new ArrayBuffer(0))).toEqual(new Uint8Array([1, 2, 3]));
+    const [file1] = await storage.blobs.getFiles([file.id]);
+    expect(file1?.blob.type).toBe("image/png");
+    expect(new Uint8Array(await (file1?.blob ?? new Blob()).arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
   });
 
   it("the same image stored from two boards occupies one blobs row (IN-5)", async () => {
@@ -289,18 +306,25 @@ describe("saving a draft (ARCHITECTURE §5.3)", () => {
     expect(await db.blobs.count()).toBe(0);
   });
 
-  it("refuses a draft whose image data is nowhere to be found", async () => {
+  it("saves a draft whose image data is not there yet, and stores the image when it arrives", async () => {
     const { storage, db } = await open();
     const board = await storage.boards.create();
-    await expect(
-      storage.drafts.save({
-        boardId: board.id,
-        elements: [image("i", "no-such-file")],
-        appState: {},
-        files: [],
-      }),
-    ).rejects.toThrow(/neither stored nor supplied/);
-    expect((await db.drafts.get(board.id))?.elements).toEqual([]);
+    const file = await pngFile([3, 1, 4]);
+    const elements = [rectangle("r"), image("i", file.id)];
+
+    // The image is still loading: the canvas has the element but not the data.
+    const first = await storage.drafts.save({
+      boardId: board.id,
+      elements,
+      appState: {},
+      files: [],
+    });
+    expect(first.fileIds).toEqual([file.id]);
+    expect((await db.drafts.get(board.id))?.elements).toEqual(elements);
+    expect(await db.blobs.count()).toBe(0);
+
+    await storage.drafts.save({ boardId: board.id, elements, appState: {}, files: [file] });
+    expect(await storage.blobs.existing([file.id])).toEqual(new Set([file.id]));
   });
 });
 

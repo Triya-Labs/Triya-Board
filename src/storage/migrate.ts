@@ -1,8 +1,8 @@
 import Dexie from "dexie";
+import { sha256Hex } from "@/core/hash";
 import { StorageUpgradeError } from "./errors";
 import type { GenerationSpec } from "./generations";
 import { generationDatabaseName, openGenerationDatabase } from "./generations";
-import { sha256Hex } from "./hash";
 
 /**
  * Format upgrades (STO-7, ARCHITECTURE §5.5): copy, verify, then switch.
