@@ -2,8 +2,8 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 4 — Title strip. Each phase runs in its own session, started once the previous
-phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 4 up.
+**Next:** Phase 5 — Revisions. Each phase runs in its own session, started once the previous
+phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 5 up.
 
 ## Phases
 
@@ -15,7 +15,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 1 | [Storage core](phases/phase-01-storage-core.md) | done | [#3](https://github.com/Triya-Labs/Triya-Board/pull/3) | 2026-12-05 |
 | 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | done | [#6](https://github.com/Triya-Labs/Triya-Board/pull/6) | 2026-12-05 |
 | 3 | [Sheets](phases/phase-03-sheets.md) | done | [#8](https://github.com/Triya-Labs/Triya-Board/pull/8) | 2026-12-05 |
-| 4 | [Title strip](phases/phase-04-title-strip.md) | not started | | |
+| 4 | [Title strip](phases/phase-04-title-strip.md) | done | [#10](https://github.com/Triya-Labs/Triya-Board/pull/10) | 2026-12-05 |
 | 5 | [Revisions](phases/phase-05-revisions.md) | not started | | |
 | 6 | [PDF export](phases/phase-06-pdf-export.md) | not started | | |
 | 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | not started | | |
@@ -88,3 +88,10 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   board, so this is the storage read of Phase 1 and not the sheets, whose code is fetched after
   the first paint. The second PERF-1 check holds it to +10 %. Phase 12 owns the full budgets.
   (Phase 3)
+- Until a board is issued, the date on its title strip is today's date. A board opened on a later
+  day has the date rewritten on every strip, which saves its draft once without the person having
+  changed anything. Phase 5 puts the date of issue there. (Phase 4)
+- A title strip appears a moment after its sheet when the font for its text has not been fetched
+  yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
+- The app shell is at 82.5 kB of its 85 kB size budget. New dialogs on the home screen need to be
+  loaded on demand. (Phase 4)

@@ -152,6 +152,13 @@ The adapter exports:
   being dragged, resized, rotated, drawn or typed), `onPointerDown`/`onPointerUp`,
   `onScrollChange`, `getSelectedElementIds()` and `showElements(ids, fill)`, which brings
   elements into view.
+- `measureText(text, fontSize)` gives the size of text in the clean font exactly as Excalidraw
+  lays it out, for the text elements the app writes itself (the title strip, §6.3). It runs the
+  text through the library's own `convertToExcalidrawElements`, so the width, height and line
+  height are the ones Excalidraw would give the element. It answers `undefined` until the piece
+  of the font that holds these characters has been fetched (the font files are bundled and split
+  by script), and `onTextMeasurable(listener)` says when to ask again. Sizes are cached
+  (`textMeasurer.ts`).
 - `applyElements` works out the smallest change (`mergeScene` in `applyElements.ts`): elements
   that are the same are passed through untouched, changed ones get a new version, new ones are
   completed by Excalidraw's own `restoreElements`, and ones that are no longer wanted are marked
@@ -231,7 +238,7 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 | `blobs` | `hash` (SHA-256 hex) | the bytes as an `ArrayBuffer` (D-021), mime type, byte size |
 | `trash` | `id` | one row per deletion: kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, label, original location (`origin`), the records that went with it (`members`), `trashedAt`, `expiresAt` |
 | `library` | `id` | personal library items |
-| `settings` | `key` | author name, last sheet size, last style, last insert mode, theme, folded tree nodes, mirror handle, backup bookkeeping |
+| `settings` | `key` | author name (`authorName`: no row means never asked, `null` means asked and none given), last sheet size, last style, last insert mode, theme, folded tree nodes, mirror handle, backup bookkeeping |
 
 Notes:
 
@@ -256,7 +263,9 @@ Notes:
 `onChange` from Excalidraw is debounced (about 500 ms) and also flushed on `visibilitychange` and
 `pagehide`. One transaction writes the draft, any new blobs, the board's `searchText`, `draftHash`
 and `updatedAt`. `draftHash` is computed over user content only (generated strip and stamp elements
-are excluded), so "Draft – changes since Rev X" (REV-9) is `draftHash !== issuedHash`.
+are excluded, told by their `customData.triya.kind`), so "Draft – changes since Rev X" (REV-9) is
+`draftHash !== issuedHash`. `searchText` leaves them out the same way: a strip's "TITLE" and
+"NTS" are not what a board says.
 
 Excalidraw's `onChange` also fires for things that are not stored, such as the selection. The
 editor compares a cheap fingerprint of what would be stored with the last saved one and writes
@@ -341,8 +350,9 @@ with a field missing, reads as "not ours": the element is then an ordinary shape
   the values themselves are only rewritten when two sheets share one (D-026).
 - **`listSheets(elements)`** in `src/core/sheets.ts` is the one answer to "which sheets are
   there, in which order, and what is on each": number, name, paper in points, scale, rectangle,
-  the ids of what prints and of what crosses. The sheet list and the overlay use it now; the
-  title strip, the issue preview and the PDF use it later.
+  the ids of what prints and of what crosses. The sheet list and the overlay use it; the issue
+  preview and the PDF use it later. (The strip rule reads the sheets through `findSheets`, which
+  is the same answer without the per-sheet contents it has no use for.)
 - **What prints** is geometric, not membership-based: every non-deleted element whose bounds
   intersect the sheet rectangle prints, clipped to the rectangle (SHT-3, SHT-6). `frameId` is not
   consulted.
@@ -354,7 +364,9 @@ with a field missing, reads as "not ours": the element is then an ordinary shape
   toolbars. It paints a wash of the canvas colour over the box of each crossing element and cuts
   the sheets out again. The same geometry produces the flags in the issue preview.
 - **Fit** (SHT-5): for each of the ten size/orientation candidates compute
-  *k* = max(1, content ÷ usable area), where the usable area is the paper less a 10 mm margin.
+  *k* = max(1, content ÷ usable area), where the usable area is the paper less a 10 mm margin
+  and, when the board's sheets carry a title strip, less the strip's room along the bottom (the
+  strip, its inset and a 3 mm gap: 23 mm). The content is centred in the room above the strip.
   Pick the smallest *k*, then the paper family of the last chosen sheet (A sizes, or Letter and
   Tabloid), then the smallest paper, then the orientation that matches the content. Warn when the
   smallest text would print under 7 pt. It fits around the selection, or without one around
@@ -366,15 +378,51 @@ with a field missing, reads as "not ours": the element is then an ordinary shape
 
 ### 6.3 Title strip and stamp (TTL-1 … TTL-4)
 
-- The strip is a group of locked rectangles, lines and text elements placed along the bottom edge
-  inside the sheet, scaled by *k* so it prints at a fixed paper size.
-- Field values come from board and project metadata: project, title, number, revision, date,
-  "Sheet X of Y", author, "NTS". Blank number and Unfiled project are omitted (TTL-2).
-- Variants: none, minimal, minimal plus revision table on Sheet 1 (TTL-1).
-- A PDF-background sheet carries a compact stamp instead (TTL-4): number, revision, date,
-  "MARKED-UP". The stamp can be dragged as a unit but its content is restored if edited.
-- In a draft, the revision field shows the last issued label. At issue, the strip is reconciled
-  with the new label and date *before* the snapshot is frozen.
+- **What it is.** A group of locked rectangles, lines and text elements along the bottom edge
+  inside the sheet: 5 mm in from the left, right and bottom edges, 15 mm high, in millimetres on
+  paper. Every length is multiplied by the sheet scale *k*, so the strip prints at the same size
+  whatever the sheet's size on the canvas. `titleStripElements()` in `src/smart/titleStrip.ts`
+  is the pure generator: (sheet, field values, variant) → elements. Sizes are in
+  `src/core/limits.ts`.
+- **Elements.** One white-filled rectangle for the outline, one line between each two cells, and
+  per cell a small label ("TITLE", 7 pt) and the value (9 pt), in the clean font (Nunito,
+  Excalidraw's "Normal") whatever the board's drawing style. Each carries
+  `{ kind: "titleStrip", sheetId, part }`, is `locked`, belongs to the group `<sheetId>:strip`
+  and has the sheet as its `frameId`, so Excalidraw moves it with the sheet during a drag. Its id
+  is derived, `<sheetId>:strip:<part>`, so a part keeps its identity across reconciles and the
+  autosave does not churn. Part names: `frame`, `rule:<field>`, `label:<field>`, `field:<field>`,
+  and `rev:…` for the revision table.
+- **Fields** (TTL-2), left to right: project, title, number, revision, date, sheet ("2 of 3"),
+  author ("DRAWN BY"), scale ("NTS"). Project is left out for a board in Unfiled, number when it
+  is blank, author when none was given. A cell that is left out leaves no box: the cells to the
+  right have fixed widths and stay at the right end, and project and title share what is left
+  (35 % to the project). Field values come from the board and its project through the reconcile
+  context (§6.4).
+- **Long values.** Project, title, number and author wrap at spaces to a second line and are then
+  cut with an ellipsis; the others are one line. The strip never grows. Wrapping uses measured
+  widths (§4.2), so the text elements have the exact width and height Excalidraw would give them,
+  which the PDF needs in Phase 6.
+- **Variants** (TTL-1): none, minimal, minimal plus revision table. The table stands on the right
+  end of the strip on Sheet 1 only: REV, DATE and DESCRIPTION, one row per revision, the latest at
+  the bottom, at most the last 8, and one empty row while there are none. A board's variant is
+  `boards.stripVariant`; `null` follows its project's `defaultStripVariant` (new projects:
+  minimal). Both are chosen in the app: the board's in the sheet list, the project's in the
+  project dialog.
+- **Before a board is issued** the revision field shows "–" and the date field today's date
+  (local, `YYYY-MM-DD`). Phase 5 supplies the issued label and date and the table's rows through
+  the same context. At issue, the strip is reconciled with the new label and date *before* the
+  snapshot is frozen.
+- **Author** (TTL-3). `settings.authorName` is on the device only. The app asks for it once, in
+  the step that puts the first strip that would show it on a board (a sheet placed, a board with
+  sheets opened, or the strip switched on); the question can be skipped, and either answer is
+  remembered. It can be given or changed later from the sheet list.
+- **Kept in order by the strip rule** (`src/smart/stripRule.ts`, §6.4): a missing part is made, a
+  part that was moved, unlocked, retyped or deleted is put back, a part that is no longer called
+  for is removed, and a part whose sheet is gone or that is not where its metadata says (a pasted
+  copy) is removed. A part that is right is not touched.
+- A PDF-background sheet carries a compact stamp instead (TTL-4, Phase 7): number, revision, date,
+  "MARKED-UP". The stamp can be dragged as a unit but its content is restored if edited. Such a
+  sheet gets no strip, and still counts in "X of Y".
 
 ### 6.4 The reconciler
 
@@ -382,12 +430,22 @@ One pure function:
 
 ```ts
 reconcile(elements, context) → { elements, changed }
-// context: board + project metadata, revisions, author, and the sheets as last settled
+// context: the sheets as last settled, and `strip`: variant, field values, revisions, measure
 ```
 
 It is a list of rules (`SMART_RULES` in `src/smart/reconcile.ts`), each a pure function from
-elements to elements. Phase 3 has one, the sheet rule: names, paper shape, order. Later phases add
-rules that regenerate strip and stamp parts, renumber balloons and redraw revision-cloud scallops.
+elements to elements, run in order: the sheet rule (names, paper shape, order), then the strip
+rule (§6.3), which works from the sheets the first has just put in order. Later phases add rules
+for the stamp, balloon numbers and revision-cloud scallops.
+
+What a rule cannot read off the canvas comes in through the context. `context.strip` holds the
+board's strip variant, the field values, the revision rows and a `measure` function (the
+adapter's `measureText`, §4.2). It is absent until the board's project and the author's name have
+been read, and the strip rule then leaves the strips that are there exactly as they are; the same
+when `measure` cannot answer yet. The sheets feature builds the context, runs the reconciler
+again when the board's record, the author or the variant changes, and when text becomes
+measurable.
+
 Rules:
 
 - **Idempotent.** Running it on its own output changes nothing. This is a property test.
@@ -401,8 +459,9 @@ Rules:
   sheet list and the overlay, and applies nothing.
 
 The user's own sheet actions (place, reorder, change paper, remove, fit) are pure functions in
-`src/smart/sheetOps.ts` that end with `reconcile`. Each is applied as one undoable step that is
-already in order, so one undo takes it back whole and the reconciler has nothing to add.
+`src/smart/sheetOps.ts` that end with `reconcile`, given the same context. Each is applied as one
+undoable step that is already in order, strips included, so one undo takes it back whole and the
+reconciler has nothing to add.
 
 ### 6.5 Annotation tools (ANN-1, ANN-2)
 

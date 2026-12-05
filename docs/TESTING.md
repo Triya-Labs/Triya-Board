@@ -72,6 +72,20 @@ Rules:
   moving" is not enough, because in WebKit the animation can take most of a second to start.
 - A shape that was just drawn is selected, and a selected shape is resized by its edges. Select
   nothing (a click on a bare place) before dragging a shape by its outline.
+- **Title strips** (from Phase 4). Every sheet gets a strip, so a board with a sheet holds some
+  fifteen elements nobody drew. Specs about sheets and drawings read the canvas with
+  `drawnTypes()` and `drawnValues()` (`tests/e2e/sheets.ts`), which leave strip parts out;
+  `elementTypes()` still lists everything. Specs about strips use `tests/e2e/strip.ts`:
+  `stripParts()`, `stripFields(page, sheetId)` (`{ title: "…", sheet: "1 of 2" }`),
+  `chooseStripVariant()`, and `waitForStoredStrips()` before a reload or before reading the
+  stored draft. A strip can reach the canvas a moment after its sheet (its text waits for the
+  font), so poll for it.
+- **The author question** (TTL-3) comes up once on a device, with the first strip, in the same
+  step that places the sheet. `placeSheet()` skips it unless told `{ authorPrompt: "leave" }`. A
+  spec that gets its first sheet another way (the sheet list's own button, a dropped file, Fit,
+  switching the strip on) calls `skipAuthorPrompt()` or `answerAuthorPrompt()` itself.
+- `openEditor()` and `waitForCanvas()` also wait until the board's strip data has been read
+  (`strip-ready`). From then on a new sheet has its strip in the step that places it.
 - Storage is inspected through the app's own database from inside the page (`storedRows()` in
   `tests/e2e/home.ts`), never changed behind the app's back. The one exception stands in for data
   written by a later version of the app: the Trash entry of an unknown kind in
@@ -144,7 +158,10 @@ writes what the device holds for it into the plain `.excalidraw` file format (th
 export arrives in Phase 8), drops the file on the bench page and checks: the same elements in the
 same order, the sheets as frames with their names, the drawing still on its sheet, the metadata
 untouched, the names shown on the canvas, and no error from the moment the file is dropped. Under
-the tests the bench exposes its Excalidraw API as `window.__benchApi`.
+the tests the bench exposes its Excalidraw API as `window.__benchApi`. Since Phase 4 the board's
+sheets carry title strips, and the spec also checks that plain Excalidraw shows each strip as
+what it is made of: locked rectangles, lines and text, grouped, on the sheet's frame, saying what
+the board said.
 
 ### Performance (PERF-1)
 
@@ -157,7 +174,9 @@ the tests the bench exposes its Excalidraw API as `window.__benchApi`.
   database (brought in once as a dropped file, then handed to each fresh context as storage
   state); the bench is given the same file in local storage, which it reads only under the
   tests. Measured is the moment the drawing is on the canvas: two animation frames after the
-  page holds all its elements. The report also says when the app's sheet layer was up.
+  page holds all its elements. The report also says when the app's sheet layer was up. Since
+  Phase 4 the stored board's sheets have title strips; the bench is given the drawing as the app
+  stores it, strips included, so both pages put the same elements on the canvas.
 - The two checks run one after the other, never side by side.
 - Drawing (from Phase 12): frame times during scripted strokes on a 1 000-element board. Fails
   above +10 %.

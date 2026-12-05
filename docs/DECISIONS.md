@@ -488,3 +488,79 @@ WebKit.
   inside the autosave's delay for the last step (STATUS, known issues). It now also waits until
   the stored draft holds what the canvas shows. This is a stricter wait; no assertion changed.
   Repeated 60 times on WebKit: 6 to 8 failures before, none after.
+
+### D-028 · 2026-12-05 · The title strip
+
+Excalidraw was tried from outside the library first: a locked element is not selected by a click
+or a selection box, a frame's children move with it during a drag whether or not they are locked,
+and deleting a frame in Excalidraw releases its children (`frameId: null`). The strip is built on
+exactly that, and no fork or patch is needed.
+
+- **Parts are frame children with derived ids.** Each part has the sheet as its `frameId`, so it
+  follows the sheet while it is dragged, without any work on the pointer-move path; the strip
+  rule only has to put the strip right after a resize, when the scale has changed. Ids are
+  `<sheetId>:strip:<part>`. A part whose id is not the one its metadata gives, or whose sheet is
+  gone, is not a strip and is removed; that is what clears up after a sheet is copied, or deleted
+  in plain Excalidraw.
+- **The rule compares, it does not rewrite.** For each wanted part it looks at the fields the
+  generator sets and leaves an element that already has them untouched (the same object). Only
+  fields that Excalidraw's `restoreElements` keeps as given are generated, so a stored strip
+  reads back equal to a fresh one and opening a board writes nothing. Changing one field
+  rewrites that field's text element and nothing else (unless the layout changes: a field that
+  appears or goes moves the cells to its left).
+- **Text is measured by Excalidraw itself.** A text element needs the width and height its font
+  gives it, or the canvas and later the PDF put it in the wrong place. The adapter measures by
+  running the text through the library's public `convertToExcalidrawElements`, which lays it out
+  as the canvas will. Before the font piece for the characters has been fetched the browser would
+  measure in a fallback font, so the measurer answers "not yet" (`document.fonts.check`), asks for
+  the font (`document.fonts.load`, a bundled file, same origin) and reports when it is in. Until
+  then the rule leaves existing strips alone and makes no new ones; a strip therefore can appear
+  a moment after its sheet on a cold start. Wrapping and cutting (`fitText`) use the same
+  measurements.
+- **The clean font, always.** Nunito, Excalidraw's "Normal" font, at 7 pt for labels and 9 pt for
+  values on paper, with `roughness: 0`, whatever the board's drawing style is.
+- **Layout.** 15 mm high, 5 mm in from the left, right and bottom edges. Fixed cells at the right
+  end (number 30 mm, revision 12, date 22, sheet 16, author 26, scale 12); project and title share
+  the rest, 35 % to the project. Every cell has a small label, because a bare "A" or "2 of 3"
+  does not say what it is. The sheet cell reads "2 of 3" under the label SHEET. All of it is in
+  `core/limits.ts`.
+- **Revision table.** On Sheet 1, standing on the strip's right end, at most 110 mm wide, 6 mm
+  rows, the last 8 revisions. Phase 5 fills `context.strip.revisions`; until then it is the
+  headings and one empty row.
+- **Sheets from PDF pages** (`source: "pdf"`, Phase 7) get no strip, and count in "X of Y".
+- **"Generated" is told by kind.** `draftHash` and `searchText` leave out elements whose
+  `customData.triya.kind` is `titleStrip` or `stamp`. Before this phase nothing generated
+  existed, so no stored hash changes meaning.
+- **Fit leaves room for the strip** (SHT-5). A fitted sheet would otherwise put the strip over
+  the lower 20 mm of the drawing it was fitted around. `fitSheet` takes the room to keep free at
+  the bottom (strip, inset and a 3 mm gap, 23 mm, or the plain margin when the board has no
+  strip) and centres the content above it. The Phase 3 fit tests asserted "centred on the sheet"
+  and now assert "centred in the room above the strip"; nothing was removed.
+- **The variant.** `boards.stripVariant` and `projects.defaultStripVariant` have been in the
+  stored format since Phase 1 (`null` on a board follows the project), so nothing changes in the
+  format. The board's choice is in the sheet list ("None", "Minimal", "With revision table", and
+  "Use the project's choice"); the project's is in the project dialog. A board in Unfiled follows
+  Unfiled's default, minimal.
+- **The author's name** (TTL-3). `settings.authorName`: no row is "never asked", `null` is "asked,
+  none given", a string is the name (trimmed, inner spaces collapsed, at most 60 characters). The
+  question comes once per device, in the step that first puts a strip that would show the name on
+  a board, never on a board whose variant is "none", never in a read-only window, and never
+  while another dialog is open. Skipping stores `null`. The phase file says "editable later in
+  settings"; there is no settings screen yet, so the name is changed from the sheet list, next to
+  the strip it appears on. A settings screen can offer the same when one exists.
+- **Dates.** Until a board is issued its strip shows today's date, and the strip rule keeps it
+  so: a board opened on a later day has the date parts rewritten and its draft saved once. Phase
+  5 replaces this with the date of issue.
+- **Existing boards.** A board with sheets from before this phase gets its strips when it is
+  next opened in an editing window (and the device its one question for the author). Nothing in
+  the stored format had to change for that.
+- **Where the context comes from.** The sheets feature is given the board's record and a small
+  store (project, author, saving the variant) by the editor screen, builds
+  `context.strip`, and runs the reconciler again when any of it changes. Its own actions (place,
+  reorder, remove, change paper, fit) pass the same context, so a new sheet arrives with its
+  strip in the one undoable step.
+- **Tests.** Boards now hold elements nobody drew, and a first sheet brings a dialog. The earlier
+  sheet specs read "what was drawn" through `drawnTypes()`/`drawnValues()` and skip the author
+  question; `exp-4` additionally checks the strips in plain Excalidraw; the second PERF-1 check
+  gives the bench the drawing as the app stores it, strips included. No assertion was removed.
+  The app shell is 82.5 kB of its 85 kB budget (the project dialog gained the strip choice).
