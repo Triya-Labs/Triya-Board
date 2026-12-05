@@ -51,18 +51,22 @@ Any persistence, projects, sheets, or Triya Board features on the canvas.
 
 ## Done when
 
-- [ ] `npm run check` and `npm run e2e` pass locally and in CI, on both Playwright projects.
-- [ ] The egress test proves a full draw session makes zero off-origin requests, and the test is
+- [x] `npm run check` and `npm run e2e` pass locally and in CI, on both Playwright projects.
+- [x] The egress test proves a full draw session makes zero off-origin requests, and the test is
       shown to fail when a deliberate off-origin request is added (then removed).
-- [ ] With the network disabled after first load, the app reloads and the canvas works.
-- [ ] Excalidraw fonts load from the app origin (asserted in a test).
-- [ ] The lockdown spec passes: none of the removed features is reachable from the UI.
-- [ ] The performance check and the size budget run in CI and pass.
-- [ ] A lint rule fails when a file outside `src/excalidraw` imports the Excalidraw runtime
+- [x] With the network disabled after first load, the app reloads and the canvas works.
+- [x] Excalidraw fonts load from the app origin (asserted in a test).
+- [x] The lockdown spec passes: none of the removed features is reachable from the UI.
+- [x] The performance check and the size budget run in CI and pass.
+- [x] A lint rule fails when a file outside `src/excalidraw` imports the Excalidraw runtime
       (demonstrated in the PR description).
 - [ ] A PR preview deploy and, after merge, a production deploy succeed, or the deploy job reports
       "skipped: secrets not configured".
-- [ ] DECISIONS.md lists the pinned versions.
+- [x] DECISIONS.md lists the pinned versions.
+
+The preview half of the deploy item is met: the job on pull request #2 reported "skipped: secrets
+not configured". The production half is confirmed after the merge. Both results are recorded in
+[STATUS.md](../STATUS.md).
 
 ## Pitfalls
 

@@ -16,7 +16,46 @@ Home: https://triya-board.openengtools.com (an Open Engineering Tools app)
 
 ## Status
 
-In planning. No application code yet. See [docs/STATUS.md](docs/STATUS.md).
+In development. The foundation is in place: a locked-down Excalidraw canvas that installs and works
+offline. Drawings are not saved yet; storage arrives in Phase 1. See
+[docs/STATUS.md](docs/STATUS.md).
+
+## Run it locally
+
+You need Node.js 22 (see `.nvmrc`) and npm.
+
+```
+npm ci             install the pinned dependencies
+npm run dev        start the dev server at http://localhost:5173
+npm run check      lint, type check, unit tests, production build and size budget
+npm run e2e        end-to-end tests in Chromium and iPad WebKit, plus the start-up check
+```
+
+`npm run e2e` needs the Playwright browsers once: `npx playwright install chromium webkit`.
+
+## Build and self-host
+
+Triya Board is a static site. There is no server and no database.
+
+```
+npm ci
+npm run build      writes the site to dist/
+npm run preview    serves dist/ at http://localhost:4173 to try it
+```
+
+Copy `dist/` to any static host. Three things matter:
+
+- **HTTPS.** Browsers only allow the offline service worker on HTTPS (or `localhost`).
+- **Serve it at the root of a domain or subdomain.** Paths in the build are absolute.
+- **Unknown paths fall back to `/index.html`.** The app handles its own routes.
+
+`dist/_headers` holds the security headers, including the Content Security Policy that stops the
+page from talking to any other origin. Cloudflare Pages and Netlify read that file as it is. On
+another host, set the same headers in its own configuration. The policy is also in the page as a
+`<meta>` tag, so the app stays locked down even if the headers are missing.
+
+Nothing in the build calls home. The app makes no request to any origin but the one it is served
+from, and a test in this repository fails if that ever changes.
 
 ## Documentation
 

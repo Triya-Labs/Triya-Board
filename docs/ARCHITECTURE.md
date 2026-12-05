@@ -77,7 +77,9 @@ why, and it must not make network requests.
 ├─ CLAUDE.md                       working rules for every Claude session
 ├─ Triya Board — Product Requirements Document (v0.2) (export).md   (do not rename or edit)
 ├─ docs/                           architecture, plan, phases, status, decisions
-├─ public/                         icons, manifest assets, _headers, self-hosted Excalidraw fonts
+├─ config/                         build configuration shared with tests (the CSP)
+├─ scripts/                        tooling: dependency rules, size budget, font copy, icons
+├─ public/                         icons, _headers; Excalidraw fonts are copied in at build time
 ├─ src/
 │  ├─ app/                         shell, routes, providers, phone notice, update prompt
 │  ├─ core/                        pure domain logic and types (no React, no DOM, no Excalidraw runtime)
@@ -100,7 +102,10 @@ why, and it must not make network requests.
 
 ### Dependency rules
 
-These are enforced by lint rules set up in Phase 0.
+These are enforced by `npm run lint`: rules 1 to 5 by `scripts/lint-layers.ts` (the rules are in
+`scripts/layers.ts`, with a unit test per rule), and "no DOM in `src/core`" by a Biome override.
+Type-only imports are exempt from the runtime rules. `bench/` is the one place outside
+`src/excalidraw` that may import the Excalidraw runtime. Imports use the `@/` alias for `src/`.
 
 1. `src/core` imports nothing from React, the DOM, Dexie, or the Excalidraw runtime. Excalidraw
    **types** are allowed.
@@ -139,7 +144,8 @@ These are enforced by lint rules set up in Phase 0.
 
 The adapter exports:
 
-- `<BoardCanvas>`: the configured `<Excalidraw>` component, lazy-loaded.
+- `<BoardCanvas>`: the configured `<Excalidraw>` component, loaded on demand, and
+  `preloadBoardCanvas()` to start that download early (§12).
 - `CanvasApi`: a narrow typed wrapper over the imperative API. Features use this, not the raw API.
 - Scene helpers: `snapshotScene()`, `applyElements()`, `insertImage()`, `insertElements()`.
 - Re-exports of the Excalidraw types the rest of the app needs.
@@ -150,23 +156,28 @@ The stock package can reach the network. Each path is closed, and the closure is
 
 | Path in the library **[verified]** | How it is closed |
 | --- | --- |
-| Fonts fetched from `esm.sh` when no asset path is set | Copy `dist/prod/fonts` into `public/` at build time and set `window.EXCALIDRAW_ASSET_PATH` to the app origin before the library loads |
+| Fonts fetched from `esm.sh` when no asset path is set | Copy `dist/prod/fonts` into `public/excalidraw-assets/` at build time and set `window.EXCALIDRAW_ASSET_PATH` to the app origin before the library loads |
+| Every font is also declared with an `esm.sh` fallback source | A guard around the browser's `FontFace` drops sources on other origins before a font face is created (`fontGuard.ts`, DECISIONS D-014) |
 | Library browser link to `libraries.excalidraw.com` and the publish endpoint | Hide the browse and publish controls; no `libraryReturnUrl` |
 | Live collaboration | Never render `LiveCollaborationTrigger`; `isCollaborating` false |
-| AI / text-to-diagram, Mermaid | `aiEnabled={false}`; never render `TTDDialog` or `DiagramToCodePlugin` |
+| AI / text-to-diagram, Mermaid | `aiEnabled={false}`; never render `TTDDialog` or `DiagramToCodePlugin`; the Mermaid entry is hidden with CSS (D-017) |
 | Share link / export to backend | `UIOptions.canvasActions.export` has no `onExportToBackend`; our own export UI replaces the stock one |
-| Web embeds (YouTube, Figma, …) | `validateEmbeddable={false}`; embeddable tool hidden |
+| Web embeds (YouTube, Figma, …) | `validateEmbeddable={false}`; embeddable tool hidden with CSS |
 | Stock load/save actions | `loadScene` and `saveToActiveFile` off; replaced by Triya Board's own flows |
 
 Two enforcement layers sit on top:
 
 1. **Content Security Policy.** Shipped twice: as `public/_headers` for Cloudflare Pages, and as a
-   `<meta http-equiv>` tag in `index.html` so self-hosted copies get it too. Baseline:
-   `default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; font-src 'self' data:;
-   style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-src 'none'; object-src 'none';
-   base-uri 'self'; form-action 'none'`.
-2. **Egress test.** A Playwright fixture fails any test in which the page requests a URL outside the
-   app origin. It is on for the whole end-to-end suite.
+   `<meta http-equiv>` tag added to `index.html` at build time, so self-hosted copies get it too.
+   `config/csp.ts` is the single source and a unit test keeps the two identical. The policy:
+   `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self';
+   img-src 'self' blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline';
+   worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self';
+   form-action 'none'`, plus `frame-ancestors 'none'` in the header. `'wasm-unsafe-eval'` lets
+   bundled WebAssembly compile and nothing else (D-015).
+2. **Egress test.** A Playwright fixture fails any test in which the browser requests a URL outside
+   the app origin, opens a WebSocket outside it, or reports a CSP violation. It is on for the
+   whole end-to-end suite.
 
 There is no analytics, error reporting, or remote logging of any kind. Feedback is a `mailto:` link
 (PRV-3).
@@ -527,8 +538,10 @@ data of sites that are not installed.
 - **Style.** New elements default to roughness 0 and the clean font (Nunito). One click switches to
   hand-drawn. The last-used style is stored in `settings` (CAN-2).
 - **Updates.** The service worker precaches every asset, including lazy chunks, fonts and the pdf.js
-  worker (PRV-2). A new version is offered through a "Reload to update" prompt, never applied in the
-  middle of a drawing session.
+  worker (PRV-2). It is registered one second after the first screen is ready, so the precache
+  download never competes with start-up, and it claims the page that installed it. A new version
+  is offered through a "Reload to update" prompt, never applied in the middle of a drawing
+  session.
 
 ## 12. Performance (PERF-1)
 
@@ -536,11 +549,15 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
 
 - The editor route loads the app shell and Excalidraw and nothing else. PDF output, pdf.js, TTF
   fonts, zip and the mirror are dynamic imports.
+- Start-up is parallel (D-016): a tiny entry script starts the app shell and the canvas chunk
+  together, `index.html` carries preload hints for both, and the canvas is not wrapped in
+  `React.lazy`/`<Suspense>`, whose fallback throttle costs about 300 ms.
 - The reconciler and autosave run after pointer-up or on a debounce, never inside pointer-move.
 - The overlay canvas redraws only on scroll, zoom, or a change to a sheet or crossing element.
 - `bench/` contains a page that mounts bare Excalidraw from the same package. A Playwright check
   compares time-to-interactive canvas between that page and Triya Board's editor and fails when
-  Triya Board is more than 10 % slower. A bundle-size budget guards the initial chunk.
+  Triya Board is more than 10 % slower. A size budget (`npm run size`) guards the app shell and
+  fails if Excalidraw ever becomes part of it.
 - The side-by-side check against excalidraw.com itself is manual, at milestone M4.
 
 ## 13. Build, deploy, environments
@@ -548,7 +565,8 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
 - `npm run build` produces a fully static `dist/`.
 - GitHub Actions runs lint, type-check, unit tests, build and end-to-end tests on every PR.
 - Deploys use `cloudflare/wrangler-action` with `pages deploy dist --project-name=triya-board`.
-  Pushes to `main` deploy production. PR branches deploy previews on `*.pages.dev`.
+  Pushes to `main` run the whole suite again on the merged commit and then deploy that build to
+  production. PR branches from this repository deploy previews on `*.pages.dev` (D-018).
 - Preview deployments are separate origins, so they never see production data.
 - The deploy job is skipped when the Cloudflare secrets are missing, so forks and early phases stay
   green.

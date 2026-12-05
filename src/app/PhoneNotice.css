@@ -1,0 +1,29 @@
+.tb-phone-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  text-align: center;
+}
+
+.tb-phone-notice h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.tb-phone-notice p {
+  max-width: 32ch;
+  margin: 0;
+  color: var(--tb-text-muted);
+}
+
+.tb-phone-notice__icon {
+  border-radius: 16px;
+}
