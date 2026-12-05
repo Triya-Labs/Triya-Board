@@ -59,7 +59,11 @@ test.describe("PRV-1: nothing leaves the device", () => {
     await openMainMenu(page);
     await press(page, page.getByTestId("help-menu-item"));
     await expect(page.locator(".HelpDialog")).toBeVisible();
+    // The dialog takes the keyboard a moment after it appears, and Escape only closes it once
+    // it has. Pressing earlier sends the key to the page and leaves the dialog open.
+    await expect(page.locator(".Modal :focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(page.locator(".HelpDialog")).toHaveCount(0);
     await press(page, page.locator(".sidebar-trigger").first());
     await expect(page.locator(".layer-ui__library")).toBeVisible();
 
