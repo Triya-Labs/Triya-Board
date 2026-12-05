@@ -10,12 +10,18 @@ import {
 import { expect, press, test } from "./fixtures.ts";
 import type { SheetOnCanvas } from "./sheets.ts";
 import { openSheetList, sheetInView, sheetRow, sheetsOnCanvas, undo, zoomOutTo } from "./sheets.ts";
+import { skipAuthorPrompt } from "./strip.ts";
 
 const mm = (value: number) => (value * 96) / 25.4;
 const A4 = { short: mm(210), long: mm(297) };
 const A2 = { short: mm(420), long: mm(594) };
 /** The clear band a fitted sheet keeps around its content, on paper. */
 const MARGIN = mm(10);
+/**
+ * What a fitted sheet keeps free along its bottom edge for the title strip (TTL-1), on paper:
+ * the strip's 5 mm from the edge, the strip's own 15 mm, and 3 mm between it and the content.
+ */
+const STRIP_ROOM = mm(5 + 15 + 3);
 
 interface Shape {
   readonly id: string;
@@ -28,7 +34,7 @@ interface Shape {
   readonly fontSize?: number;
 }
 
-/** Everything on the canvas that is not a sheet. */
+/** Everything on the canvas that is not a sheet or part of a sheet's title strip. */
 async function shapes(page: Page): Promise<Shape[]> {
   return page.evaluate(() => {
     const canvas = window.__triyaCanvas;
@@ -36,6 +42,7 @@ async function shapes(page: Page): Promise<Shape[]> {
     return canvas
       .getElements()
       .filter((element) => element.type !== "frame")
+      .filter((element) => element.customData?.triya?.kind !== "titleStrip")
       .map((element) => ({
         id: element.id,
         type: element.type,
@@ -69,6 +76,8 @@ async function selectNothing(page: Page): Promise<void> {
 }
 
 async function waitForSheets(page: Page, count: number): Promise<SheetOnCanvas[]> {
+  // The first sheet on a device asks for the author's name (TTL-3); not what this is about.
+  await skipAuthorPrompt(page);
   await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(count);
   const sheets = await sheetsOnCanvas(page);
   // The newest sheet is the last one drawn, and it is brought into view.
@@ -86,6 +95,18 @@ function clearance(sheet: SheetOnCanvas, shape: Shape): number {
     sheet.y + sheet.height - (shape.y + shape.height),
   );
 }
+
+/**
+ * The height at which a sheet's content is centred: the middle of the paper between the margin
+ * at the top and the title strip's room at the bottom. `scale` is the sheet scale.
+ */
+function roomMiddle(sheet: SheetOnCanvas, scale = 1): number {
+  return sheet.y + (MARGIN * scale + sheet.height - STRIP_ROOM * scale) / 2;
+}
+
+/** How far a shape's lower edge is from its sheet's. */
+const roomBelow = (sheet: SheetOnCanvas, shape: Shape) =>
+  sheet.y + sheet.height - (shape.y + shape.height);
 
 const notices = (page: Page) => page.getByTestId("notice");
 
@@ -105,10 +126,12 @@ test.describe("SHT-5: fit a sheet around my content", () => {
     expect(sheet.name).toBe("Sheet 1 — A4 landscape");
     expect(sheet.width).toBeCloseTo(A4.long, 3);
     expect(sheet.height).toBeCloseTo(A4.short, 3);
-    // The drawing is in the middle of the sheet, clear of its edges, and on it.
+    // The drawing is in the middle of the sheet's width and of the room above the title
+    // strip, clear of the edges and of the strip, and on the sheet.
     expect(sheet.x + sheet.width / 2).toBeCloseTo(shape.x + shape.width / 2, 3);
-    expect(sheet.y + sheet.height / 2).toBeCloseTo(shape.y + shape.height / 2, 3);
+    expect(roomMiddle(sheet)).toBeCloseTo(shape.y + shape.height / 2, 3);
     expect(clearance(sheet, shape)).toBeGreaterThanOrEqual(MARGIN);
+    expect(roomBelow(sheet, shape)).toBeGreaterThanOrEqual(STRIP_ROOM);
     expect(shape.frameId).toBe(sheet.id);
     // Full size: the list says nothing about printing smaller.
     await openSheetList(page);
@@ -144,7 +167,7 @@ test.describe("SHT-5: fit a sheet around my content", () => {
     const [rectangle, ellipse] = await shapes(page);
     if (!sheet || !rectangle || !ellipse) throw new Error("Nothing was fitted");
     expect(sheet.x + sheet.width / 2).toBeCloseTo(ellipse.x + ellipse.width / 2, 3);
-    expect(sheet.y + sheet.height / 2).toBeCloseTo(ellipse.y + ellipse.height / 2, 3);
+    expect(roomMiddle(sheet)).toBeCloseTo(ellipse.y + ellipse.height / 2, 3);
     expect(ellipse.frameId).toBe(sheet.id);
   });
 
@@ -169,7 +192,7 @@ test.describe("SHT-5: fit a sheet around my content", () => {
     if (!second || !rectangle || !ellipse) throw new Error("The second sheet was not fitted");
     expect(second.name).toMatch(/^Sheet 2 — A4 /);
     expect(second.x + second.width / 2).toBeCloseTo(rectangle.x + rectangle.width / 2, 3);
-    expect(second.y + second.height / 2).toBeCloseTo(rectangle.y + rectangle.height / 2, 3);
+    expect(roomMiddle(second)).toBeCloseTo(rectangle.y + rectangle.height / 2, 3);
     expect(rectangle.frameId).toBe(second.id);
     expect(ellipse.frameId).toBe(first.id);
   });
@@ -250,6 +273,9 @@ test.describe("SHT-5: fit a sheet around my content", () => {
         Math.min(rectangle.y, text.y),
     });
     expect(tightest).toBeCloseTo(MARGIN * scale, 3);
+    // And under the drawing there is the room for the title strip, at the sheet's scale.
+    const lowest = Math.max(rectangle.y + rectangle.height, text.y + text.height);
+    expect(sheet.y + sheet.height - lowest).toBeGreaterThanOrEqual(STRIP_ROOM * scale - 0.001);
 
     // What the dialog said is what the text prints at: its size in points, over the scale.
     const printed = (text.fontSize * 72) / 96 / scale;

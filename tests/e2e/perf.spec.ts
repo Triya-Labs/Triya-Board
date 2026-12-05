@@ -7,6 +7,7 @@ import { boardPath, dropFiles, waitForCanvas } from "./canvas.ts";
 import { EGRESS_MESSAGE, expect, test, watchEgress } from "./fixtures.ts";
 import { startAtHome, storedRows } from "./home.ts";
 import { sheetBoard } from "./sheetBoard.ts";
+import { authorDialog, skipAuthorPrompt, waitForStoredStrips } from "./strip.ts";
 
 /**
  * PERF-1 start-up guard (ARCHITECTURE §12, docs/TESTING.md).
@@ -117,7 +118,9 @@ test("PERF-1: the editor is interactive no more than 10 % later than plain Excal
 /**
  * The same guard with a drawing on the board (Phase 3): three sheets and 500 shapes. Triya Board
  * opens it as a stored board; plain Excalidraw starts with the same drawing from its origin's
- * local storage, which is where excalidraw.com keeps a drawing between visits.
+ * local storage, which is where excalidraw.com keeps a drawing between visits. Since Phase 4 the
+ * sheets carry title strips; they are part of the stored drawing, and plain Excalidraw is given
+ * them too, as the ordinary shapes and text they are.
  *
  * Measured is the moment the drawing is on the canvas: two animation frames after the page first
  * holds all of its elements, by which time the canvas has been painted with them. Every
@@ -207,14 +210,14 @@ test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more 
   ]);
   await waitForCanvas(seedPage);
   const path = boardPath(seedPage);
-  await expect
-    .poll(async () => {
-      const drafts = await storedRows(seedPage, "drafts");
-      const draft = drafts.find((row) => row.boardId === path.replace("/b/", ""));
-      return ((draft?.elements ?? []) as unknown[]).length;
-    })
-    .toBe(board.elementCount);
-  // The sheets were taken for sheets: the list is in the page.
+  // A device's first board with sheets asks for the author's name (TTL-3). It is answered here,
+  // once, so that no measured start has a question to put.
+  await expect(authorDialog(seedPage)).toBeVisible();
+  await skipAuthorPrompt(seedPage);
+  // The sheets were taken for sheets, and each got its title strip (TTL-1). The strips are
+  // ordinary elements and are stored with the drawing.
+  const strips = await waitForStoredStrips(seedPage);
+  expect(new Set(strips.map((part) => part.sheetId)).size).toBe(SHEETS);
   expect(
     await seedPage.evaluate(
       () =>
@@ -223,16 +226,23 @@ test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more 
         ).length,
     ),
   ).toBe(SHEETS);
+  const drafts = await storedRows(seedPage, "drafts");
+  const stored = (drafts.find((row) => row.boardId === path.replace("/b/", ""))?.elements ??
+    []) as unknown[];
+  expect(stored).toHaveLength(board.elementCount + strips.length);
   const appState = await seeding.storageState({ indexedDB: true });
   await seeding.close();
+  // Plain Excalidraw is given the drawing as the app keeps it, title strips and all: both pages
+  // put the very same elements on the canvas.
+  const drawing = JSON.stringify({ ...JSON.parse(board.json), elements: stored });
   const benchState: BrowserContextOptions["storageState"] = {
     cookies: [],
-    origins: [{ origin: BENCH_URL, localStorage: [{ name: BENCH_SCENE_KEY, value: board.json }] }],
+    origins: [{ origin: BENCH_URL, localStorage: [{ name: BENCH_SCENE_KEY, value: drawing }] }],
   };
   const appUrl = `${APP_URL}${path}`;
   const benchUrl = `${BENCH_URL}/`;
-  const timeApp = () => timeToDrawing(browser, appUrl, appState, board.elementCount);
-  const timeBench = () => timeToDrawing(browser, benchUrl, benchState, board.elementCount);
+  const timeApp = () => timeToDrawing(browser, appUrl, appState, stored.length);
+  const timeBench = () => timeToDrawing(browser, benchUrl, benchState, stored.length);
 
   await timeBench();
   await timeApp();
@@ -257,7 +267,7 @@ test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more 
   const ratio = appMedian / benchMedian;
   const round = (values: number[]) => values.map((value) => Math.round(value));
   const summary = [
-    `Board with ${SHEETS} sheets and ${SHAPES} shapes`,
+    `Board with ${SHEETS} sheets, their title strips and ${SHAPES} shapes`,
     `Triya Board editor: median ${appMedian.toFixed(0)} ms  ${JSON.stringify(round(appDrawing))}`,
     `Plain Excalidraw:   median ${benchMedian.toFixed(0)} ms  ${JSON.stringify(round(benchDrawing))}`,
     `Ratio: ${ratio.toFixed(3)} (limit ${MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW})`,

@@ -4,6 +4,7 @@ import { boardPath, drawShape, dropFiles, openEditor, typeText } from "./canvas.
 import { expect, test } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import { placeSheet, waitForStoredSheets } from "./sheets.ts";
+import { answerAuthorPrompt, todayOnStrip, waitForStoredStrips } from "./strip.ts";
 
 declare global {
   interface Window {
@@ -19,11 +20,16 @@ interface Stored {
   readonly frameId?: string | null;
   readonly name?: string | null;
   readonly text?: string;
-  readonly customData?: unknown;
+  readonly locked?: boolean;
+  readonly groupIds?: readonly string[];
+  readonly customData?: { readonly triya?: { readonly kind?: string; readonly part?: string } };
 }
 
+/** Whether an element is a part of a title strip, by what Triya Board wrote on it. */
+const isStripPart = (element: Stored) => element.customData?.triya?.kind === "titleStrip";
+
 test.describe("EXP-4, ANN-3: a board with sheets opens in plain Excalidraw", () => {
-  test("its file shows named frames and all the content there, with no errors", async ({
+  test("its file shows named frames, their title strips as ordinary locked shapes and text, and all the content, with no errors", async ({
     page,
     context,
     egress,
@@ -34,16 +40,26 @@ test.describe("EXP-4, ANN-3: a board with sheets opens in plain Excalidraw", () 
     await openEditor(page);
     await drawShape(page, "rectangle", { x: 0.5, y: 0.45 }, { x: 0.6, y: 0.55 });
     await typeText(page, "Strainer, DN 80", { x: 0.62, y: 0.5 });
-    const first = await placeSheet(page);
+    const first = await placeSheet(page, undefined, { authorPrompt: "leave" });
+    await answerAuthorPrompt(page, "S. Patil");
     const second = await placeSheet(page, { size: "A4", orientation: "portrait" });
     const names = ["Sheet 1 — A3 landscape", "Sheet 2 — A4 portrait"];
     await waitForStoredSheets(page, names);
+    // Each sheet has its title strip (TTL-1), and that is in storage too.
+    const storedStrips = await waitForStoredStrips(page);
+    expect(new Set(storedStrips.map((part) => part.sheetId))).toEqual(
+      new Set([first.id, second.id]),
+    );
+    const today = await todayOnStrip(page);
 
     // The board as it is kept on the device, written out in the plain file format.
     const boardId = boardPath(page).replace("/b/", "");
     const draft = (await storedRows(page, "drafts")).find((row) => row.boardId === boardId);
     const stored = ((draft?.elements ?? []) as Stored[]).filter((element) => !element.isDeleted);
-    expect(stored.map((element) => element.type)).toEqual(["rectangle", "text", "frame", "frame"]);
+    expect(
+      stored.filter((element) => !isStripPart(element)).map((element) => element.type),
+    ).toEqual(["rectangle", "text", "frame", "frame"]);
+    expect(stored.filter(isStripPart)).toHaveLength(storedStrips.length);
     const file = {
       type: "excalidraw",
       version: 2,
@@ -81,13 +97,15 @@ test.describe("EXP-4, ANN-3: a board with sheets opens in plain Excalidraw", () 
           frameId: element.frameId,
           name: "name" in element ? element.name : undefined,
           text: "text" in element ? element.text : undefined,
-          customData: element.customData,
+          locked: element.locked,
+          groupIds: element.groupIds,
+          customData: element.customData as Stored["customData"],
         })),
       );
     await expect
       .poll(async () => (await shown()).map((element) => element.type))
-      .toEqual(["rectangle", "text", "frame", "frame"]);
-    const elements = await shown();
+      .toEqual(stored.map((element) => element.type));
+    const elements: Stored[] = await shown();
 
     // Everything is there, the same elements as on the board.
     expect(elements.map((element) => element.id)).toEqual(stored.map((element) => element.id));
@@ -103,6 +121,45 @@ test.describe("EXP-4, ANN-3: a board with sheets opens in plain Excalidraw", () 
       { triya: { v: 1, kind: "sheet", size: "A3", orientation: "landscape", order: 1 } },
       { triya: { v: 1, kind: "sheet", size: "A4", orientation: "portrait", order: 2 } },
     ]);
+
+    // The title strips are there as what they are made of: rectangles, lines and text, locked,
+    // grouped per sheet and on their sheet's frame (TTL-1, ANN-3).
+    for (const sheet of [first, second]) {
+      const strip = elements.filter(
+        (element) => isStripPart(element) && element.frameId === sheet.id,
+      );
+      expect(strip.length).toBeGreaterThan(10);
+      expect(new Set(strip.map((element) => element.type))).toEqual(
+        new Set(["rectangle", "line", "text"]),
+      );
+      expect(strip.every((element) => element.locked === true)).toBe(true);
+      expect(new Set(strip.map((element) => element.groupIds?.join()))).toEqual(
+        new Set([`${sheet.id}:strip`]),
+      );
+      // And they say what the board said, as plain text anyone can read there.
+      const said = Object.fromEntries(
+        strip
+          .filter((element) => element.type === "text")
+          .map((element) => [element.customData?.triya?.part, element.text]),
+      );
+      expect(said).toMatchObject({
+        "label:title": "TITLE",
+        "field:title": "Untitled sketch",
+        "field:revision": "–",
+        "field:date": today,
+        "field:sheet": sheet.id === first.id ? "1 of 2" : "2 of 2",
+        "field:author": "S. Patil",
+        "field:scale": "NTS",
+      });
+      // The board is in Unfiled and has no number: those fields are not there.
+      expect(Object.keys(said)).not.toContain("field:project");
+      expect(Object.keys(said)).not.toContain("field:number");
+    }
+    // Plain Excalidraw left them as it found them: nothing was repaired or re-measured.
+    const plainStrips = elements.filter(isStripPart);
+    expect(plainStrips.map((element) => element.text)).toEqual(
+      stored.filter(isStripPart).map((element) => element.text),
+    );
 
     // And plain Excalidraw shows the frames' names on its canvas.
     await bench.evaluate(() =>

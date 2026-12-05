@@ -6,6 +6,7 @@ import type { Orientation, PaperSize } from "./sheets.ts";
 import {
   clickInDrawing,
   dragInDrawing,
+  drawnTypes,
   offeredPaper,
   openPaperChooser,
   openSheetList,
@@ -18,6 +19,7 @@ import {
   viewCentre,
   waitForStoredSheets,
 } from "./sheets.ts";
+import { skipAuthorPrompt } from "./strip.ts";
 
 /** Paper sizes in scene units: millimetres or inches at 96 units to the inch. */
 const mm = (value: number) => (value * 96) / 25.4;
@@ -38,8 +40,10 @@ test.describe("SHT-1, SHT-2: placing sheets", () => {
     await openPaperChooser(page);
     expect(await offeredPaper(page)).toBe("A3 landscape");
     await press(page, page.getByTestId("paper-confirm"));
+    // The first sheet on a device asks for the author's name (TTL-3); not what this is about.
+    await skipAuthorPrompt(page);
 
-    await expect.poll(() => elementTypes(page)).toEqual(["frame"]);
+    await expect.poll(() => drawnTypes(page)).toEqual(["frame"]);
     const [sheet] = await sheetsOnCanvas(page);
     if (!sheet) throw new Error("The sheet was not placed");
     // It is brought to the middle of the view.
@@ -136,6 +140,7 @@ test.describe("SHT-1, SHT-2: placing sheets", () => {
     await press(page, page.getByTestId("menu-add-sheet"));
     await expect(paperDialog(page)).toBeVisible();
     await press(page, page.getByTestId("paper-confirm"));
+    await skipAuthorPrompt(page);
     await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(1);
 
     await openMainMenu(page);
@@ -237,8 +242,9 @@ test.describe("ANN-3: the reconciler stays out of the undo history", () => {
     await openEditor(page);
     await drawShape(page, "rectangle", { x: 0.75, y: 0.2 }, { x: 0.85, y: 0.3 });
     await placeSheet(page);
-    expect(await elementTypes(page)).toEqual(["rectangle", "frame"]);
+    expect(await drawnTypes(page)).toEqual(["rectangle", "frame"]);
 
+    // The sheet goes, and its title strip with it: nothing but the rectangle is left.
     await undo(page);
     await expect.poll(() => elementTypes(page)).toEqual(["rectangle"]);
   });
