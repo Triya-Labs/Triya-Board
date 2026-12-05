@@ -35,6 +35,14 @@ Status values: `not reached`, `waiting` (issue open, Shubham to check), `passed`
 | M3 | 9 | not reached | | |
 | M4 | 12 | not reached | | |
 
+## Deploys
+
+- Preview deploys: **skipped: secrets not configured** on the Phase 0 pull request (#2). The
+  Deploy workflow is in place and green; it publishes nothing until `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` are set ([REPO-SETUP.md](REPO-SETUP.md) §5).
+- Production: not deployed yet, for the same reason. The secrets are needed before gate M1, which
+  is checked on the live site.
+
 ## Blocked
 
 Nothing.

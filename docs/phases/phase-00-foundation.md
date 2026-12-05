@@ -64,7 +64,8 @@ Any persistence, projects, sheets, or Triya Board features on the canvas.
       "skipped: secrets not configured".
 - [x] DECISIONS.md lists the pinned versions.
 
-The deploy item is confirmed on the pull request and after the merge; the result is recorded in
+The preview half of the deploy item is met: the job on pull request #2 reported "skipped: secrets
+not configured". The production half is confirmed after the merge. Both results are recorded in
 [STATUS.md](../STATUS.md).
 
 ## Pitfalls
