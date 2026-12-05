@@ -28,7 +28,7 @@ async function toInitialData(
     elements: loaded.elements,
     appState: loaded.appState,
     files: Object.fromEntries(files.map((file) => [file.id, file])),
-    scrollToContent: false,
+    scrollToContent: loaded.centreOnContent === true,
   } as unknown as ExcalidrawInitialDataState;
 }
 

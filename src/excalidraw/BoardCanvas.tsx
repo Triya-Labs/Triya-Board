@@ -20,6 +20,11 @@ export interface InitialScene {
   readonly appState: PersistedAppState;
   /** The image data the elements refer to. */
   readonly files: readonly StoredFile[];
+  /**
+   * Opens with the drawing in the middle of the view instead of at the stored scroll position.
+   * For a drawing that has none yet.
+   */
+  readonly centreOnContent?: boolean;
 }
 
 export interface BoardCanvasProps {

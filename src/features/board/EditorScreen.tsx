@@ -6,12 +6,15 @@ import { createAutosaver } from "@/core/autosave";
 import { AUTOSAVE_DEBOUNCE_MS } from "@/core/limits";
 import type { BoardRecord } from "@/core/model";
 import { DEFAULT_BOARD_TITLE } from "@/core/model";
+import type { UsedNumber } from "@/core/numbering";
+import { suggestNextNumber } from "@/core/numbering";
 import type { StyleMode } from "@/core/style";
 import { DEFAULT_STYLE_MODE, styleAppState, styleModeOf, toggleStyleMode } from "@/core/style";
 import type { CanvasApi, CanvasMenuItem, InitialScene } from "@/excalidraw";
 import { BoardCanvas } from "@/excalidraw";
 import type { BoardLock, BoardRole, Storage } from "@/storage";
 import { openBoardLock, openStorage, rememberLaunch } from "@/storage";
+import type { BoardDetails, BoardDetailsDialog } from "@/ui/BoardDetailsDialog";
 import { StorageProblem } from "@/ui/StorageProblem";
 import { startup } from "@/ui/startupSignal";
 import { useThemeStore } from "@/ui/themeStore";
@@ -20,7 +23,6 @@ import { BoardBar } from "./BoardBar";
 import type { DraftBaseline } from "./draftSaver";
 import { createDraftSaver, loadScene, takeDraftBaseline } from "./draftSaver";
 import { isFirstLaunchBoard } from "./firstBoard";
-import { RenameDialog } from "./RenameDialog";
 
 export interface EditorScreenProps {
   readonly boardId: string;
@@ -35,6 +37,13 @@ interface OpenBoard {
   readonly storage: Storage;
   readonly board: BoardRecord;
 }
+
+/** What the title dialog knows about the numbers of the board's project. */
+interface Numbering {
+  readonly used: readonly UsedNumber[];
+  readonly suggestion: string | null;
+}
+const NO_NUMBERING: Numbering = { used: [], suggestion: null };
 
 type Flush = () => Promise<void>;
 const nothingToFlush: Flush = () => Promise.resolve();
@@ -156,9 +165,15 @@ export function EditorScreen({ boardId, onQuickSketch }: EditorScreenProps) {
     return (
       <main className="tb-message" data-testid="board-missing">
         <h1>This board is not here</h1>
-        <p>It may have been deleted, or the link may be from another device.</p>
+        <p>
+          It may have been deleted, or the link may be from another device. A deleted board stays in
+          the Trash for 30 days.
+        </p>
         <Link href="/" className="tb-button tb-button--primary">
           Go to your boards
+        </Link>
+        <Link href="/trash" className="tb-button">
+          Open the Trash
         </Link>
       </main>
     );
@@ -172,6 +187,7 @@ export function EditorScreen({ boardId, onQuickSketch }: EditorScreenProps) {
       key={sceneGeneration}
       boardId={boardId}
       title={open?.board.title ?? (isFirstBoard ? DEFAULT_BOARD_TITLE : undefined)}
+      board={open?.board}
       storage={open?.storage}
       lock={lock}
       role={role}
@@ -188,6 +204,8 @@ interface BoardEditorProps {
   readonly boardId: string;
   /** Undefined until the board has been read from storage. */
   readonly title: string | undefined;
+  /** Undefined until the board has been read from, or created in, storage. */
+  readonly board: BoardRecord | undefined;
   /** Undefined until the board has been read from, or created in, storage. */
   readonly storage: Storage | undefined;
   readonly lock: BoardLock | undefined;
@@ -207,6 +225,7 @@ interface BoardEditorProps {
 function BoardEditor({
   boardId,
   title,
+  board,
   storage,
   lock,
   role,
@@ -228,6 +247,11 @@ function BoardEditor({
   const [saveCount, setSaveCount] = useState(0);
   const [styleMode, setStyleMode] = useState<StyleMode>(DEFAULT_STYLE_MODE);
   const [renaming, setRenaming] = useState(false);
+  // The dialog is fetched when it is first asked for: it is not part of the editor's start.
+  const [DetailsDialog, setDetailsDialog] = useState<typeof BoardDetailsDialog>();
+  /** The document numbers of the board's project, read when the title dialog opens (DOC-2). */
+  const [numbering, setNumbering] = useState<Numbering>(NO_NUMBERING);
+  const number = board?.number ?? null;
   const [takingOver, setTakingOver] = useState(false);
   /** The style last written to the settings, as far as this editor knows. */
   const rememberedStyle = useRef<StyleMode | undefined>(undefined);
@@ -252,11 +276,11 @@ function BoardEditor({
 
   useEffect(() => {
     if (title === undefined) return;
-    document.title = `${title} · Triya Board`;
+    document.title = `${number ? `${number} ` : ""}${title} · Triya Board`;
     return () => {
       document.title = "Triya Board";
     };
-  }, [title]);
+  }, [title, number]);
 
   const handleReady = useCallback(
     (ready: CanvasApi) => {
@@ -337,16 +361,42 @@ function BoardEditor({
     void storage.settings.set("lastStyle", next);
   }, [canvas, readOnly, styleMode, storage]);
 
-  const canRename = !readOnly && storage !== undefined && title !== undefined;
+  const canRename = !readOnly && storage !== undefined && board !== undefined;
   const startRenaming = useCallback(() => {
-    if (canRename) setRenaming(true);
-  }, [canRename]);
+    if (!canRename || !storage || !board) return;
+    setNumbering(NO_NUMBERING);
+    setRenaming(true);
+    import("@/ui/BoardDetailsDialog").then(
+      // A component is a function, so it must be wrapped or React would call it.
+      (module) => setDetailsDialog(() => module.BoardDetailsDialog),
+      (error: unknown) => {
+        console.error("The title dialog could not be loaded", error);
+        setRenaming(false);
+      },
+    );
+    // The dialog is up at once; what it needs to suggest a number and to warn about a duplicate
+    // arrives a moment later.
+    Promise.all([
+      storage.projects.get(board.projectId),
+      storage.boards.numbersInProject(board.projectId),
+    ]).then(
+      ([project, used]) =>
+        setNumbering({
+          used,
+          suggestion: suggestNextNumber(
+            project?.numberPrefix ?? "",
+            used.map((entry) => entry.number),
+          ),
+        }),
+      (error: unknown) => console.error("The project's numbers could not be read", error),
+    );
+  }, [canRename, storage, board]);
 
   const rename = useCallback(
-    (newTitle: string) => {
+    (details: BoardDetails) => {
       setRenaming(false);
       if (!storage) return;
-      storage.boards.rename(boardId, newTitle).then(onBoardChange, (error: unknown) => {
+      storage.boards.update(boardId, details).then(onBoardChange, (error: unknown) => {
         console.error("The board could not be renamed", error);
       });
     },
@@ -403,6 +453,7 @@ function BoardEditor({
           title === undefined ? undefined : (
             <BoardBar
               title={title}
+              number={number}
               readOnly={readOnly}
               saveStatus={saveStatus}
               saveCount={saveCount}
@@ -441,8 +492,18 @@ function BoardEditor({
           </button>
         </div>
       ) : null}
-      {renaming && title !== undefined ? (
-        <RenameDialog title={title} onRename={rename} onCancel={() => setRenaming(false)} />
+      {renaming && board !== undefined && DetailsDialog ? (
+        <DetailsDialog
+          heading="Title and number"
+          saveLabel="Save"
+          title={board.title}
+          number={board.number}
+          boardId={board.id}
+          suggestedNumber={numbering.suggestion}
+          usedNumbers={numbering.used}
+          onSave={rename}
+          onCancel={() => setRenaming(false)}
+        />
       ) : null}
     </main>
   );

@@ -4,6 +4,7 @@
  * the other, so the editor starts as fast as plain Excalidraw does (PERF-1, DECISIONS D-016).
  */
 import "@/ui/tokens.css";
+import { loadHome } from "@/app/screenLoaders";
 import { isPhoneViewport } from "@/core/viewport";
 // The loader is imported directly, not through the adapter's index, to keep React out of here.
 import { preloadBoardCanvas } from "@/excalidraw/loader";
@@ -22,6 +23,13 @@ if (!isPhoneViewport({ width: window.innerWidth, height: window.innerHeight })) 
     openStorage().catch(() => {
       // The screen that needs storage reports the failure.
     });
+    // The home screen is a download of its own. A start that is not on a board will show it, so
+    // it is asked for now too, next to everything else.
+    if (!window.location.pathname.startsWith("/b/")) {
+      loadHome().catch(() => {
+        // The app shell reports the failure and offers a reload.
+      });
+    }
   }
 }
 

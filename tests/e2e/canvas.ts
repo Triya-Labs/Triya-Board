@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import type { CanvasApi } from "../../src/excalidraw/canvasApi.ts";
@@ -159,4 +160,98 @@ export async function quickSketchByShortcut(page: Page): Promise<void> {
   await page.keyboard.press("Alt+KeyN");
   await expect(page).not.toHaveURL(before);
   await waitForCanvas(page);
+}
+
+// Made for this repository: the app's own icons.
+export const SAMPLE_IMAGE = new URL("../../public/icons/icon-192.png", import.meta.url);
+export const OTHER_IMAGE = new URL("../../public/icons/apple-touch-icon.png", import.meta.url);
+
+/** Pastes a picture into the canvas, the way a browser delivers one from the clipboard. */
+export async function pasteImage(page: Page, image: URL = SAMPLE_IMAGE): Promise<void> {
+  // Excalidraw pastes at the pointer, and only while the canvas has the focus.
+  const box = await interactiveCanvas(page).boundingBox();
+  if (!box) throw new Error("The canvas is not visible");
+  await selectTool(page, "selection");
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5);
+
+  await page.evaluate(
+    (data) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(
+        new File([new Uint8Array(data)], "pasted.png", { type: "image/png" }),
+      );
+      document.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+      );
+    },
+    [...readFileSync(image)],
+  );
+}
+
+/** Writes a line of text on the canvas with the text tool, at a place given as fractions. */
+export async function typeText(page: Page, text: string, at = { x: 0.55, y: 0.6 }): Promise<void> {
+  await selectTool(page, "text");
+  const box = await interactiveCanvas(page).boundingBox();
+  if (!box) throw new Error("The canvas is not visible");
+  await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+}
+
+/** A file as a test hands it to the browser. */
+export interface TestFile {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly bytes: Buffer;
+}
+
+/**
+ * Drops files on an element, the way a browser delivers a drag from a file manager: `dragover`
+ * and then `drop`, at the element's centre, with the files in the event's data transfer.
+ */
+export async function dropFiles(
+  page: Page,
+  target: Locator,
+  files: readonly TestFile[],
+): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("The drop target is not visible");
+  const dataTransfer = await page.evaluateHandle(
+    (list) => {
+      const transfer = new DataTransfer();
+      for (const file of list) {
+        transfer.items.add(
+          new File([new Uint8Array(file.bytes)], file.name, { type: file.mimeType }),
+        );
+      }
+      return transfer;
+    },
+    files.map((file) => ({ name: file.name, mimeType: file.mimeType, bytes: [...file.bytes] })),
+  );
+  const at = {
+    dataTransfer,
+    clientX: box.x + box.width / 2,
+    clientY: box.y + box.height / 2,
+    bubbles: true,
+    cancelable: true,
+  };
+  await target.dispatchEvent("dragover", at);
+  await target.dispatchEvent("drop", at);
+  await dataTransfer.dispose();
+}
+
+/** Pastes text into the canvas, the way a browser delivers it from the clipboard. */
+export async function pasteText(page: Page, text: string): Promise<void> {
+  // Excalidraw pastes at the pointer, and only while the canvas has the focus.
+  const box = await interactiveCanvas(page).boundingBox();
+  if (!box) throw new Error("The canvas is not visible");
+  await selectTool(page, "selection");
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5);
+  await page.evaluate((data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data);
+    document.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, text);
 }

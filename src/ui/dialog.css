@@ -1,0 +1,122 @@
+.tb-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 35%);
+}
+
+.tb-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  max-height: 100%;
+  padding: 20px;
+  overflow-y: auto;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+}
+
+.tb-dialog h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.tb-dialog p {
+  margin: 0;
+}
+
+.tb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-dialog__input {
+  min-height: var(--tb-target);
+  padding: 0 12px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.tb-dialog__input:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 1px;
+}
+
+.tb-dialog__hint {
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-dialog__warning {
+  padding: 8px 12px;
+  border-left: 4px solid #d98200;
+  border-radius: 4px;
+  background: var(--tb-surface);
+  color: var(--tb-text);
+  font-size: 0.875rem;
+}
+
+.tb-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tb-button--danger {
+  border-color: #c62828;
+  background: #c62828;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.tb-button--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tb-accent);
+}
+
+.tb-button--danger-quiet {
+  color: #c62828;
+}
+
+:root[data-theme="dark"] .tb-button--danger-quiet {
+  color: #ff8a80;
+}
+
+.tb-action-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-action-sheet .tb-button {
+  text-align: left;
+}
+
+/* On the page for screen readers and the keyboard, not for the eye. */
+.tb-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

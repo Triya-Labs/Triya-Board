@@ -77,6 +77,37 @@ test.describe("PRV-2: installable and fully usable offline after first load", ()
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   });
 
+  test("the home screen, the Trash and the quick-sketch shortcut work offline, without ever having been opened online", async ({
+    page,
+    context,
+  }) => {
+    // The only online visit goes straight to the canvas: the other screens are never downloaded.
+    await openEditor(page);
+    const first = boardPath(page);
+    await waitForServiceWorker(page);
+    await context.setOffline(true);
+
+    await page.goto("/");
+    await expect(page.getByTestId("home")).toBeVisible();
+    await press(page, page.getByTestId("new-project"));
+    await page.getByTestId("project-name").fill("Offline project");
+    await press(page, page.getByTestId("project-save"));
+    await expect(
+      page.locator('[data-testid="tree-project"][data-name="Offline project"]'),
+    ).toBeVisible();
+
+    await press(page, page.getByTestId("open-trash"));
+    await expect(page.getByTestId("trash-empty")).toBeVisible();
+
+    await page.goto("/?action=quick-sketch");
+    await waitForCanvas(page);
+    expect(boardPath(page)).not.toBe(first);
+    // The title dialog is downloaded on demand too.
+    await press(page, page.getByTestId("board-title"));
+    await expect(page.getByTestId("rename-dialog")).toBeVisible();
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  });
+
   test("the service worker precaches every build output, fonts and lazy chunks included", async ({
     page,
   }) => {

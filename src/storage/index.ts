@@ -9,7 +9,14 @@ import type { Storage } from "./types";
 
 export type { BoardLock, BoardRole } from "./boardLock";
 export { openBoardLock } from "./boardLock";
-export { BoardNotFoundError, StorageUpgradeError } from "./errors";
+export {
+  BoardNotFoundError,
+  BuiltInProjectError,
+  InvalidMoveError,
+  ItemNotFoundError,
+  StorageUpgradeError,
+  UnsupportedTrashKindError,
+} from "./errors";
 export { hasLaunchedBefore, rememberLaunch } from "./launchHint";
 export { requestPersistentStorage } from "./persist";
 export type * from "./types";

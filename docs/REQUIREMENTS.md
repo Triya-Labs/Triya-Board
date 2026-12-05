@@ -10,19 +10,19 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| HOME-1 | Home: recent boards, project tree, Quick sketch with shortcut | 2 | planned | |
+| HOME-1 | Home: recent boards, project tree, Quick sketch with shortcut | 2 | done | `tests/e2e/home-1-home.spec.ts`, `tests/e2e/org-1-tree.spec.ts`, `src/core/tree.test.ts`; Quick sketch and its shortcut: `tests/e2e/home-launch.spec.ts` |
 | HOME-2 | Quick sketch opens a blank board at once, saved to Unfiled | 1 | done | `tests/e2e/home-launch.spec.ts` (home button, Alt+N, canvas menu), `src/storage/storageRuntime.test.ts` |
 | HOME-3 | First launch opens a blank canvas | 1 | done | `tests/e2e/home-launch.spec.ts`, `src/storage/storageRuntime.test.ts` ("first start") |
-| HOME-4 | App icon shortcut "New quick sketch" | 2 | planned | |
+| HOME-4 | App icon shortcut "New quick sketch" | 2 | done | `tests/e2e/home-1-home.spec.ts` ("HOME-4"), offline: `tests/e2e/prv-2-offline.spec.ts`. The shortcut on a real installed app is checked at gate M1 |
 
 ## 4.2 Projects, folders, boards
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| ORG-1 | Projects → folders (any depth) → boards | 2 | planned | |
-| ORG-2 | Boards move between folders, projects, Unfiled | 2 | planned | |
-| ORG-3 | Moved board keeps title, number, history; clash warns only | 2, 5 | planned | |
-| ORG-4 | Unfiled is a built-in project (A-B-C, no prefix); boards there can be issued | 1, 2, 5 | planned | Phase 1: the built-in project exists, `src/storage/storageRuntime.test.ts` ("first start"). Moving boards: Phase 2. Issuing: Phase 5 |
+| ORG-1 | Projects → folders (any depth) → boards | 2 | done | `tests/e2e/org-1-tree.spec.ts`, `src/core/tree.test.ts`, `src/storage/organise.test.ts` |
+| ORG-2 | Boards move between folders, projects, Unfiled | 2 | done | `tests/e2e/org-2-move.spec.ts`, `src/storage/organise.test.ts`, `src/core/tree.test.ts` (`moveDestinations`) |
+| ORG-3 | Moved board keeps title, number, history; clash warns only | 2, 5 | planned | Phase 2: title, number and the clash warning, `tests/e2e/org-2-move.spec.ts` ("ORG-3"), `src/core/numbering.test.ts`. Revision history travelling with the board: Phase 5 |
+| ORG-4 | Unfiled is a built-in project (A-B-C, no prefix); boards there can be issued | 1, 2, 5 | planned | Phase 1: the built-in project exists, `src/storage/storageRuntime.test.ts` ("first start"). Phase 2: it cannot be renamed, changed or deleted and boards move in and out of it, `tests/e2e/org-1-tree.spec.ts` ("ORG-4"), `tests/e2e/org-2-move.spec.ts`, `src/storage/organise.test.ts`. Issuing: Phase 5 |
 
 ## 4.3 Canvas and style
 
@@ -56,9 +56,9 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| DOC-1 | One title, one optional number, one revision sequence per board | 1, 2, 5 | planned | Phase 1: the title, `tests/e2e/sto-1-persistence.spec.ts` ("DOC-1: a board has a title"). Number: Phase 2. Revision sequence: Phase 5 |
-| DOC-2 | Project number prefix; next free number suggested | 2 | planned | |
-| DOC-3 | Duplicate number warns, does not block | 2 | planned | |
+| DOC-1 | One title, one optional number, one revision sequence per board | 1, 2, 5 | planned | Phase 1: the title, `tests/e2e/sto-1-persistence.spec.ts` ("DOC-1: a board has a title"). Phase 2: the number, `tests/e2e/doc-1-identity.spec.ts` ("DOC-1"). Revision sequence: Phase 5 |
+| DOC-2 | Project number prefix; next free number suggested | 2 | done | `tests/e2e/doc-1-identity.spec.ts` ("DOC-2"), `src/core/numbering.test.ts` |
+| DOC-3 | Duplicate number warns, does not block | 2 | done | `tests/e2e/doc-1-identity.spec.ts` ("DOC-3"), `tests/e2e/org-2-move.spec.ts` ("ORG-3"), `src/core/numbering.test.ts` |
 
 ## 4.7 Revisions
 
@@ -66,7 +66,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | --- | --- | --- | --- | --- |
 | REV-1 | Live draft; issue freezes the whole board | 5 | planned | |
 | REV-2 | Needs a sheet; preview of the generated PDF with crossings flagged | 5, 6 | planned | |
-| REV-3 | Schemes A-B-C, 0-1-2, P1-P2, custom; duplicates blocked | 2, 5 | planned | |
+| REV-3 | Schemes A-B-C, 0-1-2, P1-P2, custom; duplicates blocked | 2, 5 | planned | Phase 2: the scheme functions and the project setting, `src/core/revisions.test.ts`, `tests/e2e/org-1-tree.spec.ts` ("a project's settings"). Used when issuing: Phase 5 |
 | REV-4 | Label, date, description; PDF generated and stored at issue | 5 | planned | |
 | REV-5 | Issued content immutable; description editable | 5 | planned | |
 | REV-6 | Withdraw latest only; to Trash 30 days; label freed | 5 | planned | |
@@ -127,16 +127,16 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | EXP-2 | Export at any level | 8 | planned | |
 | EXP-3 | Import always copies, never merges | 8 | planned | |
 | EXP-4 | Boards open sensibly in plain Excalidraw | 3, 4, 8, 10 | planned | |
-| EXP-5 | Plain `.excalidraw` opens as a new board in Unfiled | 2 | planned | |
-| EXP-6 | Paste from excalidraw.com | 2 | planned | |
+| EXP-5 | Plain `.excalidraw` opens as a new board in Unfiled | 2 | done | `tests/e2e/exp-5-open-file.spec.ts`, `src/core/drawingFile.test.ts`, `src/storage/organise.test.ts` (`importScene`) |
+| EXP-6 | Paste from excalidraw.com | 2 | done | `tests/e2e/exp-6-clipboard.spec.ts`. A paste from the real site is checked at gate M1 |
 
 ## 4.13 – 4.16
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| SRCH-1 | Search titles, numbers, canvas text of current drafts | 2 | planned | Phase 1 already keeps `boards.searchText` current on every save |
-| TRASH-1 | Deleted items recoverable for 30 days | 2, 5 | planned | |
-| TRASH-2 | Permanent deletion only by emptying Trash or expiry | 2 | planned | |
+| SRCH-1 | Search titles, numbers, canvas text of current drafts | 2 | done | `tests/e2e/srch-1-search.spec.ts`, `src/core/search.test.ts` |
+| TRASH-1 | Deleted items recoverable for 30 days | 2, 5 | planned | Phase 2: boards, folders and projects, `tests/e2e/trash-1-trash.spec.ts` ("TRASH-1"), `src/storage/trashRuntime.test.ts`, `src/core/trash.test.ts`. Replaced drafts and withdrawn revisions: Phase 5 |
+| TRASH-2 | Permanent deletion only by emptying Trash or expiry | 2 | done | `tests/e2e/trash-1-trash.spec.ts` ("TRASH-2", and Empty Trash under "TRASH-1"), `src/storage/trashRuntime.test.ts` (expiry, blob garbage collection, failure in mid-purge), `src/core/trash.test.ts` |
 | PRV-1 | No user content over the network; removed features | 0 | done | `tests/e2e/prv-1-egress.spec.ts`, `tests/e2e/prv-1-lockdown.spec.ts`, the egress guard in `tests/e2e/fixtures.ts` (on for every spec), `config/csp.test.ts`, `src/excalidraw/lockdown.test.ts`, `src/excalidraw/fontSources.test.ts` |
 | PRV-2 | Installable, fully usable offline after first load | 0 | done | `tests/e2e/prv-2-offline.spec.ts`, `tests/e2e/update-prompt.spec.ts` |
 | PRV-3 | Feedback through the user's own email | 12 | planned | |

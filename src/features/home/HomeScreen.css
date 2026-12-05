@@ -1,9 +1,9 @@
 .tb-home {
   box-sizing: border-box;
-  max-width: 720px;
+  max-width: 820px;
   min-height: 100%;
   margin: 0 auto;
-  padding: 24px 20px 48px;
+  padding: 24px 20px 64px;
 }
 
 .tb-home__header {
@@ -12,7 +12,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
+}
+
+.tb-home__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .tb-home h1 {
@@ -21,7 +28,7 @@
 }
 
 .tb-home h2 {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--tb-text-muted);
   font-size: 0.875rem;
   font-weight: 600;
@@ -29,10 +36,35 @@
   text-transform: uppercase;
 }
 
-.tb-home__quick {
+.tb-home section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.tb-home__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tb-home__quick,
+.tb-home__icon-button {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+
+.tb-home__count {
+  min-width: 1.25rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tb-surface);
+  color: var(--tb-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
 }
 
 .tb-home__shortcut {
@@ -52,14 +84,42 @@
   }
 }
 
+.tb-home__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tb-target);
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  color: var(--tb-text-muted);
+}
+
+.tb-home__search:focus-within {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 1px;
+}
+
+.tb-home__search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tb-target);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tb-text);
+  font: inherit;
+}
+
 .tb-home__empty {
   margin: 0;
   color: var(--tb-text-muted);
 }
 
 .tb-home__boards {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -68,13 +128,12 @@
 
 .tb-home__board {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   box-sizing: border-box;
-  min-height: var(--tb-target);
-  padding: 10px 14px;
+  min-height: 56px;
+  padding: 8px 14px;
   border: 1px solid var(--tb-border);
   border-radius: var(--tb-radius);
   background: var(--tb-bg);
@@ -96,6 +155,9 @@
 }
 
 .tb-home__board-meta {
+  overflow: hidden;
   color: var(--tb-text-muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

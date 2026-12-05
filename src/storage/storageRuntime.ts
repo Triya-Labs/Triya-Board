@@ -1,5 +1,6 @@
 import { canonicalDraftContent, extractSearchText, referencedFileIds } from "@/core/draftContent";
 import { sha256Hex } from "@/core/hash";
+import { NAME_MAX_LENGTH } from "@/core/limits";
 import type {
   BlobRecord,
   BoardRecord,
@@ -10,13 +11,31 @@ import type {
   StoredFile,
 } from "@/core/model";
 import { DEFAULT_BOARD_TITLE, UNFILED_PROJECT_ID } from "@/core/model";
+import { normaliseNumber } from "@/core/numbering";
+import { DEFAULT_REVISION_SCHEME, isRevisionScheme, parseCustomLabels } from "@/core/revisions";
 import { DEFAULT_STYLE_MODE, isStyleMode, styleAppState } from "@/core/style";
-import { BoardNotFoundError } from "./errors";
+import { folderSubtree } from "@/core/tree";
+import {
+  BoardNotFoundError,
+  BuiltInProjectError,
+  InvalidMoveError,
+  ItemNotFoundError,
+} from "./errors";
 import type { TriyaDatabase } from "./generations";
 import { CURRENT_GENERATION, GENERATIONS, openCurrentDatabase } from "./generations";
 import type { Migration } from "./migrate";
 import { deleteObsoleteGenerations, MIGRATIONS, resolveGeneration } from "./migrate";
-import type { DraftToSave, NewBoard, NewFolder, Storage } from "./types";
+import { createTrashRepository } from "./trashRuntime";
+import type {
+  BoardChanges,
+  DraftToSave,
+  NewBoard,
+  NewFolder,
+  NewProject,
+  Place,
+  SceneToImport,
+  Storage,
+} from "./types";
 
 /**
  * The storage layer's implementation: Dexie over IndexedDB (ARCHITECTURE §5). This module is
@@ -64,23 +83,39 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
   const emptyDraftHash = await sha256Hex(EMPTY_DRAFT_CONTENT);
 
   const createBoard = async (input: NewBoard = {}): Promise<BoardRecord> => {
-    return db.transaction("rw", db.boards, db.drafts, db.settings, async () => insertBoard(input));
+    return db.transaction(
+      "rw",
+      [db.projects, db.folders, db.boards, db.drafts, db.settings],
+      async () => insertBoard(input),
+    );
   };
 
-  /** Must run inside a transaction over boards, drafts and settings. */
-  const insertBoard = async (input: NewBoard, id = newId()): Promise<BoardRecord> => {
+  /**
+   * Must run inside a transaction over projects, folders, boards, drafts and settings.
+   * `content` is the drawing the board starts with; left out, the board is blank.
+   */
+  const insertBoard = async (
+    input: NewBoard,
+    id = newId(),
+    content?: Pick<DraftRecord, "elements" | "appState" | "fileIds"> &
+      Pick<BoardRecord, "draftHash" | "searchText">,
+  ): Promise<BoardRecord> => {
+    const place = await livePlace({
+      projectId: input.projectId ?? UNFILED_PROJECT_ID,
+      folderId: input.folderId ?? null,
+    });
     const remembered = (await db.settings.get("lastStyle"))?.value;
     const style = isStyleMode(remembered) ? remembered : DEFAULT_STYLE_MODE;
     const time = now();
     const board: BoardRecord = {
       id,
-      projectId: input.projectId ?? UNFILED_PROJECT_ID,
-      folderId: input.folderId ?? null,
+      projectId: place.projectId,
+      folderId: place.folderId,
       title: normaliseTitle(input.title),
-      number: null,
+      number: normaliseNumber(input.number),
       stripVariant: null,
-      searchText: "",
-      draftHash: emptyDraftHash,
+      searchText: content?.searchText ?? "",
+      draftHash: content?.draftHash ?? emptyDraftHash,
       issuedHash: null,
       lastOpenedAt: time,
       createdAt: time,
@@ -89,14 +124,51 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
     };
     const draft: DraftRecord = {
       boardId: board.id,
-      elements: [],
-      appState: styleAppState(style),
-      fileIds: [],
+      elements: content?.elements ?? [],
+      // The drawing style used last applies to what is drawn next; a drawing from outside keeps
+      // the rest of what it came with.
+      appState: { ...styleAppState(style), ...content?.appState },
+      fileIds: content?.fileIds ?? [],
       savedAt: time,
     };
     await db.boards.add(board);
     await db.drafts.add(draft);
     return board;
+  };
+
+  /**
+   * Checks that a place exists and is not in the Trash, and returns it. The built-in Unfiled
+   * project is always there. Must run inside a transaction over projects and folders.
+   */
+  const livePlace = async (place: Place): Promise<Place> => {
+    // The first board is made before anything else exists; Unfiled needs no look-up.
+    if (place.projectId === UNFILED_PROJECT_ID && place.folderId === null) return place;
+    const project = await db.projects.get(place.projectId);
+    if (!project || project.trashedAt !== null) {
+      throw new ItemNotFoundError("project", place.projectId);
+    }
+    if (place.folderId !== null) {
+      const folder = await db.folders.get(place.folderId);
+      if (!folder || folder.trashedAt !== null) {
+        throw new ItemNotFoundError("folder", place.folderId);
+      }
+      if (folder.projectId !== place.projectId) {
+        throw new InvalidMoveError("The folder is not in that project");
+      }
+    }
+    return place;
+  };
+
+  const liveProject = async (id: string): Promise<ProjectRecord> => {
+    const project = await db.projects.get(id);
+    if (!project || project.trashedAt !== null) throw new ItemNotFoundError("project", id);
+    return project;
+  };
+
+  const liveFolder = async (id: string): Promise<FolderRecord> => {
+    const folder = await db.folders.get(id);
+    if (!folder || folder.trashedAt !== null) throw new ItemNotFoundError("folder", id);
+    return folder;
   };
 
   const liveBoard = async (id: string): Promise<BoardRecord | undefined> => {
@@ -108,8 +180,53 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
     generation: resolved.generation,
 
     projects: {
+      async create(input: NewProject) {
+        const time = now();
+        const scheme = isRevisionScheme(input.revisionScheme)
+          ? input.revisionScheme
+          : DEFAULT_REVISION_SCHEME;
+        const project: ProjectRecord = {
+          id: newId(),
+          name: normaliseName(input.name, DEFAULT_PROJECT_NAME),
+          numberPrefix: (input.numberPrefix ?? "").trim(),
+          revisionScheme: scheme,
+          ...customLabels(scheme, input.customRevisionLabels),
+          defaultStripVariant: "minimal",
+          createdAt: time,
+          updatedAt: time,
+          trashedAt: null,
+        };
+        await db.projects.add(project);
+        return project;
+      },
       async get(id) {
         return db.projects.get(id);
+      },
+      async update(id, changes) {
+        if (id === UNFILED_PROJECT_ID) throw new BuiltInProjectError();
+        return db.transaction("rw", db.projects, async () => {
+          const project = await liveProject(id);
+          const scheme = isRevisionScheme(changes.revisionScheme)
+            ? changes.revisionScheme
+            : project.revisionScheme;
+          const { customRevisionLabels: previousLabels, ...rest } = project;
+          const updated: ProjectRecord = {
+            ...rest,
+            name:
+              changes.name === undefined
+                ? project.name
+                : normaliseName(changes.name, DEFAULT_PROJECT_NAME),
+            numberPrefix:
+              changes.numberPrefix === undefined
+                ? project.numberPrefix
+                : changes.numberPrefix.trim(),
+            revisionScheme: scheme,
+            ...customLabels(scheme, changes.customRevisionLabels ?? previousLabels),
+            updatedAt: now(),
+          };
+          await db.projects.put(updated);
+          return updated;
+        });
       },
       async list() {
         const projects = (await db.projects.toArray()).filter(
@@ -125,20 +242,26 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
 
     folders: {
       async create(input: NewFolder) {
-        const time = now();
-        const folder: FolderRecord = {
-          id: newId(),
-          projectId: input.projectId,
-          parentId: input.parentId ?? null,
-          name: input.name.trim(),
-          // Folders made later sort after earlier ones until the user reorders them (Phase 2).
-          sortKey: String(time).padStart(15, "0"),
-          createdAt: time,
-          updatedAt: time,
-          trashedAt: null,
-        };
-        await db.folders.add(folder);
-        return folder;
+        return db.transaction("rw", db.projects, db.folders, async () => {
+          const place = await livePlace({
+            projectId: input.projectId,
+            folderId: input.parentId ?? null,
+          });
+          const time = now();
+          const folder: FolderRecord = {
+            id: newId(),
+            projectId: place.projectId,
+            parentId: place.folderId,
+            name: normaliseName(input.name, DEFAULT_FOLDER_NAME),
+            // Kept for a later "reorder by hand"; until then the tree orders folders by name.
+            sortKey: String(time).padStart(15, "0"),
+            createdAt: time,
+            updatedAt: time,
+            trashedAt: null,
+          };
+          await db.folders.add(folder);
+          return folder;
+        });
       },
       async get(id) {
         return db.folders.get(id);
@@ -149,12 +272,55 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           .filter((folder) => folder.trashedAt === null)
           .sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
       },
+      async listAll() {
+        return (await db.folders.toArray()).filter((folder) => folder.trashedAt === null);
+      },
+      async rename(id, name) {
+        return db.transaction("rw", db.folders, async () => {
+          const folder = await liveFolder(id);
+          const renamed: FolderRecord = {
+            ...folder,
+            name: normaliseName(name, DEFAULT_FOLDER_NAME),
+            updatedAt: now(),
+          };
+          await db.folders.put(renamed);
+          return renamed;
+        });
+      },
+      async move(id, to) {
+        return db.transaction("rw", db.projects, db.folders, db.boards, async () => {
+          const folder = await liveFolder(id);
+          const place = await livePlace(to);
+          // Everything below the folder by its parent links, whether in the Trash or not: what
+          // is restored later must find itself in the project its folder is in by then.
+          const everyFolder = await db.folders.toArray();
+          const inside = folderSubtree(everyFolder, [], id).folderIds;
+          if (place.folderId !== null && inside.includes(place.folderId)) {
+            throw new InvalidMoveError("A folder cannot be moved into itself");
+          }
+          const time = now();
+          const moved: FolderRecord = {
+            ...folder,
+            projectId: place.projectId,
+            parentId: place.folderId,
+            updatedAt: time,
+          };
+          await db.folders.put(moved);
+          if (place.projectId !== folder.projectId) {
+            const below = inside.filter((folderId) => folderId !== id);
+            await db.folders.where("id").anyOf(below).modify({ projectId: place.projectId });
+            await db.boards.where("folderId").anyOf(inside).modify({ projectId: place.projectId });
+          }
+          return moved;
+        });
+      },
     },
 
     boards: {
       create: createBoard,
       async createFirstBoardOnFirstRun(id) {
-        return db.transaction("rw", db.boards, db.drafts, db.settings, async () => {
+        const tables = [db.projects, db.folders, db.boards, db.drafts, db.settings];
+        return db.transaction("rw", tables, async () => {
           const done = (await db.settings.get("firstRunDone"))?.value === true;
           // Asking again for the same first board returns it; any other call gets nothing.
           if (done) return id === undefined ? null : ((await liveBoard(id)) ?? null);
@@ -178,6 +344,78 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
       },
       async markOpened(id) {
         await db.boards.update(id, { lastOpenedAt: now() });
+      },
+      async listAll() {
+        return (await db.boards.toArray()).filter((board) => board.trashedAt === null);
+      },
+      async update(id, changes: BoardChanges) {
+        return db.transaction("rw", db.boards, async () => {
+          const board = await liveBoard(id);
+          if (!board) throw new BoardNotFoundError(id);
+          const updated: BoardRecord = {
+            ...board,
+            title: changes.title === undefined ? board.title : normaliseTitle(changes.title),
+            number: changes.number === undefined ? board.number : normaliseNumber(changes.number),
+            updatedAt: now(),
+          };
+          await db.boards.put(updated);
+          return updated;
+        });
+      },
+      async move(id, to) {
+        return db.transaction("rw", db.projects, db.folders, db.boards, async () => {
+          const board = await liveBoard(id);
+          if (!board) throw new BoardNotFoundError(id);
+          const place = await livePlace(to);
+          // Only the place changes: title, number and history travel with the board (ORG-3).
+          const moved: BoardRecord = {
+            ...board,
+            projectId: place.projectId,
+            folderId: place.folderId,
+            updatedAt: now(),
+          };
+          await db.boards.put(moved);
+          return moved;
+        });
+      },
+      async numbersInProject(projectId) {
+        const boards = await db.boards.where("projectId").equals(projectId).toArray();
+        return boards.flatMap((board) =>
+          board.number === null
+            ? []
+            : [
+                {
+                  boardId: board.id,
+                  number: board.number,
+                  title: board.title,
+                  trashed: board.trashedAt !== null,
+                },
+              ],
+        );
+      },
+      async importScene(scene: SceneToImport) {
+        // Hashing and reading bytes happen before the transaction, as in `drafts.save`.
+        const fileIds = referencedFileIds(scene.elements);
+        const draftHash = await sha256Hex(canonicalDraftContent(scene.elements));
+        const searchText = extractSearchText(scene.elements);
+        const time = now();
+        const wanted = new Set(fileIds);
+        const offered = await Promise.all(
+          scene.files.filter((file) => wanted.has(file.id)).map((file) => blobRecord(file, time)),
+        );
+        const tables = [db.projects, db.folders, db.boards, db.drafts, db.blobs, db.settings];
+        return db.transaction("rw", tables, async () => {
+          const stored = await db.blobs.bulkGet(offered.map((record) => record.hash));
+          const missing = offered.filter((_record, index) => !stored[index]);
+          if (missing.length > 0) await db.blobs.bulkAdd(missing);
+          return insertBoard({ title: scene.title }, newId(), {
+            elements: scene.elements,
+            appState: scene.appState,
+            fileIds,
+            draftHash,
+            searchText,
+          });
+        });
       },
     },
 
@@ -205,8 +443,11 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           savedAt: time,
         };
 
+        const missingFileIds: string[] = [];
         await db.transaction("rw", db.boards, db.drafts, db.blobs, async () => {
-          const board = await liveBoard(input.boardId);
+          // A board in the Trash is saved too: the window that still has it open must not lose
+          // what is drawn there, and the copy in the Trash is the one that would be restored.
+          const board = await db.boards.get(input.boardId);
           if (!board) throw new BoardNotFoundError(input.boardId);
 
           const stored = await db.blobs.bulkGet(fileIds);
@@ -217,13 +458,14 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
             // saved all the same; the file is stored by the save that first supplies it.
             const record = offered.get(id);
             if (record) missing.push(record);
+            else missingFileIds.push(id);
           });
           if (missing.length > 0) await db.blobs.bulkAdd(missing);
 
           await db.drafts.put(draft);
           await db.boards.put({ ...board, searchText, draftHash, updatedAt: time });
         });
-        return draft;
+        return { ...draft, missingFileIds };
       },
     },
 
@@ -253,6 +495,8 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
       },
     },
 
+    trash: createTrashRepository({ db, now, newId }),
+
     settings: {
       async get<K extends keyof SettingsMap>(key: K) {
         return (await db.settings.get(key))?.value as SettingsMap[K] | undefined;
@@ -270,9 +514,25 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
   return { storage, db };
 }
 
+const DEFAULT_PROJECT_NAME = "Untitled project";
+const DEFAULT_FOLDER_NAME = "New folder";
+
+function normaliseName(name: string | undefined, fallback: string): string {
+  const trimmed = (name ?? "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX_LENGTH).trim();
+  return trimmed === "" ? fallback : trimmed;
+}
+
 function normaliseTitle(title: string | undefined): string {
-  const trimmed = (title ?? "").replace(/\s+/g, " ").trim();
-  return trimmed === "" ? DEFAULT_BOARD_TITLE : trimmed;
+  return normaliseName(title, DEFAULT_BOARD_TITLE);
+}
+
+/** The custom labels to store with a scheme: the cleaned list for "custom", nothing otherwise. */
+function customLabels(
+  scheme: ProjectRecord["revisionScheme"],
+  labels: readonly string[] | undefined,
+): Pick<ProjectRecord, "customRevisionLabels"> {
+  if (scheme !== "custom") return {};
+  return { customRevisionLabels: parseCustomLabels((labels ?? []).join("\n")) };
 }
 
 /** Reads the bytes out of a file. Async, so it must happen before a transaction starts. */

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
 import {
   andWaitForSave,
   boardPath,
@@ -8,65 +6,13 @@ import {
   interactiveCanvas,
   openEditor,
   openMainMenu,
+  pasteImage,
   quickSketchByShortcut,
   selectTool,
   waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
-
-// Made for this repository: the app's own icon.
-const SAMPLE_IMAGE = new URL("../../public/icons/icon-192.png", import.meta.url);
-
-/** Pastes a picture into the canvas, the way a browser delivers one from the clipboard. */
-async function pasteImage(page: Page): Promise<void> {
-  // Excalidraw pastes at the pointer, and only while the canvas has the focus.
-  const box = await interactiveCanvas(page).boundingBox();
-  if (!box) throw new Error("The canvas is not visible");
-  await selectTool(page, "selection");
-  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5);
-
-  await page.evaluate(
-    (data) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.items.add(
-        new File([new Uint8Array(data)], "pasted.png", { type: "image/png" }),
-      );
-      document.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-      );
-    },
-    [...readFileSync(SAMPLE_IMAGE)],
-  );
-}
-
-/** Reads the app's databases directly, to check what really is in browser storage. */
-async function storedRows(page: Page, table: string): Promise<Record<string, unknown>[]> {
-  return page.evaluate(async (name) => {
-    const open = indexedDB.open("triya-g1");
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => reject(open.error);
-    });
-    try {
-      const request = db.transaction(name).objectStore(name).getAll();
-      const rows = await new Promise<Record<string, unknown>[]>((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result as Record<string, unknown>[]);
-        request.onerror = () => reject(request.error);
-      });
-      // Binary data does not travel back to the test; its kind and size are enough.
-      const describe = (value: unknown): unknown => {
-        if (value instanceof ArrayBuffer) return { kind: "ArrayBuffer", size: value.byteLength };
-        if (value instanceof Blob) return { kind: "Blob", size: value.size };
-        return value;
-      };
-      return rows.map((row) =>
-        Object.fromEntries(Object.entries(row).map(([key, value]) => [key, describe(value)])),
-      );
-    } finally {
-      db.close();
-    }
-  }, table);
-}
+import { storedRows } from "./home.ts";
 
 test.describe("STO-1: boards are kept in browser storage", () => {
   test("draw, reload, and the drawing is there", async ({ page }) => {
