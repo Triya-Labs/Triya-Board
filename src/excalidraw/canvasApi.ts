@@ -8,6 +8,7 @@ import type { SceneTools } from "./applyElements";
 import { mergeScene } from "./applyElements";
 import type { CanvasFile } from "./files";
 import { canvasFileToStoredFile } from "./files";
+import type { MeasuredText, TextMeasurer } from "./textMeasurer";
 import type { AppState, BinaryFiles, NonDeletedExcalidrawElement } from "./types";
 
 /** What is on the canvas at one moment, in the form storage keeps it. */
@@ -90,12 +91,25 @@ export interface CanvasApi {
    * on the canvas are ignored.
    */
   showElements(ids: readonly string[], fill: number): void;
+  /**
+   * The size of text in the clean font, as Excalidraw lays it out, for elements the app writes
+   * itself. Undefined while the font for these characters is still being fetched;
+   * `onTextMeasurable` then says when to ask again.
+   */
+  measureText(text: string, fontSize: number): MeasuredText | undefined;
+  /**
+   * Calls `listener` when text that `measureText` could not measure can be measured. Returns a
+   * function that stops listening.
+   */
+  onTextMeasurable(listener: () => void): () => void;
 }
 
 /** What the canvas API needs from the Excalidraw runtime to change a scene. */
 export interface CanvasTools extends SceneTools {
   /** Excalidraw's `CaptureUpdateAction` values for "one undo step" and "not in the history". */
   readonly capture: { readonly undoable: unknown; readonly never: unknown };
+  /** Measures text in the clean font. */
+  readonly text: TextMeasurer;
 }
 
 const NO_TOOLS: CanvasTools = {
@@ -106,6 +120,12 @@ const NO_TOOLS: CanvasTools = {
     throw new Error("The canvas was created without scene tools");
   },
   capture: { undoable: undefined, never: undefined },
+  text: {
+    measure: () => {
+      throw new Error("The canvas was created without scene tools");
+    },
+    onReady: () => () => undefined,
+  },
 };
 
 /** An order-sensitive hash over the elements' change counters. Cheap: one pass, no allocation. */
@@ -203,6 +223,9 @@ export function createCanvasApi(
         captureUpdate: undoable ? tools.capture.undoable : tools.capture.never,
       } as SceneUpdate);
     },
+
+    measureText: (text, fontSize) => tools.text.measure(text, fontSize),
+    onTextMeasurable: (listener) => tools.text.onReady(listener),
 
     showElements(ids, fill) {
       if (isGone()) return;

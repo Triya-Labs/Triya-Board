@@ -3,7 +3,9 @@ import "./lockdown.css";
 import "./canvas.css";
 import {
   CaptureUpdateAction,
+  convertToExcalidrawElements,
   Excalidraw,
+  FONT_FAMILY,
   Footer,
   MainMenu,
   newElementWith,
@@ -15,12 +17,15 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { sha256Hex } from "@/core/hash";
+import { FONT_FAMILY_CLEAN } from "@/core/style";
 import type { BoardCanvasProps, InitialScene } from "./BoardCanvas";
 import type { CanvasApi, CanvasTools } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
 import { storedFileToCanvasFile } from "./files";
 import { LOCKDOWN_PROPS } from "./lockdown";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
+import type { MeasuredText } from "./textMeasurer";
+import { createTextMeasurer } from "./textMeasurer";
 
 /** Turns a stored draft into what Excalidraw's `initialData` expects. */
 async function toInitialData(
@@ -42,6 +47,24 @@ async function toInitialData(
 
 const UNCLIPPED_FRAMES = { enabled: true, name: true, outline: true, clip: false } as const;
 
+/** The name the browser knows the clean font by: Excalidraw's own name for its number. */
+const CLEAN_FONT_NAME =
+  Object.entries(FONT_FAMILY).find(([, id]) => id === FONT_FAMILY_CLEAN)?.[0] ?? "Nunito";
+
+/**
+ * Lays text out exactly as Excalidraw does for a text element it creates: its own conversion of
+ * a bare text element measures the text and fills in the size and the font's line height.
+ */
+function layOutCleanText(text: string, fontSize: number): MeasuredText {
+  const [element] = convertToExcalidrawElements(
+    // The font's number is Excalidraw's own; its types brand it, hence the cast.
+    [{ type: "text", x: 0, y: 0, text, fontSize, fontFamily: FONT_FAMILY_CLEAN as never }],
+    { regenerateIds: false },
+  );
+  if (element?.type !== "text") throw new Error("Excalidraw did not lay the text out");
+  return { width: element.width, height: element.height, lineHeight: element.lineHeight };
+}
+
 /** The parts of the Excalidraw runtime the canvas API changes a scene with. */
 const CANVAS_TOOLS: CanvasTools = {
   withChanges: (element, changes) => newElementWith(element, changes),
@@ -49,6 +72,11 @@ const CANVAS_TOOLS: CanvasTools = {
   complete: (elements) =>
     restoreElements(elements as unknown as Parameters<typeof restoreElements>[0], null),
   capture: { undoable: CaptureUpdateAction.IMMEDIATELY, never: CaptureUpdateAction.NEVER },
+  text: createTextMeasurer({
+    fontName: CLEAN_FONT_NAME,
+    layOut: layOutCleanText,
+    fonts: document.fonts,
+  }),
 };
 
 /**
