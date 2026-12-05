@@ -19,27 +19,31 @@ export interface LazyScreenProps<Props> {
  * D-016); the screen appears the moment its code has arrived.
  */
 export function LazyScreen<Props extends object>({ load, props }: LazyScreenProps<Props>) {
-  const [Screen, setScreen] = useState(() => arrived.get(load) as ComponentType<Props> | undefined);
-  const [failed, setFailed] = useState(false);
+  // Two routes can show this component in the same place, one after the other, each with its
+  // own loader. So the screen is looked up by the loader on every render, never remembered.
+  const Screen = arrived.get(load) as ComponentType<Props> | undefined;
+  const [, showArrival] = useState(0);
+  const [failedLoader, setFailedLoader] = useState<unknown>();
+  const failed = failedLoader === load;
 
   useEffect(() => {
-    if (Screen) return;
+    if (arrived.has(load)) return;
     let cancelled = false;
     load().then(
       (component) => {
         arrived.set(load, component);
-        // A component is a function, so it must be wrapped or React would call it.
-        if (!cancelled) setScreen(() => component);
+        if (!cancelled) showArrival((count) => count + 1);
       },
       (error: unknown) => {
         console.error("A screen could not be loaded", error);
-        if (!cancelled) setFailed(true);
+        // A loader is a function, so it must be wrapped or React would call it.
+        if (!cancelled) setFailedLoader(() => load);
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [Screen, load]);
+  }, [load]);
 
   if (Screen) return <Screen {...props} />;
   if (failed) {
