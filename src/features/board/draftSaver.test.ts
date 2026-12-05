@@ -167,3 +167,53 @@ describe("takeDraftBaseline", () => {
     expect((await save()).kind).toBe("unchanged");
   });
 });
+
+describe("an image that was swept from storage while the editor was open", () => {
+  it("is stored again by the next save, from the data the canvas still holds", async () => {
+    const { storage, db } = await open();
+    const board = await storage.boards.create();
+    const { canvas, state } = fakeCanvas();
+    state.files.img = "bytes";
+    state.elements = [image("i", "img")];
+    const save = createDraftSaver({ storage, boardId: board.id, canvas });
+    expect((await save()).kind).toBe("saved");
+    expect(await storage.blobs.existing(["img"])).toEqual(new Set(["img"]));
+
+    // The user deletes the image; the draft no longer refers to it.
+    state.elements = [];
+    expect((await save()).kind).toBe("saved");
+    // Another window empties the Trash, which sweeps the image nothing refers to.
+    expect((await storage.trash.empty()).blobs).toBe(1);
+    expect(await db.blobs.count()).toBe(0);
+
+    // Undo brings the image back. The editor believed it was stored; it is stored again.
+    state.elements = [image("i", "img")];
+    expect((await save()).kind).toBe("saved");
+    expect(await storage.blobs.existing(["img"])).toEqual(new Set(["img"]));
+    expect((await loadScene(storage, board.id)).files.map((file) => file.id)).toEqual(["img"]);
+  });
+});
+
+describe("loadScene and where a board opens", () => {
+  it("centres a drawing that has never been on screen, and leaves the others where they were", async () => {
+    const { storage } = await open();
+    const imported = await storage.boards.importScene({
+      title: "From a file",
+      elements: [rectangle("r")],
+      appState: {},
+      files: [],
+    });
+    expect((await loadScene(storage, imported.id)).centreOnContent).toBe(true);
+
+    await storage.drafts.save({
+      boardId: imported.id,
+      elements: [rectangle("r")],
+      appState: { scrollX: 10, scrollY: 20 },
+      files: [],
+    });
+    expect((await loadScene(storage, imported.id)).centreOnContent).toBe(false);
+
+    const blank = await storage.boards.create();
+    expect((await loadScene(storage, blank.id)).centreOnContent).toBe(false);
+  });
+});

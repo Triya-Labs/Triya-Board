@@ -5,10 +5,13 @@ import type {
   FolderRecord,
   PersistedAppState,
   ProjectRecord,
+  RevisionScheme,
   SettingsMap,
   StoredElement,
   StoredFile,
+  TrashRecord,
 } from "@/core/model";
+import type { UsedNumber } from "@/core/numbering";
 
 /**
  * The storage layer as the rest of the app sees it (ARCHITECTURE §5). UI code calls these
@@ -22,15 +25,41 @@ export interface Storage {
   readonly boards: BoardsRepository;
   readonly drafts: DraftsRepository;
   readonly blobs: BlobsRepository;
+  readonly trash: TrashRepository;
   readonly settings: SettingsRepository;
   /** Closes the database. For tests. */
   close(): void;
 }
 
+export interface NewProject {
+  /** A blank name becomes "Untitled project". */
+  readonly name: string;
+  /** Prefix for document numbers, such as "SK-". Defaults to none (DOC-2). */
+  readonly numberPrefix?: string;
+  /** Defaults to A-B-C (REV-3). */
+  readonly revisionScheme?: RevisionScheme;
+  /** The labels of the "custom" scheme, in order. Ignored for the other schemes. */
+  readonly customRevisionLabels?: readonly string[];
+}
+
+/** A place in the tree: the root of a project, or a folder in it (ORG-1). */
+export interface Place {
+  readonly projectId: string;
+  /** Null for the root of the project. */
+  readonly folderId: string | null;
+}
+
 export interface ProjectsRepository {
+  /** Creates a project. Its settings can be changed later; its boards are not affected. */
+  create(input: NewProject): Promise<ProjectRecord>;
   get(id: string): Promise<ProjectRecord | undefined>;
   /** Projects that are not in the Trash, the built-in Unfiled project first. */
   list(): Promise<ProjectRecord[]>;
+  /**
+   * Changes a project's name or settings. The built-in Unfiled project keeps its name and its
+   * defaults (ORG-4) and rejects this with `BuiltInProjectError`.
+   */
+  update(id: string, changes: Partial<NewProject>): Promise<ProjectRecord>;
 }
 
 export interface NewFolder {
@@ -44,6 +73,16 @@ export interface FoldersRepository {
   get(id: string): Promise<FolderRecord | undefined>;
   /** Folders of a project that are not in the Trash, in sibling order. */
   listByProject(projectId: string): Promise<FolderRecord[]>;
+  /** Every folder that is not in the Trash, in all projects. */
+  listAll(): Promise<FolderRecord[]>;
+  /** Sets the name. A blank name becomes "New folder". */
+  rename(id: string, name: string): Promise<FolderRecord>;
+  /**
+   * Moves a folder, with everything in it, into another folder or to the root of a project
+   * (ORG-2), in one transaction. A folder cannot go into itself or below itself
+   * (`InvalidMoveError`).
+   */
+  move(id: string, to: Place): Promise<FolderRecord>;
 }
 
 export interface NewBoard {
@@ -52,6 +91,25 @@ export interface NewBoard {
   readonly folderId?: string | null;
   /** Defaults to "Untitled sketch". */
   readonly title?: string;
+  /** Document number. Defaults to none (DOC-1). */
+  readonly number?: string | null;
+}
+
+/** A drawing from outside the app that becomes a new board (EXP-5). */
+export interface SceneToImport {
+  readonly title: string;
+  readonly elements: readonly StoredElement[];
+  /** Saved app state the drawing came with. The drawing style used last fills what is missing. */
+  readonly appState: PersistedAppState;
+  /** The images the elements use, keyed by the file ids the elements carry. */
+  readonly files: readonly StoredFile[];
+}
+
+export interface BoardChanges {
+  /** A blank title becomes "Untitled sketch". */
+  readonly title?: string;
+  /** A blank number or null removes the number. */
+  readonly number?: string | null;
 }
 
 export interface BoardsRepository {
@@ -72,8 +130,30 @@ export interface BoardsRepository {
   get(id: string): Promise<BoardRecord | undefined>;
   /** Boards that are not in the Trash, most recently opened first. */
   listRecent(): Promise<BoardRecord[]>;
+  /** Every board that is not in the Trash, in no particular order. */
+  listAll(): Promise<BoardRecord[]>;
   /** Sets the title. A blank title becomes "Untitled sketch". */
   rename(id: string, title: string): Promise<BoardRecord>;
+  /**
+   * Sets the title, the document number, or both (DOC-1). A number another board of the project
+   * already has is stored all the same: duplicates warn, they do not block (DOC-3).
+   */
+  update(id: string, changes: BoardChanges): Promise<BoardRecord>;
+  /**
+   * Moves a board to another folder, project or Unfiled (ORG-2). Its title, number and history
+   * go with it unchanged (ORG-3).
+   */
+  move(id: string, to: Place): Promise<BoardRecord>;
+  /**
+   * The document numbers in use in a project, on boards in the Trash too: a restored board must
+   * not bring back a number that has been given out since (DOC-2).
+   */
+  numbersInProject(projectId: string): Promise<UsedNumber[]>;
+  /**
+   * Creates a board in Unfiled from a drawing, with its images, in one transaction (EXP-5). The
+   * board has no number and no revisions.
+   */
+  importScene(scene: SceneToImport): Promise<BoardRecord>;
   /** Records that the board was opened now. */
   markOpened(id: string): Promise<void>;
 }
@@ -90,23 +170,89 @@ export interface DraftToSave {
   readonly files: readonly StoredFile[];
 }
 
+/** A draft as it was just saved. */
+export interface SavedDraft extends DraftRecord {
+  /**
+   * Files the elements use that are not in the blob store after this save: they were not stored
+   * before and were not supplied. A caller that holds one of them supplies it with another save.
+   */
+  readonly missingFileIds: readonly string[];
+}
+
 export interface DraftsRepository {
   get(boardId: string): Promise<DraftRecord | undefined>;
   /**
    * Saves a draft: the draft itself, any new files, and the board's search text, draft hash and
    * modified time, in one transaction (ARCHITECTURE §5.3). Either all of it is stored or none.
+   *
+   * A board that is in the Trash is saved too: a window that still has it open keeps the copy
+   * in the Trash up to date instead of losing what is drawn there.
    */
-  save(draft: DraftToSave): Promise<DraftRecord>;
+  save(draft: DraftToSave): Promise<SavedDraft>;
 }
 
 export interface BlobsRepository {
-  /** Stores a binary under the SHA-256 of its bytes, once, and returns that key. */
+  /**
+   * Stores a binary under the SHA-256 of its bytes, once, and returns that key.
+   *
+   * A binary nothing refers to is removed the next time the Trash is emptied. Whatever is to
+   * keep it (a draft, a revision, a library item) must be written before that can happen; a
+   * write that stores the binary and its first reference in one transaction is always safe.
+   */
   put(blob: Blob, mimeType: string): Promise<string>;
   get(hash: string): Promise<BlobRecord | undefined>;
   /** The files stored under these keys. Unknown keys are left out. */
   getFiles(hashes: readonly string[]): Promise<StoredFile[]>;
   /** Which of these keys are stored. */
   existing(hashes: readonly string[]): Promise<Set<string>>;
+}
+
+/** Where a restored item went. */
+export interface RestoreResult {
+  readonly entry: TrashRecord;
+  readonly projectId: string;
+  /** The folder it is in now, or null at the root of the project. */
+  readonly parentId: string | null;
+  /** True when its original place was gone and it went to Unfiled instead. */
+  readonly movedToUnfiled: boolean;
+}
+
+/** What a permanent deletion removed. */
+export interface PurgeResult {
+  /** Trash entries removed. */
+  readonly entries: number;
+  readonly boards: number;
+  readonly folders: number;
+  readonly projects: number;
+  /** Stored binaries nothing referred to any more. */
+  readonly blobs: number;
+}
+
+/**
+ * The Trash (TRASH-1, TRASH-2, ARCHITECTURE §7.5). Deleting anything moves it here; it leaves
+ * for good only through `empty()` or when its 30 days are over.
+ */
+export interface TrashRepository {
+  /** Entries in the Trash, most recently deleted first. */
+  list(): Promise<TrashRecord[]>;
+  count(): Promise<number>;
+  trashBoard(id: string): Promise<TrashRecord>;
+  /** Moves a folder to the Trash together with every folder and board in it, as one entry. */
+  trashFolder(id: string): Promise<TrashRecord>;
+  /**
+   * Moves a project to the Trash together with its folders and boards, as one entry. The
+   * built-in Unfiled project cannot be deleted (`BuiltInProjectError`).
+   */
+  trashProject(id: string): Promise<TrashRecord>;
+  /**
+   * Puts an entry back, with everything that went to the Trash with it: where it was, or in
+   * Unfiled if that place no longer exists.
+   */
+  restore(entryId: string): Promise<RestoreResult>;
+  /** Removes everything in the Trash for good, and then the binaries nothing refers to. */
+  empty(): Promise<PurgeResult>;
+  /** Removes the entries whose 30 days are over. Called at start-up and once a day. */
+  purgeExpired(): Promise<PurgeResult>;
 }
 
 export interface SettingsRepository {

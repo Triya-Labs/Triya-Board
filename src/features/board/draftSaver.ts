@@ -8,7 +8,14 @@ export async function loadScene(storage: Storage, boardId: string): Promise<Init
   const draft = await storage.drafts.get(boardId);
   if (!draft) return { elements: [], appState: {}, files: [] };
   const files = await storage.blobs.getFiles(draft.fileIds);
-  return { elements: draft.elements, appState: draft.appState, files };
+  return {
+    elements: draft.elements,
+    appState: draft.appState,
+    files,
+    // A drawing that came from a file has never been on this screen and has no scroll position
+    // yet (EXP-5): it opens with its content in view. A new, blank board has nothing to centre.
+    centreOnContent: draft.appState.scrollX === undefined && draft.elements.length > 0,
+  };
 }
 
 export type SaveOutcome =
@@ -87,13 +94,32 @@ export function createDraftSaver(options: DraftSaverOptions): () => Promise<Save
     if (primed && current.fingerprint === lastSaved) return { kind: "unchanged" };
 
     onWriting?.();
-    await storage.drafts.save({
+    const { elements, appState } = current.snapshot;
+    const saved = await storage.drafts.save({
       boardId,
-      elements: current.snapshot.elements,
-      appState: current.snapshot.appState,
+      elements,
+      appState,
       files: canvas.collectFiles(current.available),
     });
     for (const id of current.available) stored.add(id);
+
+    // An image this editor believed to be stored can be gone: it was off the drawing while
+    // another window emptied the Trash, and an undo has brought it back. The canvas still holds
+    // its data, so it is stored again at once.
+    const lost = saved.missingFileIds.filter((id) => stored.has(id));
+    if (lost.length > 0) {
+      for (const id of lost) stored.delete(id);
+      const held = canvas.availableFileIds(lost);
+      if (held.length > 0) {
+        await storage.drafts.save({
+          boardId,
+          elements,
+          appState,
+          files: canvas.collectFiles(held),
+        });
+        for (const id of held) stored.add(id);
+      }
+    }
     // Taken again after the write: the files just stored are no longer "wanted".
     lastSaved = inspect(canvas, stored)?.fingerprint ?? current.fingerprint;
     primed = true;

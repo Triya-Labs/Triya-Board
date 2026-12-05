@@ -1,4 +1,4 @@
-import { NUMBER_MIN_DIGITS } from "./limits";
+import { NUMBER_MAX_LENGTH, NUMBER_MIN_DIGITS } from "./limits";
 
 /**
  * Document numbers (DOC-1 … DOC-3, ARCHITECTURE §7.1). A number is free text and optional. A
@@ -16,9 +16,9 @@ export interface UsedNumber {
   readonly trashed: boolean;
 }
 
-/** What the user typed, as it is stored: trimmed, and null when nothing is left. */
+/** What the user typed, as it is stored: trimmed, cut to length, and null when nothing is left. */
 export function normaliseNumber(input: string | null | undefined): string | null {
-  const trimmed = (input ?? "").replace(/\s+/g, " ").trim();
+  const trimmed = (input ?? "").replace(/\s+/g, " ").trim().slice(0, NUMBER_MAX_LENGTH).trim();
   return trimmed === "" ? null : trimmed;
 }
 

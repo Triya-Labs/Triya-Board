@@ -21,3 +21,44 @@ export class StorageUpgradeError extends Error {
     this.generation = generation;
   }
 }
+
+/** A project, folder or Trash entry that is not in storage, or is in the Trash. */
+export class ItemNotFoundError extends Error {
+  readonly kind: string;
+  readonly id: string;
+  constructor(kind: string, id: string) {
+    super(`The ${kind} ${id} does not exist`);
+    this.name = "ItemNotFoundError";
+    this.kind = kind;
+    this.id = id;
+  }
+}
+
+/** A move that would put a folder inside itself, or into a place that does not exist. */
+export class InvalidMoveError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidMoveError";
+  }
+}
+
+/** The built-in Unfiled project cannot be renamed, changed or deleted (ORG-4). */
+export class BuiltInProjectError extends Error {
+  constructor() {
+    super("The Unfiled project is built in and cannot be changed or deleted");
+    this.name = "BuiltInProjectError";
+  }
+}
+
+/**
+ * A Trash entry of a kind this version of the app does not know. It is left exactly as it is:
+ * neither restored nor removed.
+ */
+export class UnsupportedTrashKindError extends Error {
+  readonly kind: string;
+  constructor(kind: string) {
+    super(`This version cannot handle a Trash entry of kind "${kind}"`);
+    this.name = "UnsupportedTrashKindError";
+    this.kind = kind;
+  }
+}

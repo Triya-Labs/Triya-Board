@@ -96,7 +96,40 @@ export function restoreTarget(origin: TrashOrigin, live: LivePlaces): RestoreTar
   return { projectId: UNFILED_PROJECT_ID, parentId: null, movedToUnfiled: true };
 }
 
-/** Everything that can keep a stored binary alive (ARCHITECTURE §5.2, blob garbage collection). */
+/**
+ * Blob garbage collection, mark and sweep (ARCHITECTURE §5.2). Start with the key of every
+ * stored binary, show the sweep everything that can keep one alive, and what is left over is
+ * what nothing refers to: not a draft, not a revision, not an item in the Trash, not a library
+ * item. Only that may be deleted, and only after the Trash was emptied or entries expired.
+ */
+export interface BlobSweep {
+  /** Keeps the files of a draft. Drafts of boards in the Trash count like any other. */
+  keepFileIds(fileIds: readonly string[]): void;
+  /**
+   * Keeps whatever a revision, Trash entry or library item refers to. The record is searched
+   * whole: any text anywhere in it that is the key of a binary keeps that binary. That errs on
+   * the side of keeping, and it stays correct when later phases add fields this code has never
+   * heard of.
+   */
+  keepReferencesIn(record: unknown): void;
+  /** The keys nothing has kept, in the order they were given. */
+  unreferenced(): string[];
+}
+
+export function createBlobSweep(blobKeys: readonly string[]): BlobSweep {
+  const candidates = new Set(blobKeys);
+  return {
+    keepFileIds(fileIds) {
+      for (const id of fileIds) candidates.delete(id);
+    },
+    keepReferencesIn(record) {
+      if (candidates.size > 0) forEachString(record, (text) => candidates.delete(text));
+    },
+    unreferenced: () => blobKeys.filter((key) => candidates.has(key)),
+  };
+}
+
+/** Everything that can keep a stored binary alive. */
 export interface BlobReferences {
   /** The file ids of every draft, including the drafts of boards in the Trash. */
   readonly draftFileIds: Iterable<readonly string[]>;
@@ -104,28 +137,15 @@ export interface BlobReferences {
   readonly records: Iterable<unknown>;
 }
 
-/**
- * The keys of stored binaries that nothing refers to: not a draft, not a revision, not an item
- * in the Trash, not a library item. Only these may be deleted, and only after the Trash was
- * emptied or entries expired.
- *
- * Revisions, Trash entries and library items are searched whole: any text anywhere in such a
- * record that is the key of a binary keeps that binary. That errs on the side of keeping, and
- * it stays correct when later phases add fields this function has never heard of.
- */
+/** The keys of stored binaries that none of `references` refers to. */
 export function unreferencedBlobs(
   blobKeys: readonly string[],
   references: BlobReferences,
 ): string[] {
-  const unreferenced = new Set(blobKeys);
-  for (const fileIds of references.draftFileIds) {
-    for (const id of fileIds) unreferenced.delete(id);
-  }
-  for (const record of references.records) {
-    if (unreferenced.size === 0) break;
-    forEachString(record, (text) => unreferenced.delete(text));
-  }
-  return blobKeys.filter((key) => unreferenced.has(key));
+  const sweep = createBlobSweep(blobKeys);
+  for (const fileIds of references.draftFileIds) sweep.keepFileIds(fileIds);
+  for (const record of references.records) sweep.keepReferencesIn(record);
+  return sweep.unreferenced();
 }
 
 /** Calls `visit` for every string anywhere inside a value, object keys included. */
