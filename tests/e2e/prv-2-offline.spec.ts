@@ -9,6 +9,7 @@ import {
   waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { openSheetList, placeSheet } from "./sheets.ts";
 
 /** Resolves once the service worker has installed (everything precached) and is active. */
 async function waitForServiceWorker(page: Page): Promise<void> {
@@ -56,6 +57,25 @@ test.describe("PRV-2: installable and fully usable offline after first load", ()
     );
     expect(fonts.filter((face) => face.status === "error")).toEqual([]);
     expect(fonts.some((face) => face.status === "loaded")).toBe(true);
+  });
+
+  test("after one online visit a sheet can be placed with the network off", async ({
+    page,
+    context,
+  }) => {
+    await openEditor(page);
+    await waitForServiceWorker(page);
+
+    await context.setOffline(true);
+    await page.reload();
+    await waitForCanvas(page);
+
+    // The sheet tools are a part of the app that is fetched after the canvas: offline they come
+    // from what the first visit stored.
+    const sheet = await placeSheet(page);
+    expect(sheet.name).toBe("Sheet 1 — A3 landscape");
+    await openSheetList(page);
+    await expect(page.getByTestId("sheet-item")).toHaveCount(1);
   });
 
   test("a deep link opened offline still reaches the app", async ({ page, context }) => {

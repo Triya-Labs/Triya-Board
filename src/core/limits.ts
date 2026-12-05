@@ -77,3 +77,28 @@ export const MAX_OPEN_FILE_BYTES = 200 * 1024 * 1024;
 
 /** How long a message that reports success stays up before it goes away by itself. */
 export const INFO_NOTICE_MS = 8_000;
+
+/**
+ * How far an element may reach over a sheet's edge, in scene units, and still count as inside
+ * the sheet; and how far it must reach into a sheet to count as on it (SHT-6). Half a screen
+ * pixel at sheet scale 1: a shape drawn flush with the edge is not a crossing shape.
+ */
+export const SHEET_EDGE_TOLERANCE = 0.5;
+
+/**
+ * "Fit a sheet around my content" keeps this much paper free on every side, in millimetres on
+ * the printed sheet (SHT-5).
+ */
+export const SHEET_FIT_MARGIN_MM = 10;
+
+/** Text that would print smaller than this many points raises the small-text warning (SHT-5). */
+export const MIN_PRINTED_TEXT_PT = 7;
+
+/** A new sheet that would land on another one is put this many scene units beside it (SHT-1). */
+export const SHEET_PLACEMENT_GAP = 80;
+
+/** A sheet that is jumped to or newly placed fills this share of the view (SHT-4). */
+export const SHEET_VIEW_FILL = 0.9;
+
+/** How strongly the part of a crossing element outside its sheet is washed out (SHT-6). */
+export const CROSSING_DIM_OPACITY = 0.65;

@@ -36,12 +36,12 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| SHT-1 | Sheet frames: A4, A3, A2, Letter, Tabloid; portrait or landscape | 3 | planned | |
-| SHT-2 | First sheet A3 landscape, then last choice | 3 | planned | |
-| SHT-3 | Inside a sheet is issued content; outside never prints | 3, 5 | planned | |
-| SHT-4 | Reorderable sheet list drives "Sheet X of Y" | 3, 4 | planned | |
-| SHT-5 | Fit a sheet around content; warn on very small text | 3 | planned | |
-| SHT-6 | Crossing elements: clipped in PDF, dimmed on canvas, flagged in preview | 3, 5 | planned | |
+| SHT-1 | Sheet frames: A4, A3, A2, Letter, Tabloid; portrait or landscape | 3 | done | `tests/e2e/sht-1-place.spec.ts` (all ten, aspect kept on resize, never smaller than the paper), `src/core/sheets.test.ts` (paper sizes), `src/smart/reconcile.test.ts` |
+| SHT-2 | First sheet A3 landscape, then last choice | 3 | done | `tests/e2e/sht-1-place.spec.ts` (also after a reload), `src/features/sheets/controller.test.ts` |
+| SHT-3 | Inside a sheet is issued content; outside never prints | 3, 5 | planned | Canvas side (Phase 3): `listSheets()` in `src/core/sheets.ts` says what prints on each sheet, by geometry (`src/core/sheets.test.ts`). The PDF and the issue preview use it from Phase 5 |
+| SHT-4 | Reorderable sheet list drives "Sheet X of Y" | 3, 4 | planned | List, order, names (Phase 3): `tests/e2e/sht-4-list.spec.ts`, `src/smart/sheetOps.test.ts`. The title strip shows "Sheet X of Y" from Phase 4 |
+| SHT-5 | Fit a sheet around content; warn on very small text | 3 | done | `tests/e2e/sht-5-fit.spec.ts`, `src/core/sheets.test.ts` (`fitSheet`, 7 pt threshold), `src/features/sheets/controller.test.ts` |
+| SHT-6 | Crossing elements: clipped in PDF, dimmed on canvas, flagged in preview | 3, 5 | planned | Dimmed on the canvas and reported in the sheet list (Phase 3): `tests/e2e/sht-6-crossing.spec.ts` (overlay pixels), `src/core/sheets.test.ts` (inside, outside, straddling, rotated). PDF clipping and the preview flags: Phase 5 |
 
 ## 4.5 Title strip and stamp
 
@@ -103,7 +103,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | --- | --- | --- | --- | --- |
 | ANN-1 | Dimension line, leader, revision cloud, numbered balloon | 10 | planned | |
 | ANN-2 | Grid and snap | 10 | planned | |
-| ANN-3 | Custom features are ordinary shapes with metadata | 3, 4, 7, 10 | planned | |
+| ANN-3 | Custom features are ordinary shapes with metadata | 3, 4, 7, 10 | planned | Framework and sheets (Phase 3): `src/core/triyaMeta.test.ts`, `src/smart/reconcile.test.ts` (idempotent, leaves other elements alone), `src/smart/runner.test.ts`, `tests/e2e/sht-1-place.spec.ts` (nothing of the reconciler in the undo history), `tests/e2e/exp-4-plain-excalidraw.spec.ts` |
 | LIB-1 | Bundled generic starter library | 11 | planned | |
 | LIB-2 | Personal library; import/export; Excalidraw libraries importable | 11 | planned | |
 
@@ -126,7 +126,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | EXP-1 | Zip and mirror share one open format | 8, 9 | planned | |
 | EXP-2 | Export at any level | 8 | planned | |
 | EXP-3 | Import always copies, never merges | 8 | planned | |
-| EXP-4 | Boards open sensibly in plain Excalidraw | 3, 4, 8, 10 | planned | |
+| EXP-4 | Boards open sensibly in plain Excalidraw | 3, 4, 8, 10 | planned | Sheets (Phase 3): `tests/e2e/exp-4-plain-excalidraw.spec.ts` (named frames, all content, metadata kept, no errors in the bench page) |
 | EXP-5 | Plain `.excalidraw` opens as a new board in Unfiled | 2 | done | `tests/e2e/exp-5-open-file.spec.ts`, `src/core/drawingFile.test.ts`, `src/storage/organise.test.ts` (`importScene`) |
 | EXP-6 | Paste from excalidraw.com | 2 | done | `tests/e2e/exp-6-clipboard.spec.ts`. A paste from the real site is checked at gate M1 |
 
@@ -140,7 +140,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | PRV-1 | No user content over the network; removed features | 0 | done | `tests/e2e/prv-1-egress.spec.ts`, `tests/e2e/prv-1-lockdown.spec.ts`, the egress guard in `tests/e2e/fixtures.ts` (on for every spec), `config/csp.test.ts`, `src/excalidraw/lockdown.test.ts`, `src/excalidraw/fontSources.test.ts` |
 | PRV-2 | Installable, fully usable offline after first load | 0 | done | `tests/e2e/prv-2-offline.spec.ts`, `tests/e2e/update-prompt.spec.ts` |
 | PRV-3 | Feedback through the user's own email | 12 | planned | |
-| PERF-1 | Never slower than excalidraw.com | 0, 12 | planned | Harness (Phase 0): `tests/e2e/perf.spec.ts`, `scripts/check-size.ts`; still passing with storage on (Phase 1). Full budgets: Phase 12 |
+| PERF-1 | Never slower than excalidraw.com | 0, 12 | planned | Harness (Phase 0): `tests/e2e/perf.spec.ts`, `scripts/check-size.ts`; still passing with storage on (Phase 1). A second check opens a stored board with three sheets and 500 shapes against the same drawing in plain Excalidraw (Phase 3). Full budgets: Phase 12 |
 
 ## Outside section 4
 

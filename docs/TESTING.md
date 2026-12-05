@@ -58,7 +58,18 @@ Rules:
   open in storage. On a first launch the canvas is on screen earlier than that
   (`waitForCanvasOnScreen()`), which only the test of that moment needs.
 - A test that changes the drawing and then reloads or leaves wraps the change in
-  `andWaitForSave()`, which waits for the autosave to have written it.
+  `andWaitForSave()`, which waits for the autosave to have written it. After several changes in
+  a row that is not enough: the save it sees may be the one of an earlier change. Wait for what
+  must be in storage instead, as `waitForStoredSheets()` does.
+- `openEditor()` and `waitForCanvas()` also wait for the sheet tools, which are fetched after the
+  canvas has painted. The canvas menu has all its entries from then on.
+- Sheets are driven through the helpers in `tests/e2e/sheets.ts`. Places on the canvas are given
+  in drawing units and turned into screen pixels by `onScreen()`, so a spec reads the same on
+  both viewports. After a sheet was placed, fitted or jumped to, the view is animated: wait with
+  `sheetInView()` before working out a place on the screen. Waiting for the view to "stop
+  moving" is not enough, because in WebKit the animation can take most of a second to start.
+- A shape that was just drawn is selected, and a selected shape is resized by its edges. Select
+  nothing (a click on a bare place) before dragging a shape by its outline.
 - Storage is inspected through the app's own database from inside the page (`storedRows()` in
   `tests/e2e/home.ts`), never changed behind the app's back. The one exception stands in for data
   written by a later version of the app: the Trash entry of an unknown kind in
@@ -126,12 +137,26 @@ Changing a threshold or removing a scene needs a DECISIONS.md entry that names t
 app, load the file in the bench page, and assert it loads without errors with the expected element
 count and types.
 
+`exp-4-plain-excalidraw.spec.ts` (Phase 3) makes a board with sheets through the app's screens,
+writes what the device holds for it into the plain `.excalidraw` file format (the app's own
+export arrives in Phase 8), drops the file on the bench page and checks: the same elements in the
+same order, the sheets as frames with their names, the drawing still on its sheet, the metadata
+untouched, the names shown on the canvas, and no error from the moment the file is dropped. Under
+the tests the bench exposes its Excalidraw API as `window.__benchApi`.
+
 ### Performance (PERF-1)
 
 - Start-up: time until the canvas accepts input, app editor versus bench page. Each measurement is
   a cold start in a fresh browser context; app and bench alternate; the first pair is discarded;
   the medians of 25 runs are compared. Fails above +10 % (`core/limits.ts`). The timings are
   attached to the test report.
+- Start-up with a drawing (from Phase 3): the same comparison for a board with three sheets and
+  500 shapes (`tests/e2e/sheetBoard.ts` generates the drawing). The app is given the board in its
+  database (brought in once as a dropped file, then handed to each fresh context as storage
+  state); the bench is given the same file in local storage, which it reads only under the
+  tests. Measured is the moment the drawing is on the canvas: two animation frames after the
+  page holds all its elements. The report also says when the app's sheet layer was up.
+- The two checks run one after the other, never side by side.
 - Drawing (from Phase 12): frame times during scripted strokes on a 1 000-element board. Fails
   above +10 %.
 - Size budget for the app shell (`npm run size`, part of `check`). It also fails if Excalidraw is

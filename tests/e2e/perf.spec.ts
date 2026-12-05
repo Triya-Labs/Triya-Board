@@ -1,7 +1,12 @@
-import type { Browser } from "@playwright/test";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { Browser, BrowserContextOptions } from "@playwright/test";
+import { BENCH_SCENE_KEY } from "../../bench/sceneKey.ts";
 import { APP_URL, BENCH_URL } from "../../playwright.config.ts";
 import { MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW } from "../../src/core/limits.ts";
+import { boardPath, dropFiles, waitForCanvas } from "./canvas.ts";
 import { EGRESS_MESSAGE, expect, test, watchEgress } from "./fixtures.ts";
+import { startAtHome, storedRows } from "./home.ts";
+import { sheetBoard } from "./sheetBoard.ts";
 
 /**
  * PERF-1 start-up guard (ARCHITECTURE §12, docs/TESTING.md).
@@ -17,9 +22,17 @@ import { EGRESS_MESSAGE, expect, test, watchEgress } from "./fixtures.ts";
  */
 const MEASURED_RUNS = 25;
 
+// One measurement at a time: the two checks in this file must not run side by side, or each
+// would slow the other's pages down.
+test.describe.configure({ mode: "default" });
+
 declare global {
   interface Window {
     __canvasReadyAt?: number;
+    __drawingShownAt?: number;
+    __sheetsReadyAt?: number;
+    /** Plain Excalidraw on the bench page (bench/main.tsx). */
+    __benchApi?: ExcalidrawImperativeAPI;
   }
 }
 
@@ -97,6 +110,164 @@ test("PERF-1: the editor is interactive no more than 10 % later than plain Excal
   ].join("\n");
   console.log(summary);
   await testInfo.attach("startup-timings.txt", { body: summary, contentType: "text/plain" });
+
+  expect(ratio, summary).toBeLessThanOrEqual(MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW);
+});
+
+/**
+ * The same guard with a drawing on the board (Phase 3): three sheets and 500 shapes. Triya Board
+ * opens it as a stored board; plain Excalidraw starts with the same drawing from its origin's
+ * local storage, which is where excalidraw.com keeps a drawing between visits.
+ *
+ * Measured is the moment the drawing is on the canvas: two animation frames after the page first
+ * holds all of its elements, by which time the canvas has been painted with them. Every
+ * measurement is again a cold start in a fresh context (empty cache, no service worker) that is
+ * given only the stored drawing.
+ */
+const SHAPES = 500;
+const SHEETS = 3;
+
+interface Shown {
+  /** When the drawing was on the canvas, in ms from the start of the navigation. */
+  readonly drawing: number;
+  /** When Triya Board's sheet layer was up as well. Not there in plain Excalidraw. */
+  readonly sheets: number | undefined;
+}
+
+async function timeToDrawing(
+  browser: Browser,
+  url: string,
+  storageState: BrowserContextOptions["storageState"],
+  elementCount: number,
+): Promise<Shown> {
+  const context = await browser.newContext({ storageState });
+  try {
+    const guard = await watchEgress(context, new URL(url).origin);
+    const page = await context.newPage();
+    await page.addInitScript((count) => {
+      const held = () =>
+        window.__triyaCanvas?.getElements().length ??
+        window.__benchApi?.getSceneElements().length ??
+        0;
+      const look = () => {
+        if (window.__drawingShownAt === undefined && held() >= count) {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              window.__drawingShownAt = performance.now();
+            }),
+          );
+          return;
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      const lookForSheets = () => {
+        if (document.querySelector('[data-testid="sheet-overlay"]')) {
+          window.__sheetsReadyAt = performance.now();
+          return;
+        }
+        requestAnimationFrame(lookForSheets);
+      };
+      requestAnimationFrame(lookForSheets);
+    }, elementCount);
+    await page.goto(url);
+    await page.waitForFunction(() => window.__drawingShownAt !== undefined);
+    const isApp = new URL(url).origin === new URL(APP_URL).origin;
+    if (isApp) await page.waitForFunction(() => window.__sheetsReadyAt !== undefined);
+    const shown = await page.evaluate(() => ({
+      drawing: window.__drawingShownAt ?? Number.NaN,
+      sheets: window.__sheetsReadyAt,
+    }));
+    expect(guard.violations, EGRESS_MESSAGE).toEqual([]);
+    return shown;
+  } finally {
+    await context.close();
+  }
+}
+
+test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more than 10 % later than the same drawing in plain Excalidraw", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const board = sheetBoard(SHAPES);
+  expect(board.elementCount).toBe(SHAPES + SHEETS);
+
+  // Put the drawing on a board, the way a user brings one in, and keep what the browser then
+  // holds for the app: every measured start is given that and nothing else.
+  const seeding = await browser.newContext();
+  await watchEgress(seeding, new URL(APP_URL).origin);
+  const seedPage = await seeding.newPage();
+  await startAtHome(seedPage);
+  await dropFiles(seedPage, seedPage.getByTestId("home"), [
+    {
+      name: "Three sheets.excalidraw",
+      mimeType: "application/json",
+      bytes: Buffer.from(board.json),
+    },
+  ]);
+  await waitForCanvas(seedPage);
+  const path = boardPath(seedPage);
+  await expect
+    .poll(async () => {
+      const drafts = await storedRows(seedPage, "drafts");
+      const draft = drafts.find((row) => row.boardId === path.replace("/b/", ""));
+      return ((draft?.elements ?? []) as unknown[]).length;
+    })
+    .toBe(board.elementCount);
+  // The sheets were taken for sheets: the list is in the page.
+  expect(
+    await seedPage.evaluate(
+      () =>
+        (window.__triyaCanvas?.getElements() ?? []).filter(
+          (element) => element.customData?.triya?.kind === "sheet",
+        ).length,
+    ),
+  ).toBe(SHEETS);
+  const appState = await seeding.storageState({ indexedDB: true });
+  await seeding.close();
+  const benchState: BrowserContextOptions["storageState"] = {
+    cookies: [],
+    origins: [{ origin: BENCH_URL, localStorage: [{ name: BENCH_SCENE_KEY, value: board.json }] }],
+  };
+  const appUrl = `${APP_URL}${path}`;
+  const benchUrl = `${BENCH_URL}/`;
+  const timeApp = () => timeToDrawing(browser, appUrl, appState, board.elementCount);
+  const timeBench = () => timeToDrawing(browser, benchUrl, benchState, board.elementCount);
+
+  await timeBench();
+  await timeApp();
+
+  const app: Shown[] = [];
+  const bench: Shown[] = [];
+  for (let run = 0; run < MEASURED_RUNS; run += 1) {
+    if (run % 2 === 0) {
+      bench.push(await timeBench());
+      app.push(await timeApp());
+    } else {
+      app.push(await timeApp());
+      bench.push(await timeBench());
+    }
+  }
+
+  const appDrawing = app.map((shown) => shown.drawing);
+  const benchDrawing = bench.map((shown) => shown.drawing);
+  const appSheets = app.map((shown) => shown.sheets ?? Number.NaN);
+  const appMedian = median(appDrawing);
+  const benchMedian = median(benchDrawing);
+  const ratio = appMedian / benchMedian;
+  const round = (values: number[]) => values.map((value) => Math.round(value));
+  const summary = [
+    `Board with ${SHEETS} sheets and ${SHAPES} shapes`,
+    `Triya Board editor: median ${appMedian.toFixed(0)} ms  ${JSON.stringify(round(appDrawing))}`,
+    `Plain Excalidraw:   median ${benchMedian.toFixed(0)} ms  ${JSON.stringify(round(benchDrawing))}`,
+    `Ratio: ${ratio.toFixed(3)} (limit ${MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW})`,
+    `Sheet layer up in Triya Board: median ${median(appSheets).toFixed(0)} ms  ${JSON.stringify(round(appSheets))}`,
+  ].join("\n");
+  console.log(summary);
+  await testInfo.attach("startup-timings-with-sheets.txt", {
+    body: summary,
+    contentType: "text/plain",
+  });
 
   expect(ratio, summary).toBeLessThanOrEqual(MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW);
 });

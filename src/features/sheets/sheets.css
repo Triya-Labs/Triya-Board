@@ -1,0 +1,197 @@
+/* The sheet list: a panel over the right edge of the canvas, between the two toolbars. */
+.tb-sheets {
+  position: absolute;
+  top: 72px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100% - 72px - 84px);
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+}
+
+.tb-sheets__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-sheets__header h2 {
+  margin: 0 0 0 4px;
+  font-size: 1.125rem;
+}
+
+.tb-sheets__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-sheets__empty {
+  margin: 0 4px 4px;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-sheets__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-sheets__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-surface);
+}
+
+/* The whole first row is the target that brings the sheet into view. */
+.tb-sheets__jump {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tb-target);
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-sheets__jump:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 1px;
+}
+
+.tb-sheets__number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--tb-bg);
+  border: 1px solid var(--tb-border);
+  font-weight: 600;
+}
+
+.tb-sheets__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tb-sheets__label {
+  font-weight: 600;
+}
+
+.tb-sheets__note {
+  color: var(--tb-text-muted);
+  font-size: 0.8125rem;
+}
+
+.tb-sheets__note--warning {
+  color: #a45b00;
+}
+
+:root[data-theme="dark"] .tb-sheets__note--warning {
+  color: #ffb84d;
+}
+
+.tb-sheets__item-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.tb-sheets__item-actions .tb-button {
+  padding: 0 12px;
+}
+
+.tb-sheets__icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* Pushes the remove button away from the others, so it is not hit by mistake. */
+.tb-sheets__item-actions .tb-button--danger-quiet {
+  margin-left: auto;
+}
+
+/* The paper chooser. */
+.tb-paper__group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tb-paper__group legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-paper__sizes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tb-paper__orientations {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.tb-paper__option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 8px;
+}
+
+.tb-paper__option--row {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.tb-paper__option span {
+  color: var(--tb-text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.tb-paper__option[aria-pressed="true"] {
+  border-color: var(--tb-accent);
+  box-shadow: inset 0 0 0 1px var(--tb-accent);
+  background: var(--tb-surface);
+}

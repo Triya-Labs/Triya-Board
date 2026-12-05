@@ -37,12 +37,15 @@ export async function waitForCanvasOnScreen(page: Page): Promise<void> {
 }
 
 /**
- * Waits until the canvas shows its board and accepts input, and the board is open in storage:
- * it is saved as it is drawn on, and the home screen lists it.
+ * Waits until the canvas shows its board and accepts input, the board is open in storage (it is
+ * saved as it is drawn on, and the home screen lists it), and the sheet tools are loaded.
  */
 export async function waitForCanvas(page: Page): Promise<void> {
   await waitForCanvasOnScreen(page);
   await expect(page.getByTestId("editor")).toHaveAttribute("data-role", /^(editor|viewer)$/);
+  // The sheet tools are fetched after the canvas has painted (PERF-1). The board is only all
+  // there, canvas menu included, when they have arrived.
+  await expect(page.getByTestId("toggle-sheets")).toBeEnabled();
 }
 
 /**

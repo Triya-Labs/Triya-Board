@@ -1,7 +1,14 @@
 import "@excalidraw/excalidraw/index.css";
 import "./lockdown.css";
 import "./canvas.css";
-import { Excalidraw, Footer, MainMenu } from "@excalidraw/excalidraw";
+import {
+  CaptureUpdateAction,
+  Excalidraw,
+  Footer,
+  MainMenu,
+  newElementWith,
+  restoreElements,
+} from "@excalidraw/excalidraw";
 import type {
   ExcalidrawImperativeAPI,
   ExcalidrawInitialDataState,
@@ -9,7 +16,7 @@ import type {
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { sha256Hex } from "@/core/hash";
 import type { BoardCanvasProps, InitialScene } from "./BoardCanvas";
-import type { CanvasApi } from "./canvasApi";
+import type { CanvasApi, CanvasTools } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
 import { storedFileToCanvasFile } from "./files";
 import { LOCKDOWN_PROPS } from "./lockdown";
@@ -26,11 +33,23 @@ async function toInitialData(
   // Stored elements are Excalidraw elements; Excalidraw validates and repairs them on load.
   return {
     elements: loaded.elements,
-    appState: loaded.appState,
+    // Frames do not clip, from the first frame on (see `handleApi`).
+    appState: { ...loaded.appState, frameRendering: UNCLIPPED_FRAMES },
     files: Object.fromEntries(files.map((file) => [file.id, file])),
     scrollToContent: loaded.centreOnContent === true,
   } as unknown as ExcalidrawInitialDataState;
 }
+
+const UNCLIPPED_FRAMES = { enabled: true, name: true, outline: true, clip: false } as const;
+
+/** The parts of the Excalidraw runtime the canvas API changes a scene with. */
+const CANVAS_TOOLS: CanvasTools = {
+  withChanges: (element, changes) => newElementWith(element, changes),
+  // The same repair Excalidraw gives a file it loads: every missing field gets its default.
+  complete: (elements) =>
+    restoreElements(elements as unknown as Parameters<typeof restoreElements>[0], null),
+  capture: { undoable: CaptureUpdateAction.IMMEDIATELY, never: CaptureUpdateAction.NEVER },
+};
 
 /**
  * An image's id is the SHA-256 of the file the user chose, so the same picture always gets the
@@ -49,6 +68,7 @@ export default function ExcalidrawCanvas({
   name,
   menuItems,
   footer,
+  canvasLayer,
   onReady,
 }: BoardCanvasProps) {
   // Excalidraw reads `initialData` once, so the first value is the one that counts.
@@ -69,7 +89,16 @@ export default function ExcalidrawCanvas({
   }, []);
 
   const handleApi = useCallback((api: ExcalidrawImperativeAPI) => {
-    const canvas = createCanvasApi(api, () => gone.current);
+    // Sheets show what crosses their edge instead of hiding it (SHT-6): the part outside is
+    // dimmed by Triya Board's own overlay, so a frame must not cut its content off. Excalidraw
+    // goes back to clipping whenever it loads a scene, so this is watched for as long as the
+    // canvas lives. The check is one comparison; it costs nothing on the pointer-move path.
+    api.onChange((_elements, appState) => {
+      if (appState.frameRendering.clip && !gone.current) {
+        api.updateFrameRendering({ clip: false });
+      }
+    });
+    const canvas = createCanvasApi(api, () => gone.current, CANVAS_TOOLS);
     let announced = false;
     const announce = () => {
       if (announced || gone.current) return;
@@ -119,6 +148,7 @@ export default function ExcalidrawCanvas({
           <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
         {footer ? <Footer>{footer}</Footer> : null}
+        {canvasLayer}
       </Excalidraw>
     </div>
   );

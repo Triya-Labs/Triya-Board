@@ -192,6 +192,8 @@ export interface SettingsMap {
   readonly theme: "light" | "dark";
   /** Projects and folders the user has folded shut in the project tree (HOME-1). */
   readonly collapsedTreeNodes: readonly string[];
+  /** The paper chosen for the sheet placed last, offered again for the next one (SHT-2). */
+  readonly lastSheet: { readonly size: string; readonly orientation: string };
 }
 
 export interface SettingRecord {

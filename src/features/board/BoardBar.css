@@ -67,3 +67,7 @@
   color: #c62828;
   font-weight: 600;
 }
+
+.tb-board-bar__label {
+  margin-left: 6px;
+}

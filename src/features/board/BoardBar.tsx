@@ -15,6 +15,10 @@ export interface BoardBarProps {
   readonly styleMode: StyleMode;
   readonly onRename: () => void;
   readonly onToggleStyle: () => void;
+  /** Opens the paper chooser for a new sheet (SHT-1). Undefined until the sheet tools are loaded. */
+  readonly onAddSheet: (() => void) | undefined;
+  /** Shows or hides the sheet list (SHT-4). Undefined until the sheet tools are loaded. */
+  readonly onToggleSheets: (() => void) | undefined;
 }
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
@@ -25,7 +29,7 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
 
 /**
  * Triya Board's own controls on the canvas: the way home, the board's title, whether the drawing
- * is saved, and the drawing style (CAN-2). It sits in the canvas's bottom bar, the one place
+ * is saved, the drawing style (CAN-2) and sheets (SHT-1, SHT-4). It sits in the canvas's bottom bar, the one place
  * Excalidraw leaves free on a portrait tablet. Every action here is in the canvas menu too.
  */
 export function BoardBar({
@@ -37,6 +41,8 @@ export function BoardBar({
   styleMode,
   onRename,
   onToggleStyle,
+  onAddSheet,
+  onToggleSheets,
 }: BoardBarProps) {
   const handDrawn = styleMode === "hand-drawn";
   return (
@@ -96,6 +102,36 @@ export function BoardBar({
         onClick={onToggleStyle}
       >
         {handDrawn ? "Hand-drawn" : "Clean"}
+      </button>
+      <button
+        type="button"
+        className="tb-board-bar__control"
+        data-testid="add-sheet"
+        aria-label="Add a sheet"
+        disabled={readOnly || !onAddSheet}
+        onClick={onAddSheet}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+          <path
+            d="M5 4h9l5 5v11H5zM12 10v7M8.5 13.5h7"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="tb-board-bar__label">Sheet</span>
+      </button>
+      <button
+        type="button"
+        className="tb-board-bar__control"
+        data-testid="toggle-sheets"
+        aria-label="Sheet list"
+        disabled={!onToggleSheets}
+        onClick={onToggleSheets}
+      >
+        Sheets
       </button>
     </div>
   );

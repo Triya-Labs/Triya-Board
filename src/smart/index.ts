@@ -1,0 +1,11 @@
+/**
+ * The smart layer (ARCHITECTURE §6): what makes ordinary Excalidraw elements behave as Triya
+ * Board's sheets, title strips, stamps and annotations. The metadata types live in
+ * `@/core/triyaMeta` and the geometry in `@/core/sheets`, where the pure code can reach them.
+ */
+export type { ReconcileContext, ReconcileResult, SmartRule } from "./reconcile";
+export { reconcile, SMART_RULES } from "./reconcile";
+export type { ReconcileRunner, ReconcileRunnerOptions } from "./runner";
+export { startReconcileRunner } from "./runner";
+export type { NewSheet } from "./sheetOps";
+export { addSheet, changeSheetPaper, moveSheet, removeSheet, reorderSheets } from "./sheetOps";
