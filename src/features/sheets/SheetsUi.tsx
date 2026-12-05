@@ -4,6 +4,7 @@ import { MIN_PRINTED_TEXT_PT } from "@/core/limits";
 import { sheetLabel } from "@/core/sheets";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { showNotice } from "@/ui/noticeStore";
+import { AuthorDialog } from "./AuthorDialog";
 import type { FitProposal, SheetsController } from "./controller";
 import { PaperDialog } from "./PaperDialog";
 import { SheetPanel } from "./SheetPanel";
@@ -42,7 +43,7 @@ export function fitSheetAroundContent(controller: SheetsController): void {
  */
 export function SheetsUi({ controller, readOnly }: SheetsUiProps) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  const { sheets, panelOpen, choice } = state;
+  const { sheets, panelOpen, choice, strip } = state;
   // A read-only window can look at the list and nothing else.
   const dialog = readOnly ? undefined : state.dialog;
   const fit = useCallback(() => fitSheetAroundContent(controller), [controller]);
@@ -52,7 +53,24 @@ export function SheetsUi({ controller, readOnly }: SheetsUiProps) {
   return (
     <>
       {panelOpen ? (
-        <SheetPanel controller={controller} sheets={sheets} readOnly={readOnly} onFit={fit} />
+        <SheetPanel
+          controller={controller}
+          sheets={sheets}
+          readOnly={readOnly}
+          strip={strip}
+          onFit={fit}
+        />
+      ) : null}
+      {/* Says that the board's title strip data has been read. For the end-to-end tests. */}
+      {strip.ready ? <span hidden data-testid="strip-ready" data-variant={strip.variant} /> : null}
+      {dialog?.kind === "author" ? (
+        <AuthorDialog
+          name={strip.author ?? null}
+          first={dialog.first}
+          onSave={controller.saveAuthor}
+          // Asked once: leaving the first dialog is the answer "no name" (TTL-3).
+          onCancel={dialog.first ? () => controller.saveAuthor(null) : controller.closeDialog}
+        />
       ) : null}
       {dialog?.kind === "place" ? (
         <PaperDialog

@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  SHEET_FIT_MARGIN_MM,
+  SHEET_FIT_STRIP_GAP_MM,
+  TITLE_STRIP_HEIGHT_MM,
+  TITLE_STRIP_INSET_MM,
+} from "@/core/limits";
+import type { StripVariant } from "@/core/model";
 import type { SceneElement, SheetChoice } from "@/core/sheets";
-import { paperSize } from "@/core/sheets";
+import { mmToUnits, paperSize } from "@/core/sheets";
 import type { CanvasApi } from "@/excalidraw";
+import { fakeMeasure } from "@/smart/testSupport";
+import type { StripBoard, StripStore } from "./controller";
 import { createSheetsController } from "./controller";
 
 type Versioned = SceneElement & { versionNonce: number };
@@ -25,7 +34,9 @@ function fakeCanvas(initial: readonly SceneElement[] = []) {
     scrollX: 0,
     scrollY: 0,
     zoom: 1,
+    fontLoaded: true,
   };
+  const textListeners = new Set<() => void>();
   const nothing = () => () => undefined;
   const canvas = {
     getElements: () => elements,
@@ -55,6 +66,12 @@ function fakeCanvas(initial: readonly SceneElement[] = []) {
       emit();
     },
     showElements: (ids: readonly string[], fill: number) => void shown.push({ ids, fill }),
+    measureText: (value: string, fontSize: number) =>
+      state.fontLoaded ? fakeMeasure(value, fontSize) : undefined,
+    onTextMeasurable: (listener: () => void) => {
+      textListeners.add(listener);
+      return () => void textListeners.delete(listener);
+    },
   } as unknown as CanvasApi;
   return {
     canvas,
@@ -72,6 +89,13 @@ function fakeCanvas(initial: readonly SceneElement[] = []) {
       vi.runAllTimers();
     },
     emit,
+    /** The strip's font arrives. */
+    loadFont() {
+      state.fontLoaded = true;
+      for (const listener of [...textListeners]) listener();
+      vi.runAllTimers();
+    },
+    textListeners,
   };
 }
 
@@ -91,6 +115,15 @@ const text = (id: string, x: number, y: number, fontSize = 20): SceneElement => 
   type: "text",
   fontSize,
 });
+
+/** A sheet as it is stored: a frame with sheet metadata, A3 landscape, first in the list. */
+const sheetFrame = (id: string, x: number, y: number, width: number, height: number) =>
+  ({
+    ...shape(id, x, y, width, height),
+    type: "frame",
+    name: "Sheet 1 — A3 landscape",
+    customData: { triya: { v: 1, kind: "sheet", size: "A3", orientation: "landscape", order: 1 } },
+  }) satisfies SceneElement;
 
 function start(initial: readonly SceneElement[] = [], canWrite = true) {
   const fake = fakeCanvas(initial);
@@ -389,5 +422,334 @@ describe("the end of a board's sheets", () => {
     edit((elements) => [...elements, shape("a", 0, 0)]);
     expect(applied).toEqual([]);
     expect(calls).toBe(0);
+  });
+});
+
+describe("title strips (TTL-1, TTL-2, TTL-3)", () => {
+  const BOARD: StripBoard = {
+    projectId: "p1",
+    title: "Strainer arrangement",
+    number: "SK-001",
+    stripVariant: null,
+  };
+
+  /** Where the strip's data comes from in these tests, and what was stored there. */
+  function fakeStore(
+    initial: {
+      author?: string | null;
+      project?: { name: string; defaultStripVariant: StripVariant | undefined } | null;
+    } = {},
+  ) {
+    const saved = { authors: [] as (string | null)[], variants: [] as (StripVariant | null)[] };
+    const project =
+      initial.project === null
+        ? undefined
+        : (initial.project ?? { name: "Pump Station", defaultStripVariant: "minimal" as const });
+    const store: StripStore = {
+      loadProject: async () => project,
+      loadAuthor: async () => initial.author,
+      saveAuthor: async (name) => void saved.authors.push(name),
+      saveVariant: async (variant) => void saved.variants.push(variant),
+    };
+    return { store, saved };
+  }
+
+  /** Lets the reads of project and author finish, and the reconciler have its turn. */
+  async function settle() {
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    vi.runAllTimers();
+  }
+
+  async function startBoard(
+    options: {
+      initial?: readonly SceneElement[];
+      board?: StripBoard;
+      store?: Parameters<typeof fakeStore>[0];
+      canWrite?: boolean;
+      fontLoaded?: boolean;
+    } = {},
+  ) {
+    const fake = fakeCanvas(options.initial ?? []);
+    fake.state.fontLoaded = options.fontLoaded ?? true;
+    let next = 1;
+    const controller = createSheetsController({
+      canvas: fake.canvas,
+      canWrite: () => options.canWrite ?? true,
+      newId: () => `sheet-${next++}`,
+      today: () => "2026-12-05",
+    });
+    vi.runAllTimers();
+    const stored = fakeStore(options.store);
+    const board = options.board ?? BOARD;
+    controller.showBoard(board, stored.store);
+    await settle();
+    return { ...fake, ...stored, controller, board };
+  }
+
+  const stripText = (elements: readonly SceneElement[], part: string, sheetId = "sheet-1") =>
+    (
+      elements.find((element) => element.id === `${sheetId}:strip:${part}`) as
+        | { text?: string }
+        | undefined
+    )?.text;
+  const stripParts = (elements: readonly SceneElement[]) =>
+    elements.filter((element) => element.id.includes(":strip:"));
+
+  it("makes no strip and asks nothing until the board's data has been read", () => {
+    const { controller, elements } = start();
+    expect(controller.getState().strip).toMatchObject({ ready: false, author: undefined });
+    controller.place(A4_PORTRAIT);
+    expect(elements().map((element) => element.type)).toEqual(["frame"]);
+    expect(controller.getState().dialog).toBeUndefined();
+  });
+
+  it("places a sheet together with its filled-in strip, as one step", async () => {
+    const { controller, elements, applied } = await startBoard({ store: { author: "S. Patil" } });
+    expect(controller.getState().strip).toEqual({
+      ready: true,
+      variant: "minimal",
+      ownVariant: null,
+      projectDefault: "minimal",
+      author: "S. Patil",
+    });
+    controller.place(A4_PORTRAIT);
+    expect(applied).toEqual([true]);
+    expect(stripText(elements(), "field:project")).toBe("Pump Station");
+    expect(stripText(elements(), "field:title")).toBe("Strainer arrangement");
+    expect(stripText(elements(), "field:number")).toBe("SK-001");
+    expect(stripText(elements(), "field:revision")).toBe("–");
+    expect(stripText(elements(), "field:date")).toBe("2026-12-05");
+    expect(stripText(elements(), "field:sheet")).toBe("1 of 1");
+    expect(stripText(elements(), "field:author")).toBe("S. Patil");
+    expect(stripText(elements(), "field:scale")).toBe("NTS");
+    // Nothing is left for the reconciler to do.
+    vi.runAllTimers();
+    expect(applied).toEqual([true]);
+  });
+
+  it("leaves the project out in Unfiled, and the number when the board has none", async () => {
+    const { controller, elements } = await startBoard({
+      board: { ...BOARD, projectId: "unfiled", number: null },
+      store: { author: null, project: { name: "Unfiled", defaultStripVariant: "minimal" } },
+    });
+    controller.place(A4_PORTRAIT);
+    expect(stripText(elements(), "field:title")).toBe("Strainer arrangement");
+    expect(stripText(elements(), "field:project")).toBeUndefined();
+    expect(stripText(elements(), "field:number")).toBeUndefined();
+    expect(stripText(elements(), "field:author")).toBeUndefined();
+  });
+
+  it("updates the strip when the board is renamed or renumbered", async () => {
+    const { controller, elements, applied, store } = await startBoard({ store: { author: null } });
+    controller.place(A4_PORTRAIT);
+    controller.showBoard({ ...BOARD, title: "Valve chamber", number: null }, store);
+    vi.runAllTimers();
+    expect(stripText(elements(), "field:title")).toBe("Valve chamber");
+    expect(stripText(elements(), "field:number")).toBeUndefined();
+    // The app's own doing: it is not a step the user could undo.
+    expect(applied).toEqual([true, false]);
+    // Telling it the same again changes nothing.
+    controller.showBoard({ ...BOARD, title: "Valve chamber", number: null }, store);
+    vi.runAllTimers();
+    expect(applied).toEqual([true, false]);
+  });
+
+  it('updates "Sheet X of Y" on every sheet when the order changes', async () => {
+    const { controller, elements } = await startBoard({ store: { author: null } });
+    controller.place(A4_PORTRAIT);
+    controller.place(A4_PORTRAIT);
+    expect(stripText(elements(), "field:sheet", "sheet-1")).toBe("1 of 2");
+    expect(stripText(elements(), "field:sheet", "sheet-2")).toBe("2 of 2");
+    controller.move("sheet-2", -1);
+    expect(stripText(elements(), "field:sheet", "sheet-1")).toBe("2 of 2");
+    expect(stripText(elements(), "field:sheet", "sheet-2")).toBe("1 of 2");
+    controller.remove("sheet-2");
+    expect(stripText(elements(), "field:sheet", "sheet-1")).toBe("1 of 1");
+    expect(stripParts(elements()).every((element) => element.id.startsWith("sheet-1:"))).toBe(true);
+  });
+
+  describe("the variant (TTL-1)", () => {
+    it("follows the project's default until the board chooses its own", async () => {
+      const { controller, elements, saved } = await startBoard({
+        store: { author: null, project: { name: "Pump Station", defaultStripVariant: "none" } },
+      });
+      controller.place(A4_PORTRAIT);
+      expect(controller.getState().strip).toMatchObject({ variant: "none", ownVariant: null });
+      expect(stripParts(elements())).toEqual([]);
+
+      controller.setStripVariant("minimal");
+      vi.runAllTimers();
+      expect(controller.getState().strip).toMatchObject({
+        variant: "minimal",
+        ownVariant: "minimal",
+        projectDefault: "none",
+      });
+      expect(stripText(elements(), "field:title")).toBe("Strainer arrangement");
+      expect(saved.variants).toEqual(["minimal"]);
+
+      controller.setStripVariant(null);
+      vi.runAllTimers();
+      expect(controller.getState().strip).toMatchObject({ variant: "none", ownVariant: null });
+      expect(stripParts(elements())).toEqual([]);
+      expect(saved.variants).toEqual(["minimal", null]);
+    });
+
+    it("shows the revision table on Sheet 1 only", async () => {
+      const { controller, elements } = await startBoard({
+        board: { ...BOARD, stripVariant: "minimal-with-revisions" },
+        store: { author: null },
+      });
+      controller.place(A4_PORTRAIT);
+      controller.place(A4_PORTRAIT);
+      const tableOn = (sheetId: string) =>
+        elements().some((element) => element.id === `${sheetId}:strip:rev:frame`);
+      expect([tableOn("sheet-1"), tableOn("sheet-2")]).toEqual([true, false]);
+      expect(stripText(elements(), "rev:head:description")).toBe("DESCRIPTION");
+    });
+
+    it("uses minimal for a board whose project cannot be found", async () => {
+      const { controller } = await startBoard({ store: { author: null, project: null } });
+      expect(controller.getState().strip).toMatchObject({ ready: true, variant: "minimal" });
+    });
+
+    it("is not changed from a window that may not write", async () => {
+      const { controller, saved } = await startBoard({ canWrite: false });
+      controller.setStripVariant("none");
+      expect(controller.getState().strip.variant).toBe("minimal");
+      expect(saved.variants).toEqual([]);
+    });
+  });
+
+  describe("the author's name (TTL-3)", () => {
+    it("is asked for when the first strip is made, and the answer goes on the strip", async () => {
+      const { controller, elements, saved } = await startBoard();
+      expect(controller.getState().dialog).toBeUndefined();
+      controller.place(A4_PORTRAIT);
+      expect(controller.getState().dialog).toEqual({ kind: "author", first: true });
+      expect(stripText(elements(), "field:author")).toBeUndefined();
+
+      controller.saveAuthor("  S.  Patil ");
+      vi.runAllTimers();
+      expect(controller.getState().dialog).toBeUndefined();
+      expect(controller.getState().strip.author).toBe("S. Patil");
+      expect(saved.authors).toEqual(["S. Patil"]);
+      expect(stripText(elements(), "field:author")).toBe("S. Patil");
+
+      // Asked once: the next sheet brings no question.
+      controller.place(A4_PORTRAIT);
+      expect(controller.getState().dialog).toBeUndefined();
+      expect(stripText(elements(), "field:author", "sheet-2")).toBe("S. Patil");
+    });
+
+    it("can be skipped, which is remembered as an answer", async () => {
+      const { controller, elements, saved } = await startBoard();
+      controller.place(A4_PORTRAIT);
+      controller.saveAuthor(null);
+      vi.runAllTimers();
+      expect(saved.authors).toEqual([null]);
+      expect(controller.getState().strip.author).toBeNull();
+      expect(stripText(elements(), "field:author")).toBeUndefined();
+      controller.place(A4_PORTRAIT);
+      expect(controller.getState().dialog).toBeUndefined();
+    });
+
+    it("is not asked for when the device has an answer already", async () => {
+      for (const author of ["S. Patil", null]) {
+        const { controller } = await startBoard({ store: { author } });
+        controller.place(A4_PORTRAIT);
+        expect(controller.getState().dialog, String(author)).toBeUndefined();
+      }
+    });
+
+    it("is not asked for when the board has no strip, or the window may not write", async () => {
+      const none = await startBoard({ board: { ...BOARD, stripVariant: "none" } });
+      none.controller.place(A4_PORTRAIT);
+      expect(none.controller.getState().dialog).toBeUndefined();
+
+      const viewer = await startBoard({
+        canWrite: false,
+        initial: [sheetFrame("s", 0, 0, A3.width, A3.height)],
+      });
+      expect(viewer.controller.getState().dialog).toBeUndefined();
+    });
+
+    it("is asked for when a board is opened whose sheets get their first strips", async () => {
+      const { controller, elements, applied } = await startBoard({
+        initial: [sheetFrame("s", 0, 0, A3.width, A3.height)],
+      });
+      expect(stripText(elements(), "field:title", "s")).toBe("Strainer arrangement");
+      // Made by the app, outside the undo history.
+      expect(applied).toEqual([false]);
+      expect(controller.getState().dialog).toEqual({ kind: "author", first: true });
+    });
+
+    it("can be changed later, also back to no name", async () => {
+      const { controller, elements, saved } = await startBoard({ store: { author: "S. Patil" } });
+      controller.place(A4_PORTRAIT);
+      controller.editAuthor();
+      expect(controller.getState().dialog).toEqual({ kind: "author", first: false });
+      controller.closeDialog();
+      expect(saved.authors).toEqual([]);
+
+      controller.editAuthor();
+      controller.saveAuthor("A. Rao");
+      vi.runAllTimers();
+      expect(stripText(elements(), "field:author")).toBe("A. Rao");
+      controller.saveAuthor("   ");
+      vi.runAllTimers();
+      expect(stripText(elements(), "field:author")).toBeUndefined();
+      expect(saved.authors).toEqual(["A. Rao", null]);
+    });
+  });
+
+  it("waits for the strip's font, and then makes the strip outside the undo history", async () => {
+    const { controller, elements, applied, loadFont } = await startBoard({
+      store: { author: null },
+      fontLoaded: false,
+    });
+    controller.place(A4_PORTRAIT);
+    vi.runAllTimers();
+    expect(applied).toEqual([true]);
+    expect(stripParts(elements())).toEqual([]);
+    loadFont();
+    expect(applied).toEqual([true, false]);
+    expect(stripText(elements(), "field:title")).toBe("Strainer arrangement");
+  });
+
+  it("fits a sheet with room for the strip under the content", async () => {
+    // As high as A4 landscape allows with its margins: without a strip it fits at scale 1.
+    const content = shape("tall", 0, 0, 400, mmToUnits(210 - 2 * SHEET_FIT_MARGIN_MM));
+    const plain = start([content]);
+    expect(plain.controller.fit()).toMatchObject({ kind: "plan", plan: { scale: 1 } });
+
+    const { controller } = await startBoard({ initial: [content], store: { author: null } });
+    const proposal = controller.fit();
+    if (proposal.kind !== "plan") throw new Error("Nothing was fitted");
+    const { rect, scale } = proposal.plan;
+    const room = mmToUnits(TITLE_STRIP_INSET_MM + TITLE_STRIP_HEIGHT_MM + SHEET_FIT_STRIP_GAP_MM);
+    const under = rect.y + rect.height - (content.y + content.height);
+    expect(under).toBeGreaterThanOrEqual(room * scale - 1e-6);
+    // And still the margin above it.
+    expect(content.y - rect.y).toBeGreaterThanOrEqual(
+      mmToUnits(SHEET_FIT_MARGIN_MM) * scale - 1e-6,
+    );
+  });
+
+  it("fits as before on a board without a strip", async () => {
+    const content = shape("tall", 0, 0, 400, mmToUnits(210 - 2 * SHEET_FIT_MARGIN_MM));
+    const { controller } = await startBoard({
+      initial: [content],
+      board: { ...BOARD, stripVariant: "none" },
+    });
+    const plain = start([content]).controller.fit();
+    expect(plain).toMatchObject({ kind: "plan", plan: { scale: 1 } });
+    expect(controller.fit()).toEqual(plain);
+  });
+
+  it("stops waiting for the font once disposed", async () => {
+    const { controller, textListeners } = await startBoard();
+    expect(textListeners.size).toBe(1);
+    controller.dispose();
+    expect(textListeners.size).toBe(0);
   });
 });

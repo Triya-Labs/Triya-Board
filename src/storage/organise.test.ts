@@ -49,6 +49,31 @@ describe("projects (ORG-1, ORG-4)", () => {
     ]);
   });
 
+  it("starts a project with the minimal title strip, or the one it was created with (TTL-1)", async () => {
+    const { storage } = await open();
+    expect((await storage.projects.create({ name: "A" })).defaultStripVariant).toBe("minimal");
+    const chosen = await storage.projects.create({
+      name: "B",
+      defaultStripVariant: "minimal-with-revisions",
+    });
+    expect(chosen.defaultStripVariant).toBe("minimal-with-revisions");
+    expect((await storage.projects.get(UNFILED_PROJECT_ID))?.defaultStripVariant).toBe("minimal");
+    const odd = await storage.projects.create({ name: "C", defaultStripVariant: "full" as never });
+    expect(odd.defaultStripVariant).toBe("minimal");
+  });
+
+  it("changes a project's default title strip and leaves it alone otherwise (TTL-1)", async () => {
+    const { storage } = await open();
+    const project = await storage.projects.create({ name: "Pump Station" });
+    const changed = await storage.projects.update(project.id, { defaultStripVariant: "none" });
+    expect(changed.defaultStripVariant).toBe("none");
+    expect(
+      (await storage.projects.update(project.id, { name: "Intake" })).defaultStripVariant,
+    ).toBe("none");
+    const odd = await storage.projects.update(project.id, { defaultStripVariant: "x" as never });
+    expect(odd.defaultStripVariant).toBe("none");
+  });
+
   it("defaults to A-B-C, no prefix, and a name when none was typed", async () => {
     const { storage } = await open();
     expect(await storage.projects.create({ name: "   " })).toMatchObject({
@@ -251,6 +276,32 @@ describe("document identity (DOC-1, DOC-2, DOC-3)", () => {
     await expect(storage.boards.update("missing", { title: "X" })).rejects.toBeInstanceOf(
       BoardNotFoundError,
     );
+  });
+});
+
+describe("a board's title strip (TTL-1)", () => {
+  it("follows its project until it is given a variant of its own, and can go back", async () => {
+    const { storage } = await open();
+    const board = await storage.boards.create({ title: "Strainer", number: "SK-001" });
+    expect(board.stripVariant).toBeNull();
+
+    const own = await storage.boards.update(board.id, { stripVariant: "none" });
+    expect(own).toMatchObject({ stripVariant: "none", title: "Strainer", number: "SK-001" });
+    expect((await storage.boards.get(board.id))?.stripVariant).toBe("none");
+
+    // Renaming does not touch it.
+    expect((await storage.boards.update(board.id, { title: "Valve" })).stripVariant).toBe("none");
+
+    const back = await storage.boards.update(board.id, { stripVariant: null });
+    expect(back.stripVariant).toBeNull();
+  });
+
+  it("keeps the variant it has when asked for one that does not exist", async () => {
+    const { storage } = await open();
+    const board = await storage.boards.create();
+    await storage.boards.update(board.id, { stripVariant: "minimal-with-revisions" });
+    const odd = await storage.boards.update(board.id, { stripVariant: "full" as never });
+    expect(odd.stripVariant).toBe("minimal-with-revisions");
   });
 });
 
