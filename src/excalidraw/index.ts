@@ -10,5 +10,6 @@ export type {
 } from "./BoardCanvas";
 export { BoardCanvas } from "./BoardCanvas";
 export type { CanvasApi, SceneSnapshot } from "./canvasApi";
+export { CANVAS_LAYER_CLASS } from "./canvasLayer";
 export { preloadBoardCanvas } from "./loader";
 export type * from "./types";

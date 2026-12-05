@@ -1,6 +1,8 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { describe, expect, it, vi } from "vitest";
+import type { CanvasTools } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
+import type { ExcalidrawElement } from "./types";
 
 type Listener = (...args: unknown[]) => void;
 
@@ -141,5 +143,146 @@ describe("createCanvasApi", () => {
     expect(canvas.snapshotScene()).toBeUndefined();
     expect(canvas.collectFiles(["f1"])).toEqual([]);
     expect(canvas.availableFileIds(["f1"])).toEqual([]);
+  });
+
+  describe("changing the scene from outside", () => {
+    const tools: CanvasTools = {
+      withChanges: (element, changes) =>
+        ({ ...element, ...changes, version: element.version + 1 }) as ExcalidrawElement,
+      complete: (elements) => elements.map((element) => ({ ...element, version: 1 })) as never,
+      capture: { undoable: "IMMEDIATELY", never: "NEVER" },
+    };
+    const busyFlags = {
+      isResizing: false,
+      isRotating: false,
+      selectedElementsAreBeingDragged: false,
+      newElement: null,
+      multiElement: null,
+      selectionElement: null,
+      editingTextElement: null,
+      editingFrame: null,
+    };
+
+    function sceneApi() {
+      const fake = fakeExcalidrawApi();
+      const deleted = { id: "gone", type: "rectangle", version: 1, isDeleted: true };
+      const live = { id: "a", type: "rectangle", version: 1, isDeleted: false, x: 0 };
+      const updateScene = vi.fn();
+      Object.assign(fake.api, {
+        updateScene,
+        getSceneElements: () => [live],
+        getSceneElementsIncludingDeleted: () => [deleted, live],
+      });
+      Object.assign(fake.appState, busyFlags, { selectedElementIds: {} });
+      return {
+        ...fake,
+        deleted,
+        live,
+        updateScene,
+        canvas: createCanvasApi(fake.api, () => false, tools),
+      };
+    }
+
+    it("puts the app's own corrections on the canvas outside the undo history", () => {
+      const { canvas, live, deleted, updateScene } = sceneApi();
+      canvas.applyElements([{ ...live, x: 5 }] as never, { undoable: false });
+      expect(updateScene).toHaveBeenCalledWith({
+        elements: [deleted, { ...live, x: 5, version: 2 }],
+        captureUpdate: "NEVER",
+      });
+    });
+
+    it("puts a user's action on the canvas as one undo step", () => {
+      const { canvas, live, updateScene } = sceneApi();
+      const sheet = { id: "s", type: "frame", x: 0, y: 0, width: 10, height: 10 };
+      canvas.applyElements([live, sheet] as never, { undoable: true });
+      const update = updateScene.mock.calls[0]?.[0];
+      expect(update.captureUpdate).toBe("IMMEDIATELY");
+      expect(update.elements.map((element: { id: string }) => element.id)).toEqual([
+        "gone",
+        "a",
+        "s",
+      ]);
+      expect(update.appState).toBeUndefined();
+    });
+
+    it("leaves the canvas alone when the wanted scene is already there", () => {
+      const { canvas, live, updateScene } = sceneApi();
+      canvas.applyElements([live] as never, { undoable: false });
+      expect(updateScene).not.toHaveBeenCalled();
+    });
+
+    it("leaves a canvas alone that has left the screen", () => {
+      const fake = sceneApi();
+      const canvas = createCanvasApi(fake.api, () => true, tools);
+      canvas.applyElements([] as never, { undoable: true });
+      canvas.showElements(["a"], 0.9);
+      expect(fake.updateScene).not.toHaveBeenCalled();
+      expect(fake.scrollToContent).not.toHaveBeenCalled();
+    });
+
+    it("reports the user as busy during a drag, a resize, a new shape, text or a frame's name", () => {
+      const { canvas, appState } = sceneApi();
+      expect(canvas.isBusy()).toBe(false);
+      const busyWhen: Record<string, unknown> = {
+        isResizing: true,
+        isRotating: true,
+        selectedElementsAreBeingDragged: true,
+        newElement: {},
+        multiElement: {},
+        selectionElement: {},
+        editingTextElement: {},
+        editingFrame: "frame-id",
+      };
+      for (const [flag, value] of Object.entries(busyWhen)) {
+        Object.assign(appState, busyFlags, { [flag]: value });
+        expect(canvas.isBusy(), flag).toBe(true);
+      }
+    });
+
+    it("lists the selected elements", () => {
+      const { canvas, appState } = sceneApi();
+      Object.assign(appState, { selectedElementIds: { a: true, b: true } });
+      expect(canvas.getSelectedElementIds()).toEqual(["a", "b"]);
+    });
+
+    it("brings elements into view, filling a share of it", () => {
+      const { canvas, live, scrollToContent } = sceneApi();
+      canvas.showElements(["a", "not-there"], 0.9);
+      expect(scrollToContent).toHaveBeenCalledWith([live], {
+        fitToViewport: true,
+        viewportZoomFactor: 0.9,
+        animate: true,
+        duration: 250,
+      });
+      canvas.showElements(["not-there"], 0.9);
+      expect(scrollToContent).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes on pointer-down and scroll changes until the listener unsubscribes", () => {
+      const fake = fakeExcalidrawApi();
+      const down = new Set<Listener>();
+      const scroll = new Set<Listener>();
+      const subscribe = (listeners: Set<Listener>) => (listener: Listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      };
+      Object.assign(fake.api, {
+        onPointerDown: subscribe(down),
+        onScrollChange: subscribe(scroll),
+      });
+      const canvas = createCanvasApi(fake.api);
+      const onDown = vi.fn();
+      const onScroll = vi.fn();
+      const stopDown = canvas.onPointerDown(onDown);
+      const stopScroll = canvas.onScrollChange(onScroll);
+      for (const notify of down) notify({}, {}, {});
+      for (const notify of scroll) notify(1, 2, { value: 1 });
+      expect(onDown).toHaveBeenCalledWith();
+      expect(onScroll).toHaveBeenCalledWith();
+      stopDown();
+      stopScroll();
+      expect(down.size + scroll.size).toBe(0);
+    });
   });
 });

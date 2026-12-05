@@ -1,8 +1,11 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { pickPersistedAppState } from "@/core/appState";
 import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model";
+import type { SceneElement } from "@/core/sheets";
 import type { StyleMode } from "@/core/style";
 import { styleAppState } from "@/core/style";
+import type { SceneTools } from "./applyElements";
+import { mergeScene } from "./applyElements";
 import type { CanvasFile } from "./files";
 import { canvasFileToStoredFile } from "./files";
 import type { AppState, BinaryFiles, NonDeletedExcalidrawElement } from "./types";
@@ -55,7 +58,55 @@ export interface CanvasApi {
   availableFileIds(ids: readonly string[]): string[];
   /** Sets the style new shapes are drawn in (CAN-2). Existing shapes are not touched. */
   setStyle(mode: StyleMode): void;
+  /**
+   * Calls `listener` at each pointer-down on the canvas. Returns a function that stops
+   * listening.
+   */
+  onPointerDown(listener: () => void): () => void;
+  /**
+   * Calls `listener` when the view is scrolled or zoomed. It fires for every frame of a pan, so
+   * the listener must do next to nothing. Returns a function that stops listening.
+   */
+  onScrollChange(listener: () => void): () => void;
+  /**
+   * Whether the user is in the middle of something: dragging, resizing, rotating, drawing a
+   * shape, or typing text or a frame's name. The scene must not be changed from outside then.
+   */
+  isBusy(): boolean;
+  /** The ids of the selected elements. */
+  getSelectedElementIds(): string[];
+  /**
+   * Makes the canvas show `wanted`, the scene without deleted elements. Elements that are the
+   * same objects as on the canvas, or equal to them, are left alone; changed ones get a new
+   * version; missing ones are deleted; new ones are completed and put on top.
+   *
+   * `undoable` says whose change it is: the user's own action, which undo takes back in one
+   * step, or the app keeping its elements in order, which never enters the undo history
+   * (ARCHITECTURE §6.4).
+   */
+  applyElements(wanted: readonly SceneElement[], options: { readonly undoable: boolean }): void;
+  /**
+   * Scrolls and zooms so that these elements fill the given share of the view. Ids that are not
+   * on the canvas are ignored.
+   */
+  showElements(ids: readonly string[], fill: number): void;
 }
+
+/** What the canvas API needs from the Excalidraw runtime to change a scene. */
+export interface CanvasTools extends SceneTools {
+  /** Excalidraw's `CaptureUpdateAction` values for "one undo step" and "not in the history". */
+  readonly capture: { readonly undoable: unknown; readonly never: unknown };
+}
+
+const NO_TOOLS: CanvasTools = {
+  withChanges: () => {
+    throw new Error("The canvas was created without scene tools");
+  },
+  complete: () => {
+    throw new Error("The canvas was created without scene tools");
+  },
+  capture: { undoable: undefined, never: undefined },
+};
 
 /** An order-sensitive hash over the elements' change counters. Cheap: one pass, no allocation. */
 function hashElements(elements: readonly NonDeletedExcalidrawElement[]): number {
@@ -73,6 +124,7 @@ function hashElements(elements: readonly NonDeletedExcalidrawElement[]): number 
 export function createCanvasApi(
   api: ExcalidrawImperativeAPI,
   isGone: () => boolean = () => false,
+  tools: CanvasTools = NO_TOOLS,
 ): CanvasApi {
   return {
     getElements: () => api.getSceneElements(),
@@ -117,6 +169,52 @@ export function createCanvasApi(
       if (isGone()) return;
       // The numbers are Excalidraw's own; its types brand the font family, hence the cast.
       api.updateScene({ appState: styleAppState(mode) as unknown as Pick<AppState, never> });
+    },
+
+    onPointerDown: (listener) => api.onPointerDown(() => listener()),
+    onScrollChange: (listener) => api.onScrollChange(() => listener()),
+
+    isBusy() {
+      const state = api.getAppState();
+      return (
+        state.isResizing ||
+        state.isRotating ||
+        state.selectedElementsAreBeingDragged ||
+        state.newElement !== null ||
+        state.multiElement !== null ||
+        state.selectionElement !== null ||
+        state.editingTextElement !== null ||
+        state.editingFrame !== null
+      );
+    },
+
+    getSelectedElementIds() {
+      const selected = api.getAppState().selectedElementIds;
+      return Object.keys(selected).filter((id) => selected[id]);
+    },
+
+    applyElements(wanted, { undoable }) {
+      if (isGone()) return;
+      const merged = mergeScene(api.getSceneElementsIncludingDeleted(), wanted, tools);
+      if (!merged) return;
+      type SceneUpdate = Parameters<ExcalidrawImperativeAPI["updateScene"]>[0];
+      api.updateScene({
+        elements: merged,
+        captureUpdate: undoable ? tools.capture.undoable : tools.capture.never,
+      } as SceneUpdate);
+    },
+
+    showElements(ids, fill) {
+      if (isGone()) return;
+      const wanted = new Set(ids);
+      const targets = api.getSceneElements().filter((element) => wanted.has(element.id));
+      if (targets.length === 0) return;
+      api.scrollToContent(targets, {
+        fitToViewport: true,
+        viewportZoomFactor: fill,
+        animate: true,
+        duration: 250,
+      });
     },
   };
 }

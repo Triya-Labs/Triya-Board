@@ -48,6 +48,12 @@ export interface BoardCanvasProps {
    */
   readonly footer?: ReactNode;
   /**
+   * Something drawn over the canvas and under its toolbars, such as the sheet overlay. It is
+   * rendered inside the canvas's own container, which it should fill with an absolutely
+   * positioned element that takes no pointer events (see `canvas.css`).
+   */
+  readonly canvasLayer?: ReactNode;
+  /**
    * Called once the canvas shows `initialScene` and can be driven from outside. Changes from
    * this moment on are the user's.
    */
