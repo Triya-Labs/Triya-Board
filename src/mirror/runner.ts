@@ -76,6 +76,35 @@ export function mirrorSource(storage: Storage): MirrorSource {
 let started = false;
 let channel: BroadcastChannel | null = null;
 
+/**
+ * Pointers that are down in this window. While one is, a run does not start, and one that is
+ * going waits between files: nothing of the mirror runs while someone draws.
+ */
+const pointersDown = new Set<number>();
+let whenReleased: (() => void)[] = [];
+
+function watchPointers(): void {
+  const release = (event?: PointerEvent) => {
+    if (event) pointersDown.delete(event.pointerId);
+    else pointersDown.clear();
+    if (pointersDown.size === 0) for (const resolve of whenReleased.splice(0)) resolve();
+  };
+  const options = { capture: true, passive: true } as const;
+  window.addEventListener("pointerdown", (event) => pointersDown.add(event.pointerId), options);
+  window.addEventListener("pointerup", release, options);
+  window.addEventListener("pointercancel", release, options);
+  // A pointer let go outside the window is not heard of: losing focus counts as letting go.
+  window.addEventListener("blur", () => release());
+}
+
+/** Resolves once no pointer is down in this window. */
+function pointersReleased(): Promise<void> {
+  if (pointersDown.size === 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    whenReleased = [...whenReleased, resolve];
+  });
+}
+
 /** Asks the window that writes the mirror, this one or another, to bring it up to date now. */
 export function kickMirror(): void {
   channel?.postMessage("run");
@@ -89,12 +118,14 @@ export function startMirrorRunner(options: MirrorRunnerOptions): void {
   if (started) return;
   started = true;
   const { storage } = options;
+  watchPointers();
 
   let state: MirrorRuntimeState = { role: "standby", running: false, progress: null, runs: 0 };
   const report = (changes: Partial<MirrorRuntimeState>) => {
     state = { ...state, ...changes };
     options.onState(state);
   };
+  report({});
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let again = false;
@@ -107,7 +138,7 @@ export function startMirrorRunner(options: MirrorRunnerOptions): void {
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
-      void run();
+      void pointersReleased().then(run);
     }, delay);
   };
 
@@ -164,6 +195,7 @@ export function startMirrorRunner(options: MirrorRunnerOptions): void {
         onProgress: (done, total) =>
           report({ progress: total > 0 && manifest === null ? { done, total } : null }),
         shouldStop: () => linkId !== link.id,
+        pause: pointersReleased,
       });
       known = { linkId: link.id, manifest: outcome.manifest };
       if (outcome.stopped || !(await stillLinked(link.id))) return;

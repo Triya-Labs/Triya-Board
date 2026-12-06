@@ -61,6 +61,7 @@ export function BackupStatus({ compact = false }: BackupStatusProps) {
       data-state={status?.kind ?? "loading"}
       data-mirror={mirror.kind}
       data-mirror-role={runtime?.role ?? "none"}
+      data-mirror-runs={runtime?.runs ?? 0}
       aria-label={`${spoken}. ${meter}. Backup and storage`}
       onClick={mirror.kind === "paused" ? resumeMirror : openBackupDialog}
     >

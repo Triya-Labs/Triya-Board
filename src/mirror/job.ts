@@ -43,6 +43,8 @@ export interface MirrorJobOptions {
   readonly onProgress?: (done: number, total: number) => void;
   /** Asked between files. True ends the run early, for example when the folder was unlinked. */
   readonly shouldStop?: () => boolean;
+  /** Awaited between files: the run waits until it resolves, for example while a pointer is down. */
+  readonly pause?: () => Promise<void>;
 }
 
 export interface MirrorJobOutcome {
@@ -211,6 +213,7 @@ export async function runMirrorJob(
       options.onProgress?.(done, run.writes.length);
       if (now() - savedAt >= MIRROR_MANIFEST_SAVE_MS) await save();
       await breathe();
+      await options.pause?.();
     }
 
     if (!stopped) {
