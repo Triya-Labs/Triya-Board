@@ -212,18 +212,48 @@ export async function readPdf(bytes: Buffer): Promise<ReadPdf> {
 }
 
 export interface Downloaded {
+  /** The file name the app asked the browser to save under (OUT-3). */
   readonly fileName: string;
   readonly bytes: Buffer;
 }
 
-/** Runs `action`, which must hand out a file, and returns the file. */
+declare global {
+  interface Window {
+    __triyaSavedAs?: string[];
+  }
+}
+
+/**
+ * Runs `action`, which must hand out a file, and returns the file.
+ *
+ * The name is read where the app gives it to the browser, on the link it presses. What a browser
+ * then calls the file on disk is its own affair: WebKit, for one, writes spaces as underscores.
+ */
 export async function downloadFrom(page: Page, action: () => Promise<void>): Promise<Downloaded> {
+  await page.evaluate(() => {
+    if (window.__triyaSavedAs) return;
+    const names: string[] = [];
+    window.__triyaSavedAs = names;
+    document.addEventListener(
+      "click",
+      (event) => {
+        const link = event.target;
+        if (link instanceof HTMLAnchorElement && link.hasAttribute("download")) {
+          names.push(link.download);
+        }
+      },
+      true,
+    );
+  });
+  const before = await page.evaluate(() => window.__triyaSavedAs?.length ?? 0);
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 45_000 }),
     action(),
   ]);
   const path = await download.path();
-  return { fileName: download.suggestedFilename(), bytes: await readFile(path) };
+  const names = await page.evaluate(() => window.__triyaSavedAs ?? []);
+  expect(names.length, "one file was handed out").toBe(before + 1);
+  return { fileName: names.at(-1) ?? "", bytes: await readFile(path) };
 }
 
 /** "Export PDF" from the revision list: the board as it stands. */
