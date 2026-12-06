@@ -28,6 +28,10 @@ export interface PageResult {
   readonly largestTextOffsetPt: number;
   /** How many elements each emitter drew. */
   readonly emitters: Readonly<Record<string, number>>;
+  /** The largest difference in the amount drawn where one element is, as a share. */
+  readonly largestInkDifference: number;
+  /** The elements where the canvas and the PDF have more or less drawn than the limit allows. */
+  readonly inkProblems: readonly string[];
   /** The elements that were drawn as pictures, each with the reason. */
   readonly pictures: readonly string[];
 }

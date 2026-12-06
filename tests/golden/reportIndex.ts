@@ -3,6 +3,7 @@ import type { SceneResult } from "./report.ts";
 import { REPORT_DIR } from "./report.ts";
 import {
   MAX_DIFFERING_SHARE,
+  MAX_INK_DIFFERENCE,
   MAX_REGION_SHARE,
   MAX_TEXT_OFFSET_PT,
   PIXEL_THRESHOLD,
@@ -26,7 +27,9 @@ export default function writeIndex(): void {
   const rows = scenes.flatMap((scene) =>
     scene.pages.map((page) => {
       const pixelsOk =
-        page.differingShare <= MAX_DIFFERING_SHARE && page.regionShare <= MAX_REGION_SHARE;
+        page.differingShare <= MAX_DIFFERING_SHARE &&
+        page.regionShare <= MAX_REGION_SHARE &&
+        page.inkProblems.length === 0;
       const textOk =
         page.textProblems.length === 0 && page.largestTextOffsetPt <= MAX_TEXT_OFFSET_PT;
       const emitters = Object.entries(page.emitters)
@@ -41,6 +44,8 @@ export default function writeIndex(): void {
 <p class="${pixelsOk ? "" : "fail"}">Differing pixels ${percent(page.differingShare)} (limit ${percent(MAX_DIFFERING_SHARE)}), largest patch ${percent(page.regionShare)} (limit ${percent(MAX_REGION_SHARE)})${page.regionBox ? ` at ${page.regionBox.x}, ${page.regionBox.y}, ${page.regionBox.width} × ${page.regionBox.height} px` : ""}.</p>
 <p class="${textOk ? "" : "fail"}">Text: ${page.textLines} lines, largest offset ${page.largestTextOffsetPt.toFixed(3)} pt (limit ${MAX_TEXT_OFFSET_PT} pt), ${page.textProblems.length} problems.</p>
 ${page.textProblems.length > 0 ? `<ul>${page.textProblems.map((problem) => `<li>${escapeHtml(problem.elementId)}: ${escapeHtml(JSON.stringify(problem.line))} ${problem.offsetPt === null ? "is not in the PDF as text" : `is ${problem.offsetPt.toFixed(2)} pt off`}${problem.found === null ? "" : ` (found ${escapeHtml(JSON.stringify(problem.found))})`}</li>`).join("")}</ul>` : ""}
+<p class="${page.inkProblems.length === 0 ? "" : "fail"}">Amount drawn, element by element: largest difference ${percent(page.largestInkDifference)} (limit ${percent(MAX_INK_DIFFERENCE)}).</p>
+${page.inkProblems.length > 0 ? `<ul>${page.inkProblems.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
 ${page.pictures.length > 0 ? `<p>Drawn as pictures:</p><ul>${page.pictures.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
 <div class="pictures"><figure>${picture("canvas")}<figcaption>Canvas</figcaption></figure><figure>${picture("pdf")}<figcaption>PDF</figcaption></figure><figure>${picture("difference")}<figcaption>Difference</figcaption></figure></div>
 </section>`;

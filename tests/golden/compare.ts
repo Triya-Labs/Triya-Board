@@ -110,3 +110,69 @@ export function comparePages(canvas: PNG, pdf: PNG): PageDifference {
     picture: PNG.sync.write(output),
   };
 }
+
+/** A rectangle of a picture, in pixels. */
+export interface PixelBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * How much is drawn in a part of a picture: the sum over its pixels of how far each is from
+ * white paper, 0 for white and 1 for a pixel with no light in one of its colours. Soft edges
+ * and sharp edges of the same stroke come to the same amount, which is what makes this a
+ * measure of what is there and not of how its edges fall on the pixels.
+ */
+export function inkIn(picture: PNG, box: PixelBox): number {
+  const left = Math.max(0, Math.floor(box.x));
+  const top = Math.max(0, Math.floor(box.y));
+  const right = Math.min(picture.width, Math.ceil(box.x + box.width));
+  const bottom = Math.min(picture.height, Math.ceil(box.y + box.height));
+  let ink = 0;
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      const at = (y * picture.width + x) * 4;
+      const least = Math.min(
+        picture.data[at] ?? 255,
+        picture.data[at + 1] ?? 255,
+        picture.data[at + 2] ?? 255,
+      );
+      ink += 1 - least / 255;
+    }
+  }
+  return ink;
+}
+
+/** What is drawn where one element is, on the canvas and in the PDF. */
+export interface InkFinding {
+  readonly elementId: string;
+  readonly canvas: number;
+  readonly pdf: number;
+  /** The difference as a share of the larger of the two amounts. */
+  readonly difference: number;
+}
+
+/**
+ * Compares the amount drawn inside each box. A box with next to nothing in it on both sides
+ * (`floor` or less) counts as equal: a share of nothing says nothing.
+ */
+export function compareInk(
+  canvas: PNG,
+  pdf: PNG,
+  boxes: readonly (PixelBox & { readonly elementId: string })[],
+  floor: number,
+): InkFinding[] {
+  return boxes.map((box) => {
+    const onCanvas = inkIn(canvas, box);
+    const inPdf = inkIn(pdf, box);
+    const larger = Math.max(onCanvas, inPdf);
+    return {
+      elementId: box.elementId,
+      canvas: onCanvas,
+      pdf: inPdf,
+      difference: larger <= floor ? 0 : Math.abs(onCanvas - inPdf) / larger,
+    };
+  });
+}

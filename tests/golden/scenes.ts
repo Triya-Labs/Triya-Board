@@ -526,9 +526,43 @@ function opacityRotationScene() {
     roughness: CLEAN,
     endArrowhead: "triangle",
   });
+  // Arrows with a label over a filled box: behind the label the box shows, not the arrow.
+  // The half-clear one is the case the fidelity table draws as a picture.
+  s.add("rectangle", {
+    x: 700,
+    y: 540,
+    width: 330,
+    height: 160,
+    backgroundColor: TINTS[0],
+    fillStyle: "solid",
+    roughness: CLEAN,
+  });
+  s.add("arrow", {
+    x: 720,
+    y: 590,
+    points: [
+      [0, 0],
+      [290, 0],
+    ],
+    roughness: CLEAN,
+    strokeWidth: 4,
+    label: { text: "solid", fontFamily: FONTS.nunito, fontSize: 16 },
+  });
+  s.add("arrow", {
+    x: 720,
+    y: 655,
+    points: [
+      [0, 0],
+      [290, 0],
+    ],
+    roughness: HAND,
+    strokeWidth: 4,
+    opacity: 50,
+    label: { text: "half clear", fontFamily: FONTS.nunito, fontSize: 16 },
+  });
   return define(
     name,
-    "Rotated and half-clear shapes, text and lines lying over each other",
+    "Rotated and half-clear shapes, text and lines lying over each other, and labelled arrows over a filled box",
     [sheet("A4", "landscape")],
     s,
   );

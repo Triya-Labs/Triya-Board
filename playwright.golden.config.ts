@@ -14,7 +14,7 @@ const chromiumLaunch = process.env.PW_CHROMIUM_EXECUTABLE
  */
 export default defineConfig({
   testDir: "tests/golden",
-  testMatch: /golden\.spec\.ts/,
+  testMatch: /(golden|defects)\.spec\.ts/,
   outputDir: "test-results/golden",
   fullyParallel: true,
   forbidOnly: CI,

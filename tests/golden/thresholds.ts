@@ -18,3 +18,15 @@ export const MAX_REGION_SHARE = 0.0005;
 
 /** A line of text starts within this many points of where the canvas draws it. */
 export const MAX_TEXT_OFFSET_PT = 0.5;
+
+/**
+ * Where one element is, the canvas and the PDF have the same amount drawn, within this share
+ * of the larger amount. It is this wide because pdf.js draws a line thinner than a pixel one
+ * pixel wide, as PDF readers do, where the canvas draws it faint: the thin lines of a hatched
+ * fill come out up to a quarter stronger. What this limit is for is larger: a stroke or a fill
+ * that is missing, there twice, or solid where it should be dashed.
+ */
+export const MAX_INK_DIFFERENCE = 0.3;
+
+/** Less than this much, in pixels' worth, on both sides counts as nothing drawn. */
+export const MIN_INK = 20;
