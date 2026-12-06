@@ -555,50 +555,83 @@ scene snapshot + sheet list + metadata
         for each printing element, in z-order:
            text           → text emitter      (always real text)
            vector-safe    → vector emitter    (Excalidraw SVG for the element → svg2pdf.js)
+           PNG, JPEG      → image emitter     (the file itself, once per document)
            everything else→ raster emitter    (exportToCanvas for the element → image in place)
    └─ document properties and file name from number, revision, title (OUT-3)
    └─ DRAFT mark when the board has unissued changes (REV-9)
 ```
 
-- **Vector emitter.** Uses the library's own `exportToSvg`, so shape geometry is exactly what the
-  canvas drew, including rough.js strokes for the hand-drawn style. Dark mode is never applied.
 - **Text emitter.** Draws each line of the element's already-wrapped `text` at the position
   Excalidraw computes (x, y, line height, alignment, angle, font metrics). Line breaks therefore
-  come from the canvas (OUT-1). Fonts are embedded as subsets.
+  come from the canvas (OUT-1). Each line is shaped with the font's own tables (kerning,
+  ligatures) and checked against the width the canvas measures for it. A canvas that sets each
+  glyph on a whole pixel is followed glyph by glyph, by the widths it measures, within limits
+  (D-030). Fonts are embedded as subsets with a ToUnicode map, so the text can be selected,
+  copied and searched.
+- **Vector emitter.** Uses the library's own `exportToSvg`, so shape geometry is exactly what the
+  canvas drew, including rough.js strokes for the hand-drawn style. One SVG per run of
+  neighbouring vector elements, drawn into the page by svg2pdf.js at the run's place in the
+  drawing order. Dark mode is never applied.
+- **Image emitter.** A PNG or JPEG picture is embedded as the file it is, once per document, and
+  placed with the element's crop, turn, mirroring and opacity.
 - **Raster emitter.** Renders one element at 300 DPI on paper and places it at the same bounds.
-- **Which emitter.** A table in `pdf/fidelity.ts` keyed on element type and properties. It starts
-  conservative and is widened only when the golden tests pass for that case. This is how "match
-  wins over vector, per element" (OUT-5) is made mechanical.
-- **Text that cannot be drawn** (glyphs missing from the embedded font, such as CJK or emoji): the
-  element is rasterised and the same text is added as an invisible text layer, so it stays
-  searchable.
+- **Which emitter.** A table in `pdf/fidelity.ts` keyed on element type and properties, with the
+  reason for every raster case written in it. A case is on text, vector or image only because
+  its scenes in the fidelity corpus pass that way. This is how "match wins over vector, per
+  element" (OUT-5) is made mechanical. As of `vector-1`: rectangle, diamond, ellipse, line,
+  arrow and freehand stroke are vector in both styles; raster are an arrow with a label that is
+  also half-clear, a picture with rounded corners or in a format a PDF cannot hold, and text
+  that cannot be drawn (next point).
+- **Text that cannot be drawn** (a character in none of the bundled fonts, such as an emoji;
+  Arabic and Hebrew; marks that combine with other letters; a line the canvas sets at another
+  width): the element is rasterised and the same text is added as an invisible text layer, in
+  place and at size, so it stays searchable.
+
+Details and reasons: D-030.
 
 ### 8.2 Fonts
 
-jsPDF embeds TrueType. The app ships a TTF for each Excalidraw family, lazy-loaded and precached.
-Helvetica maps to Liberation Sans, as in Excalidraw. A unit test compares glyph advance widths
-between each TTF and the web font Excalidraw uses; a mismatch fails the build, because it would
-shift text in the PDF. **[assumption]** upstream TTFs match the library's WOFF2 metrics.
+The PDF is set from the same font files the canvas draws with. The engine asks the browser for
+the font faces Excalidraw registered, reads those WOFF2 files from the app's own origin (they are
+part of the build and precached), opens them with fontkit, and writes a small TrueType subset of
+each face it used into the PDF. No second set of fonts is shipped, so there is nothing that could
+differ from what the canvas shows. Helvetica is Liberation Sans, as in Excalidraw. Chinese text
+is real text too: Xiaolai is one of the bundled families.
 
-### 8.3 Staging
+The font metric test (`src/pdf/text/subset.test.ts`, `textEmitter.test.ts`) reopens the embedded
+form of every bundled font file and compares each glyph's outline and advance width with the
+original; a mismatch fails the build, because it would shift text in the PDF.
 
-The PRD builds revisions before PDF export. Phase 5 therefore ships the PDF *document assembly*
-(pages, sizes, order, properties, file name, DRAFT mark) with every sheet rendered through the
-raster emitter: in this phase one JPEG of the whole sheet at 300 DPI, at most 4096 × 4096 pixels
-(D-029), recorded as engine `raster-1`. Phase 6 adds the vector and text emitters. Each stored revision records which
-engine produced its PDF in `revisions.pdfEngine`.
+### 8.3 Engines
+
+Each stored revision records which engine produced its PDF in `revisions.pdfEngine`. Stored PDFs
+are records and are never regenerated.
+
+| Engine | From | Page content |
+| --- | --- | --- |
+| `raster-1` | Phase 5 | One JPEG of the whole sheet at 300 DPI, at most 4096 × 4096 pixels (D-029) |
+| `vector-1` | Phase 6 | Text, vector shapes and embedded pictures as above (D-030) |
 
 ### 8.4 Casual export (OUT-4)
 
-A board without sheets can export "fit everything" or a selected area onto a chosen paper size.
-Same engine, with a temporary sheet rectangle. Never recorded as a revision.
+A board without sheets can export everything on it, or what is selected, onto a chosen paper size
+and orientation. Same engine, with a sheet that exists only for the export: `core/casualExport.ts`
+puts a frame with sheet metadata around the content, centred, at the content's drawn size or
+reduced until it fits inside the margins (k ≥ 1, never enlarged). The frame is never put on the
+canvas and nothing is stored. Never recorded as a revision; the PDF is marked DRAFT like any PDF
+of unissued work. Details: D-032.
 
 ### 8.5 How fidelity is tested
 
-`tests/golden` holds a corpus of scenes. For each one the test generates the PDF, rasterises it with
-pdf.js, renders the same sheet with `exportToCanvas`, and compares them with a pixel-difference
-threshold. It also extracts text with pdf.js and asserts that every text element appears as real
-text with the canvas's line breaks. See [TESTING.md](TESTING.md).
+`tests/golden` holds a corpus of 18 scenes. For each one the suite generates the PDF in the
+browser, with the engine and the canvas wired as the app wires them, rasterises it with pdf.js,
+renders the same sheet with `exportToCanvas`, and compares them: differing pixels, the largest
+differing patch, and the amount drawn where each element is. It also extracts text with pdf.js
+and asserts that every line of every text element is there as real text, broken where the canvas
+breaks it and starting where the canvas draws it. A second spec feeds the same checks fifteen
+deliberately wrong PDFs and expects each to fail. The limits are frozen in
+`tests/golden/thresholds.ts` and written down in [TESTING.md](TESTING.md); D-031 says how they
+were set.
 
 ## 9. PDF page insert (IN-1 … IN-7)
 
@@ -702,8 +735,8 @@ data of sites that are not installed.
 
 The claim to hold: start-up and drawing are never slower than excalidraw.com on the same machine.
 
-- The editor route loads the app shell and Excalidraw and nothing else. PDF output, pdf.js, TTF
-  fonts, zip and the mirror are dynamic imports.
+- The editor route loads the app shell and Excalidraw and nothing else. PDF output (with
+  fontkit and svg2pdf.js), pdf.js, zip and the mirror are dynamic imports.
 - Start-up is parallel (D-016): a tiny entry script starts the app shell and the canvas chunk
   together, `index.html` carries preload hints for both, and the canvas is not wrapped in
   `React.lazy`/`<Suspense>`, whose fallback throttle costs about 300 ms.
@@ -747,4 +780,4 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
 | iPad canvas input fails the acceptance test | Milestone M4 | Counts as evidence for the fork decision |
 | Safari evicts data of non-installed sites | Phase 8 | `persist()`, firmer reminder and install prompt on iPad |
 | Excalidraw frame behaviour fights the sheet model | Phase 3: it does not; native frames are used (D-026) | Sheets become plain rectangles with metadata instead of frames; record in DECISIONS.md |
-| TTF metrics differ from the web fonts | Phase 6 font-metric test | Convert the library's own font files at build time |
+| TTF metrics differ from the web fonts | Phase 6: no longer possible, the PDF is set from the canvas's own font files (D-030) | — |

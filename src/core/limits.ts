@@ -171,6 +171,25 @@ export const DRAFT_MARK_OPACITY = 0.28;
 /** The issue preview draws a PDF page at most this many CSS pixels wide (REV-2). */
 export const PDF_PREVIEW_MAX_WIDTH_PX = 1100;
 
+/**
+ * Making the PDF of a board with three sheets and 500 elements takes no longer than this, in
+ * milliseconds, counted from a cold start of the PDF engine (phase 6 "done when"; checked in CI).
+ */
+export const PDF_BUILD_MAX_MS = 5000;
+
+/**
+ * How far the issue preview can be enlarged, as multiples of the page fitted to the dialog's
+ * width (REV-2). The steps are what the zoom buttons move between.
+ */
+export const PDF_PREVIEW_ZOOMS: readonly number[] = [1, 1.5, 2, 3, 4];
+
+/**
+ * The preview never draws a page as a picture of more than this many pixels: 4096 × 4096, the
+ * largest canvas an iPad is sure to give. Only the page being looked at is drawn enlarged; the
+ * others stay at the fitted size, so a long document does not fill the tablet's memory.
+ */
+export const PDF_PREVIEW_MAX_PIXELS = 4096 * 4096;
+
 /** "Show on canvas" brings a crossing element into view at this share of the view (SHT-6). */
 export const CROSSING_VIEW_FILL = 0.5;
 
@@ -179,3 +198,37 @@ export const CROSSING_VIEW_FILL = 0.5;
  * (ARCHITECTURE §7.3, step 3). The fonts are bundled, so this only passes on a broken install.
  */
 export const STRIP_TEXT_WAIT_MS = 5_000;
+
+/**
+ * How far the width of a line of text as the font's own tables give it may be from the width
+ * the canvas measures, in scene units, for the PDF to draw the line as text glyph by glyph
+ * (ARCHITECTURE §8.1). They agree to a thousandth when the canvas drew with the bundled font;
+ * a line that is further off was drawn in some other way, and is put into the PDF as a picture
+ * with its text laid under it.
+ */
+export const PDF_TEXT_WIDTH_TOLERANCE = 0.05;
+
+/**
+ * On a canvas that sets every glyph on a whole pixel, how far the step from one glyph to the
+ * next may be from the step the font's own tables give, for the PDF to put the glyph where the
+ * canvas has it (ARCHITECTURE §8.1): this many scene units for the rounding, plus
+ * `PDF_TEXT_PIXEL_ADVANCE_EM` of the font size for the hinting, which moves the steps of some
+ * fonts at small sizes by up to 0.15 em (Lilita One at 12 to 20 px in Chromium 159's headless
+ * shell). A canvas that drew a monospaced font for a proportional one is further off.
+ */
+export const PDF_TEXT_PIXEL_ADVANCE_TOLERANCE = 1;
+export const PDF_TEXT_PIXEL_ADVANCE_EM = 0.15;
+
+/**
+ * How far the PDF may move a glyph from where the font's own step puts it, in em, to follow a
+ * canvas that sets type on whole pixels (ARCHITECTURE §8.1). Kept under the 0.102 em gap that
+ * pdf.js, like other readers, takes for a space between words, so the text reads back as typed.
+ */
+export const PDF_TEXT_MAX_SPACING_EM = 0.08;
+
+/**
+ * The picture of a single element that cannot be matched as vector shapes reaches this many
+ * scene units beyond the element's own box, for what is drawn outside it: the width of a
+ * stroke, an arrowhead, the wobble of a hand-drawn line.
+ */
+export const PDF_RASTER_ELEMENT_MARGIN = 24;

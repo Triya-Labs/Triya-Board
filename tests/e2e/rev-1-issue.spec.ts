@@ -68,7 +68,7 @@ test.describe("REV-1, REV-2, REV-4, REV-9: issuing a revision", () => {
       label: "A",
       date: today,
       description: "Issued for review",
-      pdfEngine: "raster-1",
+      pdfEngine: "vector-1",
       pdfFileName: "Rev A Untitled sketch.pdf",
       trashedAt: null,
     });

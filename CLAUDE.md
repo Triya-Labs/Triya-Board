@@ -31,7 +31,8 @@ npm run typecheck      tsc for the app and for scripts, tests and config
 npm run test           unit tests (Vitest)
 npm run e2e            builds the app and the bench page, then Playwright:
                        chromium, webkit-ipad, then the PERF-1 start-up check
-npm run golden         PDF fidelity suite (from Phase 6)
+npm run golden         PDF fidelity suite: every corpus scene's PDF against the canvas
+                       (tests/golden; limits are frozen, see docs/TESTING.md)
 ```
 
 Playwright needs its browsers once: `npx playwright install chromium webkit`. To run one spec
@@ -74,7 +75,7 @@ matches. PDFs are always light on white.
 - TypeScript strict. No `any` without a comment saying why.
 - Layering (lint-enforced): `src/core` is pure; UI reaches storage only through repositories in
   `src/storage`; features do not import each other's internals. See ARCHITECTURE §3.
-- Heavy code is lazy-loaded: PDF engine, pdf.js, PDF fonts, zip, mirror. The editor's initial load
+- Heavy code is lazy-loaded: PDF engine, pdf.js, zip, mirror. The editor's initial load
   is the app shell and Excalidraw, nothing else (PERF-1).
 - Nothing runs on the pointer-move path. Reconcile and autosave run after pointer-up or on a
   debounce.

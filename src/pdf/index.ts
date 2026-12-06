@@ -8,15 +8,24 @@ export { crossingOnPage, rasterPixelSize, toPagePoint } from "./geometry";
 export type { OpenedPdf } from "./reader";
 export type {
   BuiltPdf,
+  DrawnElement,
+  EmitterKind,
+  FontFaceSource,
   PdfPage,
   PdfRequest,
+  PrintTools,
   RasteriseSheet,
   SheetImage,
   SheetImageRequest,
+  SheetSvgRequest,
+  SourceImage,
+  TextStyle,
+  TextTools,
+  VectoriseSheet,
 } from "./types";
 export { NoSheetsError, PDF_ENGINE } from "./types";
 
-/** Fetches the engine that writes PDFs (jsPDF). */
+/** Fetches the engine that writes PDFs (jsPDF, svg2pdf.js, fontkit). */
 export const loadPdfEngine = () => import("./document");
 
 /** Fetches the engine that reads and draws PDFs (pdf.js). */

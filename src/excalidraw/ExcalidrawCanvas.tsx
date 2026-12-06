@@ -6,6 +6,7 @@ import {
   convertToExcalidrawElements,
   Excalidraw,
   exportToCanvas,
+  exportToSvg,
   FONT_FAMILY,
   Footer,
   MainMenu,
@@ -18,12 +19,15 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { sha256Hex } from "@/core/hash";
+import type { SceneElement } from "@/core/sheets";
 import { FONT_FAMILY_CLEAN } from "@/core/style";
+import type { SheetSvgRequest } from "@/pdf";
 import type { BoardCanvasProps, InitialScene } from "./BoardCanvas";
 import type { CanvasApi, CanvasTools, SheetPicture } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
 import { storedFileToCanvasFile } from "./files";
 import { LOCKDOWN_PROPS } from "./lockdown";
+import type { PrintRuntime } from "./printTools";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
 import type { MeasuredText } from "./textMeasurer";
 import { createTextMeasurer } from "./textMeasurer";
@@ -88,7 +92,7 @@ function drawSheet(request: SheetPicture, files: BinaryFiles): Promise<HTMLCanva
       frameId: null,
     })) as unknown as ExportOptions["elements"],
     appState: {
-      exportBackground: true,
+      exportBackground: request.background !== false,
       viewBackgroundColor: PAPER_COLOUR,
       // Never the dark theme, whatever the screen shows (CAN-3).
       exportWithDarkMode: false,
@@ -103,6 +107,67 @@ function drawSheet(request: SheetPicture, files: BinaryFiles): Promise<HTMLCanva
   });
 }
 
+/**
+ * Excalidraw's own SVG of elements inside a frame (ARCHITECTURE §8.1, the vector emitter): the
+ * paths are the ones the canvas draws, hand-drawn wobble included. The same rules as for the
+ * picture above: exactly the frame's rectangle, copies that belong to no frame, never dark.
+ * Fonts are not written into it: the PDF engine reads the font files itself.
+ */
+function exportSheetSvg(request: SheetSvgRequest): Promise<SVGSVGElement> {
+  type ExportOptions = Parameters<typeof exportToSvg>[0];
+  return exportToSvg({
+    elements: request.elements.map((element) => ({
+      ...element,
+      frameId: null,
+    })) as unknown as ExportOptions["elements"],
+    appState: {
+      exportBackground: false,
+      viewBackgroundColor: PAPER_COLOUR,
+      exportWithDarkMode: false,
+      exportScale: 1,
+      exportEmbedScene: false,
+    },
+    files: null,
+    exportPadding: 0,
+    exportingFrame: request.frame as unknown as NonNullable<ExportOptions["exportingFrame"]>,
+    skipInliningFonts: true,
+  });
+}
+
+/** One line in a font family, laid out by Excalidraw: the PDF engine reads how it is set. */
+function sampleText(fontFamily: number, fontSize: number): SceneElement {
+  const [element] = convertToExcalidrawElements(
+    // The font's number is Excalidraw's own; its types brand it, hence the cast.
+    [{ type: "text", x: 0, y: 0, text: "Hxg", fontSize, fontFamily: fontFamily as never }],
+    { regenerateIds: false },
+  );
+  if (element?.type !== "text") throw new Error("Excalidraw did not lay the text out");
+  return element as unknown as SceneElement;
+}
+
+let measuringContext: CanvasRenderingContext2D | null | undefined;
+
+/** The width of text in a CSS font, measured the way Excalidraw measures it: by a 2D canvas. */
+function measureWidth(font: string, text: string): number {
+  measuringContext ??= document.createElement("canvas").getContext("2d");
+  if (!measuringContext) throw new Error("The browser gave no canvas to measure text with");
+  measuringContext.font = font;
+  return measuringContext.measureText(text).width;
+}
+
+const PRINT_RUNTIME: PrintRuntime = {
+  exportSvg: exportSheetSvg,
+  sampleText,
+  fonts: document.fonts,
+  measure: measureWidth,
+  read: async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`The font file answered ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  },
+  origin: window.location.origin,
+};
+
 /** The parts of the Excalidraw runtime the canvas API changes a scene with. */
 const CANVAS_TOOLS: CanvasTools = {
   withChanges: (element, changes) => newElementWith(element, changes),
@@ -116,6 +181,7 @@ const CANVAS_TOOLS: CanvasTools = {
     fonts: document.fonts,
   }),
   drawSheet,
+  print: PRINT_RUNTIME,
 };
 
 /**

@@ -6,9 +6,12 @@
 import { showNotice } from "@/ui/noticeStore";
 import type { RevisionsController, RevisionsControllerOptions } from "./controller";
 import { createRevisionsController } from "./controller";
+import { exposePdfToTests } from "./pdfTestHook";
 import { saveFile } from "./saveFile";
 
 export type {
+  CasualExportChoice,
+  CasualExportOffer,
   FileToSave,
   IssueDetails,
   RevisionsController,
@@ -23,5 +26,6 @@ export type RevisionsHost = Omit<RevisionsControllerOptions, "saveFile" | "notif
 
 /** Revisions for the board the editor has open. */
 export function openRevisions(host: RevisionsHost): RevisionsController {
+  exposePdfToTests(host.canvas);
   return createRevisionsController({ ...host, saveFile, notify: showNotice });
 }

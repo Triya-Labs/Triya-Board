@@ -28,11 +28,12 @@ be matched.
    cropped, rotated); free-draw strokes; frames inside sheets; elements crossing the sheet edge;
    a title strip in each variant; sheet scale *k* > 1; non-Latin text and emoji.
 3. **Text emitter:** real text, embedded subset fonts, lines taken from the element's wrapped text,
-   positions from Excalidraw's layout values. Fonts for PDF are TTF files shipped with the app,
-   lazy-loaded, precached. Helvetica maps to Liberation Sans.
-4. **Font metric test:** for each family, compare advance widths of the TTF with the web font the
-   canvas uses. A mismatch fails the build. If upstream TTFs do not match, use the fallback in
-   ARCHITECTURE §14.
+   positions from Excalidraw's layout values. Fonts for the PDF are the WOFF2 files the canvas
+   itself uses, read on demand from the app's own origin, precached (ARCHITECTURE §8.2, D-030;
+   this replaced the first plan of shipping a TTF per family). Helvetica maps to Liberation Sans.
+4. **Font metric test:** for each bundled font file, compare the outlines and advance widths of
+   the font as it is embedded in the PDF with the font the canvas uses. A mismatch fails the
+   build.
 5. **Vector emitter:** per element (or per run of adjacent vector-safe elements), the library's
    `exportToSvg` output drawn with svg2pdf.js at the element's place in z-order.
 6. **Fidelity table** (`pdf/fidelity.ts`): decides text, vector or raster per element from its type

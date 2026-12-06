@@ -194,7 +194,12 @@ export default defineConfig({
     strictPort: true,
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}", "config/**/*.test.ts", "scripts/**/*.test.ts"],
+    include: [
+      "src/**/*.test.{ts,tsx}",
+      "config/**/*.test.ts",
+      "scripts/**/*.test.ts",
+      "tests/golden/**/*.test.ts",
+    ],
     environment: "node",
   },
 });

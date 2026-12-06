@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160">
+  <title>A valve in a pipe, with a gauge</title>
+  <rect x="1" y="1" width="238" height="158" fill="#f8f9fa" stroke="#868e96" stroke-width="2"/>
+  <line x1="10" y1="100" x2="230" y2="100" stroke="#1e1e1e" stroke-width="4"/>
+  <polygon points="80,70 80,130 120,100" fill="#a5d8ff" stroke="#1971c2" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="160,70 160,130 120,100" fill="#a5d8ff" stroke="#1971c2" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="120" y1="100" x2="120" y2="50" stroke="#1e1e1e" stroke-width="3"/>
+  <path d="M95 50 A25 25 0 0 1 145 50 Z" fill="#ffec99" stroke="#f08c00" stroke-width="3"/>
+  <circle cx="200" cy="40" r="14" fill="none" stroke="#e03131" stroke-width="3" stroke-dasharray="6 4"/>
+</svg>

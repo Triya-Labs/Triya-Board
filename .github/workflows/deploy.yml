@@ -127,6 +127,17 @@ jobs:
       - name: Install browsers
         run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e
+      # The PDF fidelity suite, against the same build (docs/TESTING.md, "PDF fidelity").
+      - name: PDF fidelity suite
+        run: npx playwright test --config playwright.golden.config.ts
+      - name: Upload the PDF fidelity report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-report-main
+          path: golden-report/
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Upload the Playwright report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7

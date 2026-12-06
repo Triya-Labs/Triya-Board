@@ -1,3 +1,4 @@
+import type { DeclaredFontFace } from "./fontSources";
 import { keepOwnOriginSources } from "./fontSources";
 
 let installed = false;
@@ -25,13 +26,14 @@ export function installFontOriginGuard(): void {
   const NativeFontFace = window.FontFace;
   const origin = window.location.origin;
 
-  class OwnOriginFontFace extends NativeFontFace {
+  class OwnOriginFontFace extends NativeFontFace implements DeclaredFontFace {
+    /** Where the font's file is. The browser does not say; the PDF engine reads the same file. */
+    readonly ownSource: string | undefined;
+
     constructor(family: string, source: string | BufferSource, descriptors?: FontFaceDescriptors) {
-      super(
-        family,
-        typeof source === "string" ? keepOwnOriginSources(source, origin) : source,
-        descriptors,
-      );
+      const kept = typeof source === "string" ? keepOwnOriginSources(source, origin) : source;
+      super(family, kept, descriptors);
+      this.ownSource = typeof kept === "string" ? kept : undefined;
     }
   }
 

@@ -41,8 +41,23 @@ jobs:
       - run: npm ci
       - name: Install browsers
         run: npx playwright install --with-deps chromium webkit
-      # Builds the app and the bench page, then runs chromium, webkit-ipad and the PERF-1 check.
+      # Builds the app and the bench page, then runs chromium, webkit-ipad and the PERF-1 and
+      # PDF timing checks.
       - run: npm run e2e
+      # The PDF fidelity suite (docs/TESTING.md, "PDF fidelity"), against the build made above:
+      # every corpus scene's PDF compared with the canvas, and the seeded defects it must catch.
+      - name: PDF fidelity suite
+        if: ${{ !cancelled() }}
+        run: npx playwright test --config playwright.golden.config.ts
+      # Canvas, PDF and difference side by side for every page: open index.html.
+      - name: Upload the PDF fidelity report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-report
+          path: golden-report/
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Upload the Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
