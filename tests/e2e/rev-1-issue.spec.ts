@@ -47,8 +47,8 @@ test.describe("REV-1, REV-2, REV-4, REV-9: issuing a revision", () => {
     // The details: the label is suggested, the date is today's.
     await startIssue(page);
     const today = await todayOnStrip(page);
-    await expect(page.getByTestId("revision-label")).toHaveValue("A");
-    await expect(page.getByTestId("revision-date")).toHaveValue(today);
+    await expect(page.getByTestId("issue-label")).toHaveValue("A");
+    await expect(page.getByTestId("issue-date")).toHaveValue(today);
     await fillIssueDetails(page, { description: "Issued for review" });
 
     // The preview is the generated PDF, one page for each sheet.
@@ -188,8 +188,8 @@ test.describe("REV-1, REV-2, REV-4, REV-9: issuing a revision", () => {
     await fillIssueDetails(page, { label: "P1", description: "Second thoughts" });
     await previewShown(page);
     await press(page, page.getByTestId("preview-back"));
-    await expect(page.getByTestId("revision-label")).toHaveValue("P1");
-    await expect(page.getByTestId("revision-description")).toHaveValue("Second thoughts");
+    await expect(page.getByTestId("issue-label")).toHaveValue("P1");
+    await expect(page.getByTestId("issue-description")).toHaveValue("Second thoughts");
     await press(page, page.getByTestId("issue-cancel"));
     await expect(issueDialog(page)).toHaveCount(0);
     expect(await stored()).toEqual(before);

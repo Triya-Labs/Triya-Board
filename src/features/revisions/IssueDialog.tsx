@@ -54,7 +54,7 @@ export function IssueDetailsDialog({
         Revision
         <input
           className="tb-dialog__input"
-          data-testid="revision-label"
+          data-testid="issue-label"
           data-autofocus
           value={label}
           maxLength={REVISION_LABEL_MAX_LENGTH}
@@ -65,7 +65,7 @@ export function IssueDetailsDialog({
         />
       </label>
       {shown ? (
-        <p className="tb-dialog__warning" role="alert" data-testid="revision-problem">
+        <p className="tb-dialog__warning" role="alert" data-testid="issue-problem">
           {shown}
         </p>
       ) : null}
@@ -74,7 +74,7 @@ export function IssueDetailsDialog({
         <input
           className="tb-dialog__input"
           type="date"
-          data-testid="revision-date"
+          data-testid="issue-date"
           value={date}
           required
           onChange={(event) => setDate(event.target.value)}
@@ -84,7 +84,7 @@ export function IssueDetailsDialog({
         Description (optional)
         <input
           className="tb-dialog__input"
-          data-testid="revision-description"
+          data-testid="issue-description"
           value={description}
           maxLength={REVISION_DESCRIPTION_MAX_LENGTH}
           autoComplete="off"

@@ -2,9 +2,11 @@ import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { boardPath } from "./canvas.ts";
+import { andWaitForSave, boardPath, drawShape } from "./canvas.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
+import type { SheetOnCanvas } from "./sheets.ts";
+import { placeSheet } from "./sheets.ts";
 
 /**
  * Helpers for revisions and PDFs (REV-1 … REV-10, OUT-2, OUT-3). Triya Board's own controls are
@@ -101,10 +103,10 @@ export interface IssueInput {
 /** Fills in the issue dialog, which must be open, and asks for the preview. */
 export async function fillIssueDetails(page: Page, input: IssueInput = {}): Promise<void> {
   await expect(issueDialog(page)).toBeVisible();
-  if (input.label !== undefined) await page.getByTestId("revision-label").fill(input.label);
-  if (input.date !== undefined) await page.getByTestId("revision-date").fill(input.date);
+  if (input.label !== undefined) await page.getByTestId("issue-label").fill(input.label);
+  if (input.date !== undefined) await page.getByTestId("issue-date").fill(input.date);
   if (input.description !== undefined) {
-    await page.getByTestId("revision-description").fill(input.description);
+    await page.getByTestId("issue-description").fill(input.description);
   }
   await press(page, page.getByTestId("issue-preview"));
 }
@@ -304,5 +306,33 @@ export async function previewPagePixels(
       };
     },
     { probes, boxes },
+  );
+}
+
+/**
+ * A board to issue: a rectangle on an A4 landscape sheet, stored. Returns the sheet.
+ */
+export async function boardWithSheet(page: Page): Promise<SheetOnCanvas> {
+  let sheet: SheetOnCanvas | undefined;
+  await andWaitForSave(page, async () => {
+    // The sheet is placed around the middle of the view, where this rectangle is.
+    await drawShape(page, "rectangle", { x: 0.5, y: 0.45 }, { x: 0.6, y: 0.55 });
+    sheet = await placeSheet(page, { size: "A4", orientation: "landscape" });
+  });
+  if (!sheet) throw new Error("The sheet was not placed");
+  await waitForRevisions(page);
+  return sheet;
+}
+
+/**
+ * Changes the drawing, so that the board differs from its latest revision: one more ellipse on
+ * the sheet, stored. Each call draws at another place.
+ */
+export async function changeDrawing(page: Page, step = 0): Promise<void> {
+  await closeRevisionList(page);
+  const x = 0.62 + (step % 3) * 0.03;
+  const y = 0.3 + (step % 2) * 0.03;
+  await andWaitForSave(page, () =>
+    drawShape(page, "ellipse", { x, y }, { x: x + 0.06, y: y + 0.06 }),
   );
 }
