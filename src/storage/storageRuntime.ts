@@ -16,6 +16,7 @@ import { DEFAULT_REVISION_SCHEME, isRevisionScheme, parseCustomLabels } from "@/
 import { DEFAULT_STRIP_VARIANT, isStripVariant } from "@/core/strip";
 import { DEFAULT_STYLE_MODE, isStyleMode, styleAppState } from "@/core/style";
 import { folderSubtree } from "@/core/tree";
+import { blobRecord, storedFile } from "./blobRecords";
 import {
   BoardNotFoundError,
   BuiltInProjectError,
@@ -26,7 +27,8 @@ import type { TriyaDatabase } from "./generations";
 import { CURRENT_GENERATION, GENERATIONS, openCurrentDatabase } from "./generations";
 import type { Migration } from "./migrate";
 import { deleteObsoleteGenerations, MIGRATIONS, resolveGeneration } from "./migrate";
-import { createTrashRepository } from "./trashRuntime";
+import { createRevisionsRepository } from "./revisionsRuntime";
+import { createTrashEntryWriter, createTrashRepository } from "./trashRuntime";
 import type {
   BoardChanges,
   DraftToSave,
@@ -475,9 +477,17 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           await db.drafts.put(draft);
           await db.boards.put({ ...board, searchText, draftHash, updatedAt: time });
         });
-        return { ...draft, missingFileIds };
+        return { ...draft, draftHash, missingFileIds };
       },
     },
+
+    revisions: createRevisionsRepository({
+      db,
+      now,
+      newId,
+      addTrashEntry: createTrashEntryWriter({ db, newId }),
+      insertBoard: (input, id, content) => insertBoard(input, id, content),
+    }),
 
     blobs: {
       async put(blob, mimeType) {
@@ -543,26 +553,6 @@ function customLabels(
 ): Pick<ProjectRecord, "customRevisionLabels"> {
   if (scheme !== "custom") return {};
   return { customRevisionLabels: parseCustomLabels((labels ?? []).join("\n")) };
-}
-
-/** Reads the bytes out of a file. Async, so it must happen before a transaction starts. */
-async function blobRecord(file: StoredFile, time: number): Promise<BlobRecord> {
-  const bytes = await file.blob.arrayBuffer();
-  return {
-    hash: file.id,
-    bytes,
-    mimeType: file.mimeType,
-    size: bytes.byteLength,
-    createdAt: time,
-  };
-}
-
-function storedFile(record: BlobRecord): StoredFile {
-  return {
-    id: record.hash,
-    blob: new Blob([record.bytes], { type: record.mimeType }),
-    mimeType: record.mimeType,
-  };
 }
 
 /** The built-in Unfiled project exists from the first start (ORG-4). */

@@ -1,4 +1,4 @@
-import type { StoredElement, StoredFile } from "@/core/model";
+import type { RevisionRecord, StoredElement, StoredFile } from "@/core/model";
 import type { OpenedStorage } from "./storageRuntime";
 import { openStorageRuntime } from "./storageRuntime";
 
@@ -66,7 +66,8 @@ export function failWritesTo(
     | OpenedStorage["db"]["folders"]
     | OpenedStorage["db"]["trash"]
     | OpenedStorage["db"]["blobs"]
-    | OpenedStorage["db"]["drafts"],
+    | OpenedStorage["db"]["drafts"]
+    | OpenedStorage["db"]["revisions"],
   kind: "creating" | "updating" | "deleting",
 ): () => void {
   const fail = () => {
@@ -79,4 +80,25 @@ export function failWritesTo(
   };
   hooks(kind, fail);
   return () => hooks(kind).unsubscribe(fail);
+}
+
+/** A revision row with nothing in it but what the test gives it. */
+export function revisionRow(
+  fields: Partial<RevisionRecord> & Pick<RevisionRecord, "id" | "boardId">,
+): RevisionRecord {
+  return {
+    seq: 1,
+    label: "A",
+    date: "2026-12-05",
+    description: "",
+    sceneBlob: `scene-of-${fields.id}`,
+    pdfBlob: `pdf-of-${fields.id}`,
+    fileIds: [],
+    pdfEngine: "raster-1",
+    pdfFileName: "Rev A.pdf",
+    contentHash: `content-of-${fields.id}`,
+    issuedAt: 0,
+    trashedAt: null,
+    ...fields,
+  };
 }

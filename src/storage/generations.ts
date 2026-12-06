@@ -6,6 +6,7 @@ import type {
   DraftRecord,
   FolderRecord,
   ProjectRecord,
+  RevisionRecord,
   SettingRecord,
   TrashRecord,
 } from "@/core/model";
@@ -67,8 +68,8 @@ export interface TriyaDatabase extends Dexie {
   blobs: Table<BlobRecord, string>;
   trash: Table<TrashRecord, string>;
   settings: Table<SettingRecord, string>;
-  /** Filled from Phase 5 (revisions) and Phase 11 (library). Typed by the phase that fills it. */
-  revisions: Table<Record<string, unknown>, string>;
+  revisions: Table<RevisionRecord, string>;
+  /** Filled from Phase 11 (library). Typed by the phase that fills it. */
   library: Table<Record<string, unknown>, string>;
 }
 

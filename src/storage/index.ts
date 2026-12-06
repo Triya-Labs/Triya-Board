@@ -19,6 +19,15 @@ export {
 } from "./errors";
 export { hasLaunchedBefore, rememberLaunch } from "./launchHint";
 export { requestPersistentStorage } from "./persist";
+export {
+  DuplicateRevisionLabelError,
+  InvalidRevisionError,
+  NotLatestRevisionError,
+  RestoreBlockedError,
+  RevisionNotFoundError,
+} from "./revisionErrors";
+export type { GateAnswer, GatedWrite } from "./storageGate";
+export { storageGate } from "./storageGate";
 export type * from "./types";
 
 let opening: Promise<Storage> | undefined;

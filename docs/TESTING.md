@@ -99,6 +99,15 @@ Rules:
 - Folding a project or folder shows at once and is written to `settings` a moment later. A test
   that folds and then reloads calls `waitForFoldedCount()` first; without it the reload can win
   the race on a busy machine.
+- Revisions and PDFs have helpers in `tests/e2e/revisions.ts`. `issueRevision()` runs the whole
+  flow; `boardWithSheet()` and `changeDrawing()` set a board up for it. A PDF is read back in the
+  test process with pdf.js (`readPdf()`: pages, sizes, real text, properties), the stored one
+  from the app's database (`storedBlob()`), an exported one from the browser's download
+  (`downloadFrom()`, which reads the file name where the app hands it to the browser, because
+  WebKit renames the file on disk). What a page looks like is read from the issue preview, which
+  is the generated PDF drawn by pdf.js (`previewPagePixels()`).
+- The issue dialog's fields are `issue-label`, `issue-date` and `issue-description`; the
+  revision list uses `revision-…`. Wait for `waitForRevisions()` before using either.
 - Fixture files are in `tests/fixtures/`, each listed in its README with how it was made.
 - Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 

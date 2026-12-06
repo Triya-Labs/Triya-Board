@@ -33,7 +33,13 @@ export function daysLeft(entry: Pick<TrashRecord, "expiresAt">, now: number): nu
 }
 
 /** The kinds of entry this version of the app can restore and can remove for good. */
-const UNDERSTOOD_KINDS: ReadonlySet<string> = new Set(["project", "folder", "board"]);
+const UNDERSTOOD_KINDS: ReadonlySet<string> = new Set([
+  "project",
+  "folder",
+  "board",
+  "draft",
+  "revision",
+]);
 
 /**
  * True for an entry this version knows how to handle. Any other entry (one written by a newer

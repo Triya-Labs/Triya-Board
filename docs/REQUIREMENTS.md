@@ -21,8 +21,8 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | --- | --- | --- | --- | --- |
 | ORG-1 | Projects → folders (any depth) → boards | 2 | done | `tests/e2e/org-1-tree.spec.ts`, `src/core/tree.test.ts`, `src/storage/organise.test.ts` |
 | ORG-2 | Boards move between folders, projects, Unfiled | 2 | done | `tests/e2e/org-2-move.spec.ts`, `src/storage/organise.test.ts`, `src/core/tree.test.ts` (`moveDestinations`) |
-| ORG-3 | Moved board keeps title, number, history; clash warns only | 2, 5 | planned | Phase 2: title, number and the clash warning, `tests/e2e/org-2-move.spec.ts` ("ORG-3"), `src/core/numbering.test.ts`. Revision history travelling with the board: Phase 5 |
-| ORG-4 | Unfiled is a built-in project (A-B-C, no prefix); boards there can be issued | 1, 2, 5 | planned | Phase 1: the built-in project exists, `src/storage/storageRuntime.test.ts` ("first start"). Phase 2: it cannot be renamed, changed or deleted and boards move in and out of it, `tests/e2e/org-1-tree.spec.ts` ("ORG-4"), `tests/e2e/org-2-move.spec.ts`, `src/storage/organise.test.ts`. Issuing: Phase 5 |
+| ORG-3 | Moved board keeps title, number, history; clash warns only | 2, 5 | done | Phase 2: title, number and the clash warning, `tests/e2e/org-2-move.spec.ts` ("ORG-3"), `src/core/numbering.test.ts`. Revision history travelling with the board (Phase 5): `tests/e2e/rev-3-labels.spec.ts` ("REV-10"), `src/storage/revisionsRuntime.test.ts` ("a board that moves") |
+| ORG-4 | Unfiled is a built-in project (A-B-C, no prefix); boards there can be issued | 1, 2, 5 | done | Phase 1: the built-in project exists, `src/storage/storageRuntime.test.ts` ("first start"). Phase 2: it cannot be renamed, changed or deleted and boards move in and out of it, `tests/e2e/org-1-tree.spec.ts` ("ORG-4"), `tests/e2e/org-2-move.spec.ts`, `src/storage/organise.test.ts`. Issuing (Phase 5): every spec in `tests/e2e/rev-*.spec.ts` but the project ones issues a board in Unfiled |
 
 ## 4.3 Canvas and style
 
@@ -30,7 +30,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | --- | --- | --- | --- | --- |
 | CAN-1 | Infinite canvas with Excalidraw's tools | 0 | done | `tests/e2e/can-1-draw.spec.ts` |
 | CAN-2 | Clean style by default, hand-drawn one click away, last style remembered | 1 | done | `tests/e2e/can-2-style.spec.ts`, `src/core/style.test.ts` |
-| CAN-3 | Dark mode on screen, never in PDFs | 0, 5 | planned | On screen (Phase 0): `tests/e2e/can-3-theme.spec.ts`, `src/core/theme.test.ts`. PDFs: Phase 5 |
+| CAN-3 | Dark mode on screen, never in PDFs | 0, 5 | done | On screen (Phase 0): `tests/e2e/can-3-theme.spec.ts`, `src/core/theme.test.ts`. PDFs (Phase 5): `tests/e2e/rev-1-issue.spec.ts` ("CAN-3": the pixels of the generated page with the screen in dark mode), `src/excalidraw/canvasApi.test.ts` (`renderSheetImage`) |
 
 ## 4.4 Sheets
 
@@ -41,7 +41,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | SHT-3 | Inside a sheet is issued content; outside never prints | 3, 5 | planned | Canvas side (Phase 3): `listSheets()` in `src/core/sheets.ts` says what prints on each sheet, by geometry (`src/core/sheets.test.ts`). The PDF and the issue preview use it from Phase 5 |
 | SHT-4 | Reorderable sheet list drives "Sheet X of Y" | 3, 4 | planned | List, order, names (Phase 3): `tests/e2e/sht-4-list.spec.ts`, `src/smart/sheetOps.test.ts`. The title strip shows "Sheet X of Y" from Phase 4 |
 | SHT-5 | Fit a sheet around content; warn on very small text | 3 | done | `tests/e2e/sht-5-fit.spec.ts`, `src/core/sheets.test.ts` (`fitSheet`, 7 pt threshold), `src/features/sheets/controller.test.ts`. Since Phase 4 the fit leaves room for the title strip along the bottom |
-| SHT-6 | Crossing elements: clipped in PDF, dimmed on canvas, flagged in preview | 3, 5 | planned | Dimmed on the canvas and reported in the sheet list (Phase 3): `tests/e2e/sht-6-crossing.spec.ts` (overlay pixels), `src/core/sheets.test.ts` (inside, outside, straddling, rotated). PDF clipping and the preview flags: Phase 5 |
+| SHT-6 | Crossing elements: clipped in PDF, dimmed on canvas, flagged in preview | 3, 5 | done | Dimmed on the canvas and reported in the sheet list (Phase 3): `tests/e2e/sht-6-crossing.spec.ts` (overlay pixels), `src/core/sheets.test.ts` (inside, outside, straddling, rotated). PDF clipping and the preview flags (Phase 5): `tests/e2e/rev-2-preview.spec.ts` (listed, outlined, cut off at the page's edge, "Show on canvas"), `src/pdf/geometry.test.ts`, `src/features/revisions/controller.test.ts` ("lists what crosses") |
 
 ## 4.5 Title strip and stamp
 
@@ -64,24 +64,24 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| REV-1 | Live draft; issue freezes the whole board | 5 | planned | |
-| REV-2 | Needs a sheet; preview of the generated PDF with crossings flagged | 5, 6 | planned | |
-| REV-3 | Schemes A-B-C, 0-1-2, P1-P2, custom; duplicates blocked | 2, 5 | planned | Phase 2: the scheme functions and the project setting, `src/core/revisions.test.ts`, `tests/e2e/org-1-tree.spec.ts` ("a project's settings"). Used when issuing: Phase 5 |
-| REV-4 | Label, date, description; PDF generated and stored at issue | 5 | planned | |
-| REV-5 | Issued content immutable; description editable | 5 | planned | |
-| REV-6 | Withdraw latest only; to Trash 30 days; label freed | 5 | planned | |
-| REV-7 | Old revisions open read-only; stored PDF exportable | 5 | planned | |
-| REV-8 | Restore into this board; open as new board | 5 | planned | |
-| REV-9 | "Draft – changes since Rev X"; DRAFT mark on PDFs | 5 | planned | |
-| REV-10 | Moved board keeps labels and its own sequence | 5 | planned | |
+| REV-1 | Live draft; issue freezes the whole board | 5 | done | `tests/e2e/rev-1-issue.spec.ts` (the frozen board is a whole drawing file; cancelling stores nothing), `src/storage/revisionsRuntime.test.ts` ("issuing a revision", atomic under failure), `src/features/revisions/controller.test.ts` |
+| REV-2 | Needs a sheet; preview of the generated PDF with crossings flagged | 5, 6 | done | Phase 5: `tests/e2e/rev-1-issue.spec.ts` (no sheet offers Fit; the preview has one page per sheet), `tests/e2e/rev-2-preview.spec.ts`, `src/features/revisions/controller.test.ts` ("the preview"). Phase 6 makes the page content vector |
+| REV-3 | Schemes A-B-C, 0-1-2, P1-P2, custom; duplicates blocked | 2, 5 | done | Phase 2: the scheme functions and the project setting, `src/core/revisions.test.ts`, `tests/e2e/org-1-tree.spec.ts` ("a project's settings"). Used when issuing (Phase 5): `tests/e2e/rev-3-labels.spec.ts` (suggested, editable, duplicate and blank refused), `src/core/revisions.test.ts` (`labelProblem`, `normaliseLabel`), `src/storage/revisionsRuntime.test.ts` (duplicate refused in storage) |
+| REV-4 | Label, date, description; PDF generated and stored at issue | 5 | done | `tests/e2e/rev-1-issue.spec.ts` (the stored PDF opens in pdf.js; one image is one `blobs` row across draft and revisions), `src/storage/revisionsRuntime.test.ts`, `src/core/revisions.test.ts` (`isRevisionDate`) |
+| REV-5 | Issued content immutable; description editable | 5 | done | `tests/e2e/rev-3-labels.spec.ts` ("the description can be corrected"), `tests/e2e/rev-7-read-only.spec.ts` (nothing is written from the read-only view), `src/storage/revisionsRuntime.test.ts` |
+| REV-6 | Withdraw latest only; to Trash 30 days; label freed | 5 | done | `tests/e2e/rev-6-withdraw.spec.ts`, `src/storage/revisionsRuntime.test.ts` ("withdrawing"), `src/core/revisions.test.ts` (`withdrawnRestoreProblem`) |
+| REV-7 | Old revisions open read-only; stored PDF exportable | 5 | done | `tests/e2e/rev-7-read-only.spec.ts` (cannot be edited; exported bytes equal the stored PDF), `src/features/revisions/controller.test.ts` ("byte for byte") |
+| REV-8 | Restore into this board; open as new board | 5 | done | `tests/e2e/rev-8-restore.spec.ts`, `src/storage/revisionsRuntime.test.ts` ("restoring an old revision") |
+| REV-9 | "Draft – changes since Rev X"; DRAFT mark on PDFs | 5 | done | `tests/e2e/rev-1-issue.spec.ts` (no banner after issue or reload, banner after a change, DRAFT text on every exported page), `src/pdf/document.test.ts` ("DRAFT"), `src/features/revisions/controller.test.ts` ("Export PDF") |
+| REV-10 | Moved board keeps labels and its own sequence | 5 | done | `tests/e2e/rev-3-labels.spec.ts` ("REV-10"), `src/core/revisions.test.ts`, `src/storage/revisionsRuntime.test.ts` ("a board that moves") |
 
 ## 4.8 PDF export
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
 | OUT-1 | Vector where it matches; raster per element otherwise; text always real | 6 | planned | |
-| OUT-2 | One page per sheet, in order, on white | 5 | planned | |
-| OUT-3 | File name and PDF properties from number, revision, title | 5 | planned | |
+| OUT-2 | One page per sheet, in order, on white | 5 | done | `src/pdf/document.test.ts` (pages, order, exact sizes in points, sheets at a scale other than 1), `tests/e2e/rev-1-issue.spec.ts` (two sheets, two pages at their paper sizes; white page) |
+| OUT-3 | File name and PDF properties from number, revision, title | 5 | done | `src/core/fileName.test.ts` (with and without number, characters Windows forbids, a very long title), `src/pdf/document.test.ts` ("properties"), `tests/e2e/rev-1-issue.spec.ts` (the name the file is saved under, the Title property) |
 | OUT-4 | Casual export for boards without sheets | 6 | planned | |
 | OUT-5 | PDF closely matches the canvas; match wins over vector | 6 | planned | |
 
@@ -135,7 +135,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
 | SRCH-1 | Search titles, numbers, canvas text of current drafts | 2 | done | `tests/e2e/srch-1-search.spec.ts`, `src/core/search.test.ts` |
-| TRASH-1 | Deleted items recoverable for 30 days | 2, 5 | planned | Phase 2: boards, folders and projects, `tests/e2e/trash-1-trash.spec.ts` ("TRASH-1"), `src/storage/trashRuntime.test.ts`, `src/core/trash.test.ts`. Replaced drafts and withdrawn revisions: Phase 5 |
+| TRASH-1 | Deleted items recoverable for 30 days | 2, 5 | done | Phase 2: boards, folders and projects, `tests/e2e/trash-1-trash.spec.ts` ("TRASH-1"), `src/storage/trashRuntime.test.ts`, `src/core/trash.test.ts`. Replaced drafts and withdrawn revisions (Phase 5): `tests/e2e/rev-6-withdraw.spec.ts`, `tests/e2e/rev-8-restore.spec.ts`, `src/storage/revisionsRuntime.test.ts`, `src/storage/trashRuntime.test.ts` |
 | TRASH-2 | Permanent deletion only by emptying Trash or expiry | 2 | done | `tests/e2e/trash-1-trash.spec.ts` ("TRASH-2", and Empty Trash under "TRASH-1"), `src/storage/trashRuntime.test.ts` (expiry, blob garbage collection, failure in mid-purge), `src/core/trash.test.ts` |
 | PRV-1 | No user content over the network; removed features | 0 | done | `tests/e2e/prv-1-egress.spec.ts`, `tests/e2e/prv-1-lockdown.spec.ts`, the egress guard in `tests/e2e/fixtures.ts` (on for every spec), `config/csp.test.ts`, `src/excalidraw/lockdown.test.ts`, `src/excalidraw/fontSources.test.ts` |
 | PRV-2 | Installable, fully usable offline after first load | 0 | done | `tests/e2e/prv-2-offline.spec.ts`, `tests/e2e/update-prompt.spec.ts` |

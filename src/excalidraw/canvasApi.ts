@@ -102,6 +102,34 @@ export interface CanvasApi {
    * function that stops listening.
    */
   onTextMeasurable(listener: () => void): () => void;
+  /**
+   * A picture of what these elements show inside a sheet's frame, as it prints: in the light
+   * theme on white, whatever the screen shows (CAN-3), and cut off at the frame (SHT-6). The
+   * elements need not be the ones on the canvas; their images are taken from the canvas.
+   */
+  renderSheetImage(request: SheetPicture): Promise<SheetPictureResult>;
+  /** Selects these elements, and nothing else. Ids that are not on the canvas are ignored. */
+  selectElements(ids: readonly string[]): void;
+}
+
+/** What `renderSheetImage` is asked for. */
+export interface SheetPicture {
+  /** What to draw, in drawing order. */
+  readonly elements: readonly SceneElement[];
+  /** The sheet's frame. The picture shows exactly its rectangle. */
+  readonly frame: SceneElement;
+  /** The size of the picture in pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** JPEG quality, 0 to 1. */
+  readonly quality: number;
+}
+
+export interface SheetPictureResult {
+  /** JPEG bytes. */
+  readonly bytes: Uint8Array;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** What the canvas API needs from the Excalidraw runtime to change a scene. */
@@ -110,6 +138,8 @@ export interface CanvasTools extends SceneTools {
   readonly capture: { readonly undoable: unknown; readonly never: unknown };
   /** Measures text in the clean font. */
   readonly text: TextMeasurer;
+  /** Draws elements inside a frame onto a new canvas of the asked size, light on white. */
+  readonly drawSheet: (request: SheetPicture, files: BinaryFiles) => Promise<HTMLCanvasElement>;
 }
 
 const NO_TOOLS: CanvasTools = {
@@ -125,6 +155,9 @@ const NO_TOOLS: CanvasTools = {
       throw new Error("The canvas was created without scene tools");
     },
     onReady: () => () => undefined,
+  },
+  drawSheet: () => {
+    throw new Error("The canvas was created without scene tools");
   },
 };
 
@@ -226,6 +259,29 @@ export function createCanvasApi(
 
     measureText: (text, fontSize) => tools.text.measure(text, fontSize),
     onTextMeasurable: (listener) => tools.text.onReady(listener),
+
+    async renderSheetImage(request) {
+      if (isGone()) throw new Error("The canvas has left the screen");
+      const drawn = await tools.drawSheet(request, api.getFiles());
+      const blob = await new Promise<Blob | null>((resolve) => {
+        drawn.toBlob(resolve, "image/jpeg", request.quality);
+      });
+      const { width, height } = drawn;
+      // The picture is tens of megabytes of pixels; give them back at once.
+      drawn.width = 0;
+      drawn.height = 0;
+      if (!blob) throw new Error("The sheet could not be drawn as a picture");
+      return { bytes: new Uint8Array(await blob.arrayBuffer()), width, height };
+    },
+
+    selectElements(ids) {
+      if (isGone()) return;
+      const onCanvas = new Set(api.getSceneElements().map((element) => element.id));
+      const selectedElementIds = Object.fromEntries(
+        ids.filter((id) => onCanvas.has(id)).map((id) => [id, true as const]),
+      );
+      api.updateScene({ appState: { selectedElementIds } as unknown as Pick<AppState, never> });
+    },
 
     showElements(ids, fill) {
       if (isGone()) return;

@@ -145,3 +145,37 @@ export const SHEET_FIT_STRIP_GAP_MM = 3;
 
 /** Longest author name (TTL-3). */
 export const AUTHOR_MAX_LENGTH = 60;
+
+/** Longest revision label and longest revision description (REV-3, REV-4). */
+export const REVISION_LABEL_MAX_LENGTH = 40;
+export const REVISION_DESCRIPTION_MAX_LENGTH = 300;
+
+/**
+ * Sheets are put into a PDF as pictures at this many dots per inch on paper (ARCHITECTURE §8.1,
+ * the raster emitter) …
+ */
+export const PDF_RASTER_DPI = 300;
+/**
+ * … but never as a picture of more than this many pixels: 4096 × 4096, the largest canvas an
+ * iPad draws. A3 lands just under 300 DPI, A2 at about 208.
+ */
+export const PDF_RASTER_MAX_PIXELS = 4096 * 4096;
+/** JPEG quality of those pictures, 0 to 1. */
+export const PDF_RASTER_JPEG_QUALITY = 0.92;
+
+/** The DRAFT mark on a PDF of unissued changes (REV-9): its size as a share of the page's shorter side. */
+export const DRAFT_MARK_SIZE_SHARE = 0.22;
+/** How strongly the DRAFT mark covers what is under it, 0 to 1. */
+export const DRAFT_MARK_OPACITY = 0.28;
+
+/** The issue preview draws a PDF page at most this many CSS pixels wide (REV-2). */
+export const PDF_PREVIEW_MAX_WIDTH_PX = 1100;
+
+/** "Show on canvas" brings a crossing element into view at this share of the view (SHT-6). */
+export const CROSSING_VIEW_FILL = 0.5;
+
+/**
+ * How long issuing a revision waits for the font of a title strip's text before it gives up
+ * (ARCHITECTURE §7.3, step 3). The fonts are bundled, so this only passes on a broken install.
+ */
+export const STRIP_TEXT_WAIT_MS = 5_000;

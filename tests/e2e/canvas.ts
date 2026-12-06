@@ -38,8 +38,8 @@ export async function waitForCanvasOnScreen(page: Page): Promise<void> {
 
 /**
  * Waits until the canvas shows its board and accepts input, the board is open in storage (it is
- * saved as it is drawn on, and the home screen lists it), the sheet tools are loaded, and the
- * board's title strip data is read.
+ * saved as it is drawn on, and the home screen lists it), the sheet and revision tools are
+ * loaded, and the board's title strip data is read.
  */
 export async function waitForCanvas(page: Page): Promise<void> {
   await waitForCanvasOnScreen(page);
@@ -47,6 +47,8 @@ export async function waitForCanvas(page: Page): Promise<void> {
   // The sheet tools are fetched after the canvas has painted (PERF-1). The board is only all
   // there, canvas menu included, when they have arrived.
   await expect(page.getByTestId("toggle-sheets")).toBeEnabled();
+  // The revision tools arrive with them, and bring their entries of the canvas menu.
+  await expect(page.getByTestId("toggle-revisions")).toBeEnabled();
   // And the board's title strip data is read a moment after that (TTL-2). From then on a new
   // sheet gets its strip in the same step, and the author is asked for at once (TTL-3).
   await expect(page.getByTestId("strip-ready")).toBeAttached();

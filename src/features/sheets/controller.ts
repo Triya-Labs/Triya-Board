@@ -1,4 +1,9 @@
-import { SHEET_FIT_MARGIN_MM, SHEET_FIT_STRIP_GAP_MM, SHEET_VIEW_FILL } from "@/core/limits";
+import {
+  SHEET_FIT_MARGIN_MM,
+  SHEET_FIT_STRIP_GAP_MM,
+  SHEET_VIEW_FILL,
+  STRIP_TEXT_WAIT_MS,
+} from "@/core/limits";
 import type { StripVariant } from "@/core/model";
 import { UNFILED_PROJECT_ID } from "@/core/model";
 import type {
@@ -34,12 +39,13 @@ import {
   stripDate,
 } from "@/core/strip";
 import type { CanvasApi } from "@/excalidraw";
-import type { ReconcileContext, ReconcileRunner, StripContext } from "@/smart";
+import type { ReconcileContext, ReconcileRunner, StripContext, StripRevision } from "@/smart";
 import {
   addSheet,
   changeSheetPaper,
   moveSheet,
   NO_REVISION,
+  reconcile,
   removeSheet,
   startReconcileRunner,
   stripRoomMm,
@@ -119,6 +125,11 @@ export interface StripStore {
   saveAuthor(name: string | null): Promise<void>;
   /** Stores the board's own strip variant; null makes it follow its project again. */
   saveVariant(variant: StripVariant | null): Promise<void>;
+  /**
+   * The board's issued revisions, oldest first, for the strip's revision and date fields and
+   * the revision table. Left out, the board counts as never issued.
+   */
+  loadRevisions?(): Promise<readonly StripRevision[]>;
 }
 
 export interface SheetsState {
@@ -166,6 +177,18 @@ export interface SheetsController {
   editAuthor(): void;
   /** Takes the answer of the author dialog. A blank name or null means "no author" (TTL-3). */
   saveAuthor(name: string | null): void;
+  /**
+   * Tells the controller the board's issued revisions, oldest first, when they have changed: one
+   * was issued, withdrawn or restored, or a description was corrected. The strips follow.
+   */
+  showRevisions(revisions: readonly StripRevision[]): void;
+  /**
+   * The board as it will be frozen if these are its revisions: everything on the canvas, with
+   * every title strip saying the last one's label and date (ARCHITECTURE §7.3, step 3). The
+   * canvas itself is not touched. Resolves undefined when the strips cannot be worked out: the
+   * board's data has not been read, or their text could not be measured in time.
+   */
+  sceneForIssue(revisions: readonly StripRevision[]): Promise<readonly SceneElement[] | undefined>;
 
   togglePanel(): void;
   closePanel(): void;
@@ -233,6 +256,8 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
   let board: StripBoard | undefined;
   let project: StripProject | undefined;
   let stripStore: StripStore | undefined;
+  /** The board's issued revisions, oldest first. Undefined until they have been read. */
+  let revisions: readonly StripRevision[] | undefined;
   /** Counts the reads of project and author, so that an overtaken one is dropped. */
   let stripLoad = 0;
   let choiceStore: SheetChoiceStore | undefined;
@@ -257,19 +282,30 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
   /** What the reconciler is told about the board. Nothing, until the board's data is read. */
   const stripContext = (): StripContext | undefined => {
     const { strip } = state;
-    if (!strip.ready || !board || !project) return undefined;
+    if (!strip.ready || !board || !project || !revisions) return undefined;
+    return stripContextWith(strip, board, project, revisions);
+  };
+
+  /** The strips of a board with these revisions: they say the label and date issued last. */
+  const stripContextWith = (
+    strip: StripState,
+    of: StripBoard,
+    inProject: StripProject,
+    issued: readonly StripRevision[],
+  ): StripContext => {
+    const latest = issued.at(-1);
     return {
       variant: strip.variant,
       fields: {
-        project: project.name,
-        title: board.title,
-        number: board.number,
-        // Revisions arrive with Phase 5; until then nothing is issued and the date is today's.
-        revision: NO_REVISION,
-        date: today(),
+        project: inProject.name,
+        title: of.title,
+        number: of.number,
+        // A board that was never issued has no revision yet, and its date is today's.
+        revision: latest?.label ?? NO_REVISION,
+        date: latest?.date ?? today(),
         author: strip.author ?? null,
       },
-      revisions: [],
+      revisions: issued,
       measure: canvas.measureText,
     };
   };
@@ -312,7 +348,7 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
 
   /** Works the strip's state out again from the board, its project and the author's name. */
   const refreshStrip = (author: string | null | undefined) => {
-    if (!board || !project) return;
+    if (!board || !project || !revisions) return;
     update({
       strip: {
         ready: true,
@@ -400,11 +436,15 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
       stripLoad += 1;
       const load = stripLoad;
       const projectId = next.projectId;
-      // The author's name is read once; from then on this window knows it.
+      // The author's name is read once; from then on this window knows it. The same goes for
+      // the board's revisions, which the editor reports afterwards whenever they change.
       const author = state.strip.ready ? Promise.resolve(state.strip.author) : store.loadAuthor();
-      Promise.all([store.loadProject(projectId), author]).then(
-        ([record, name]) => {
+      const issued = revisions ?? store.loadRevisions?.() ?? [];
+      Promise.all([store.loadProject(projectId), author, issued]).then(
+        ([record, name, history]) => {
           if (disposed || load !== stripLoad) return;
+          // A report that came in while the read was under way is the later word.
+          revisions ??= history;
           project = {
             id: projectId,
             name: projectId === UNFILED_PROJECT_ID ? null : (record?.name ?? null),
@@ -438,6 +478,46 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
         console.error("The author's name could not be stored", error);
       });
       refreshStrip(author);
+    },
+
+    showRevisions(next) {
+      revisions = next;
+      if (!disposed && state.strip.ready) refreshStrip(state.strip.author);
+    },
+
+    async sceneForIssue(issued) {
+      const waitUntil = Date.now() + STRIP_TEXT_WAIT_MS;
+      for (;;) {
+        const { strip } = state;
+        if (disposed || !strip.ready || !board || !project) return undefined;
+        // The strip rule leaves the strips as they are while their text cannot be measured.
+        // That must not go unnoticed here: the frozen board would say the previous revision.
+        let unmeasured = false;
+        const base = stripContextWith(strip, board, project, issued);
+        const result = reconcile(canvas.getElements() as readonly SceneElement[], {
+          strip: {
+            ...base,
+            measure: (text, fontSize) => {
+              const size = base.measure(text, fontSize);
+              if (!size) unmeasured = true;
+              return size;
+            },
+          },
+        });
+        if (!unmeasured) return result.elements;
+        const left = waitUntil - Date.now();
+        if (left <= 0) return undefined;
+        // The font for these characters is on its way: look again when it is in.
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(done, left);
+          const stop = canvas.onTextMeasurable(done);
+          function done() {
+            clearTimeout(timer);
+            stop();
+            resolve();
+          }
+        });
+      }
     },
 
     togglePanel: () => update({ panelOpen: !state.panelOpen }),

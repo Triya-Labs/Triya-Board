@@ -9,6 +9,7 @@ import type { StripVariant } from "@/core/model";
 import type { SceneElement, SheetChoice } from "@/core/sheets";
 import { mmToUnits, paperSize } from "@/core/sheets";
 import type { CanvasApi } from "@/excalidraw";
+import type { StripRevision } from "@/smart";
 import { fakeMeasure } from "@/smart/testSupport";
 import type { StripBoard, StripStore } from "./controller";
 import { createSheetsController } from "./controller";
@@ -438,6 +439,8 @@ describe("title strips (TTL-1, TTL-2, TTL-3)", () => {
     initial: {
       author?: string | null;
       project?: { name: string; defaultStripVariant: StripVariant | undefined } | null;
+      /** The board's issued revisions, oldest first. Left out, the store cannot tell. */
+      revisions?: readonly StripRevision[];
     } = {},
   ) {
     const saved = { authors: [] as (string | null)[], variants: [] as (StripVariant | null)[] };
@@ -450,6 +453,7 @@ describe("title strips (TTL-1, TTL-2, TTL-3)", () => {
       loadAuthor: async () => initial.author,
       saveAuthor: async (name) => void saved.authors.push(name),
       saveVariant: async (variant) => void saved.variants.push(variant),
+      ...(initial.revisions ? { loadRevisions: async () => initial.revisions ?? [] } : {}),
     };
     return { store, saved };
   }
@@ -751,5 +755,128 @@ describe("title strips (TTL-1, TTL-2, TTL-3)", () => {
     expect(textListeners.size).toBe(1);
     controller.dispose();
     expect(textListeners.size).toBe(0);
+  });
+
+  describe("revisions on the strip (REV-4, REV-9, TTL-2)", () => {
+    const REV_A: StripRevision = { label: "A", date: "2026-11-02", description: "For review" };
+    const REV_B: StripRevision = { label: "B", date: "2026-12-01", description: "Strainer moved" };
+
+    it("says no revision and today's date on a board that was never issued", async () => {
+      const { controller, elements } = await startBoard({ store: { author: null } });
+      controller.place(A4_PORTRAIT);
+      expect(stripText(elements(), "field:revision")).toBe("–");
+      expect(stripText(elements(), "field:date")).toBe("2026-12-05");
+    });
+
+    it("says the label and date issued last, from the first strip on", async () => {
+      const { controller, elements } = await startBoard({
+        store: { author: null, revisions: [REV_A, REV_B] },
+      });
+      controller.place(A4_PORTRAIT);
+      expect(stripText(elements(), "field:revision")).toBe("B");
+      expect(stripText(elements(), "field:date")).toBe("2026-12-01");
+    });
+
+    it("follows when a revision is issued or withdrawn, outside the undo history", async () => {
+      const { controller, elements, applied } = await startBoard({
+        store: { author: null, revisions: [REV_A] },
+      });
+      controller.place(A4_PORTRAIT);
+      expect(applied).toEqual([true]);
+
+      controller.showRevisions([REV_A, REV_B]);
+      vi.runAllTimers();
+      expect(stripText(elements(), "field:revision")).toBe("B");
+      expect(stripText(elements(), "field:date")).toBe("2026-12-01");
+      expect(applied).toEqual([true, false]);
+
+      controller.showRevisions([REV_A]);
+      vi.runAllTimers();
+      expect(stripText(elements(), "field:revision")).toBe("A");
+      controller.showRevisions([]);
+      vi.runAllTimers();
+      expect(stripText(elements(), "field:revision")).toBe("–");
+      expect(stripText(elements(), "field:date")).toBe("2026-12-05");
+    });
+
+    it("lists the revisions in the table on Sheet 1", async () => {
+      const { controller, elements } = await startBoard({
+        board: { ...BOARD, stripVariant: "minimal-with-revisions" },
+        store: { author: null, revisions: [REV_A] },
+      });
+      controller.place(A4_PORTRAIT);
+      const texts = () =>
+        elements()
+          .filter((element) => element.id.startsWith("sheet-1:strip:rev:"))
+          .map((element) => (element as { text?: string }).text)
+          .filter((text) => text !== undefined);
+      expect(texts()).toEqual(expect.arrayContaining(["A", "2026-11-02", "For review"]));
+      expect(texts()).not.toContain("Strainer moved");
+
+      controller.showRevisions([REV_A, REV_B]);
+      vi.runAllTimers();
+      expect(texts()).toEqual(expect.arrayContaining(["B", "2026-12-01", "Strainer moved"]));
+    });
+
+    it("works out the board as it will be frozen without touching the canvas", async () => {
+      const { controller, elements, applied } = await startBoard({
+        store: { author: null, revisions: [REV_A] },
+      });
+      controller.place(A4_PORTRAIT);
+      const before = elements();
+      const appliedBefore = applied.length;
+
+      const frozen = await controller.sceneForIssue([REV_A, REV_B]);
+      if (!frozen) throw new Error("The board could not be worked out");
+      expect(stripText(frozen, "field:revision")).toBe("B");
+      expect(stripText(frozen, "field:date")).toBe("2026-12-01");
+      // Everything else is the board as it is, sheet and scratch alike.
+      expect(frozen.map((element) => element.id)).toEqual(before.map((element) => element.id));
+      // The canvas still says Rev A, and nothing was put on it.
+      expect(elements()).toBe(before);
+      expect(stripText(elements(), "field:revision")).toBe("A");
+      expect(applied.length).toBe(appliedBefore);
+
+      // Once that revision is issued, the canvas comes to say exactly the same.
+      controller.showRevisions([REV_A, REV_B]);
+      vi.runAllTimers();
+      const strip = (list: readonly SceneElement[]) =>
+        stripParts(list).map(({ id, x, y, width, height, ...rest }) => ({
+          id,
+          x,
+          y,
+          width,
+          height,
+          text: (rest as { text?: string }).text,
+        }));
+      expect(strip(elements())).toEqual(strip(frozen));
+    });
+
+    it("cannot work the board out before its data has been read", async () => {
+      const { controller } = start();
+      await expect(controller.sceneForIssue([REV_A])).resolves.toBeUndefined();
+    });
+
+    it("waits for the strip's font before it freezes a strip, and gives up after a while", async () => {
+      const { controller, state, loadFont } = await startBoard({ store: { author: null } });
+      controller.place(A4_PORTRAIT);
+      state.fontLoaded = false;
+
+      let frozen: readonly SceneElement[] | undefined;
+      const waiting = controller.sceneForIssue([REV_A]).then((result) => {
+        frozen = result;
+      });
+      await Promise.resolve();
+      expect(frozen).toBeUndefined();
+      loadFont();
+      await waiting;
+      expect(frozen && stripText(frozen, "field:revision")).toBe("A");
+
+      // A font that never arrives must not freeze a strip that says the wrong revision.
+      state.fontLoaded = false;
+      const never = controller.sceneForIssue([REV_A, REV_B]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await expect(never).resolves.toBeUndefined();
+    });
   });
 });

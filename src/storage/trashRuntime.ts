@@ -2,12 +2,14 @@ import type {
   BoardRecord,
   FolderRecord,
   ProjectRecord,
+  TrashedDraft,
   TrashKind,
   TrashMembers,
   TrashOrigin,
   TrashRecord,
 } from "@/core/model";
 import { UNFILED_PROJECT_ID } from "@/core/model";
+import { inIssueOrder, withdrawnRestoreProblem } from "@/core/revisions";
 import { createBlobSweep, isUnderstoodKind, restoreTarget, trashExpiry } from "@/core/trash";
 import { boardDisplayName, folderSubtree, locationPath } from "@/core/tree";
 import {
@@ -17,6 +19,7 @@ import {
   UnsupportedTrashKindError,
 } from "./errors";
 import type { TriyaDatabase } from "./generations";
+import { RestoreBlockedError } from "./revisionErrors";
 import type { PurgeResult, RestoreResult, TrashRepository } from "./types";
 
 /**
@@ -34,25 +37,25 @@ export interface TrashContext {
   readonly newId: () => string;
 }
 
-const isLive = (record: { readonly trashedAt: number | null }) => record.trashedAt === null;
+/**
+ * Writes the Trash row of one deletion. Must run inside a transaction over projects, folders
+ * and trash, the same one that takes the item away.
+ */
+export type TrashEntryWriter = (
+  kind: TrashKind,
+  targetId: string,
+  label: string,
+  place: Pick<TrashOrigin, "projectId" | "parentId">,
+  members: TrashMembers,
+  time: number,
+  extra?: Pick<TrashRecord, "draft">,
+) => Promise<TrashRecord>;
 
-const NOTHING_PURGED: PurgeResult = { entries: 0, boards: 0, folders: 0, projects: 0, blobs: 0 };
-
-export function createTrashRepository({ db, now, newId }: TrashContext): TrashRepository {
-  const liveFoldersIn = async (projectId: string): Promise<FolderRecord[]> =>
-    (await db.folders.where("projectId").equals(projectId).toArray()).filter(isLive);
-  const liveBoardsIn = async (projectId: string): Promise<BoardRecord[]> =>
-    (await db.boards.where("projectId").equals(projectId).toArray()).filter(isLive);
-
-  /** Must run inside a transaction over projects, folders and trash. */
-  const addEntry = async (
-    kind: TrashKind,
-    targetId: string,
-    label: string,
-    place: Pick<TrashOrigin, "projectId" | "parentId">,
-    members: TrashMembers,
-    time: number,
-  ): Promise<TrashRecord> => {
+export function createTrashEntryWriter({
+  db,
+  newId,
+}: Pick<TrashContext, "db" | "newId">): TrashEntryWriter {
+  return async (kind, targetId, label, place, members, time, extra) => {
     // The path names the place as it is now, for the Trash screen; folders that are themselves
     // in the Trash still have their names.
     const path = locationPath(
@@ -70,10 +73,24 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
       members,
       trashedAt: time,
       expiresAt: trashExpiry(time),
+      ...extra,
     };
     await db.trash.add(entry);
     return entry;
   };
+}
+
+const isLive = (record: { readonly trashedAt: number | null }) => record.trashedAt === null;
+
+const NOTHING_PURGED: PurgeResult = { entries: 0, boards: 0, folders: 0, projects: 0, blobs: 0 };
+
+export function createTrashRepository({ db, now, newId }: TrashContext): TrashRepository {
+  const liveFoldersIn = async (projectId: string): Promise<FolderRecord[]> =>
+    (await db.folders.where("projectId").equals(projectId).toArray()).filter(isLive);
+  const liveBoardsIn = async (projectId: string): Promise<BoardRecord[]> =>
+    (await db.boards.where("projectId").equals(projectId).toArray()).filter(isLive);
+
+  const addEntry = createTrashEntryWriter({ db, newId });
 
   /**
    * Removes entries for good, then the binaries nothing refers to. One transaction: either all
@@ -111,10 +128,31 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
           (id) => id !== UNFILED_PROJECT_ID,
         );
         if (boardIds.length > 0) {
-          await db.revisions.where("boardId").anyOf(boardIds).delete();
+          // A board takes its history with it, and whatever of it was in the Trash already: a
+          // withdrawn revision or a replaced draft has no board to go back to after this.
+          const gone = new Set(boardIds);
+          const revisionIds = new Set(
+            await db.revisions.where("boardId").anyOf(boardIds).primaryKeys(),
+          );
+          const orphaned = (await db.trash.toArray()).filter(
+            (other) =>
+              (other.kind === "draft" && gone.has(other.targetId)) ||
+              (other.kind === "revision" && revisionIds.has(other.targetId)),
+          );
+          await db.trash.bulkDelete(orphaned.map((other) => other.id));
+          await db.revisions.bulkDelete([...revisionIds]);
           await db.drafts.bulkDelete(boardIds);
           await db.boards.bulkDelete(boardIds);
         }
+        // A withdrawn revision goes for good with its entry. Only one that really is in the
+        // Trash: a stale entry never takes a live revision with it. (A replaced draft is kept
+        // in its entry and goes with it.)
+        const withdrawn = await db.revisions.bulkGet([...(entry.members.revisionIds ?? [])]);
+        await db.revisions.bulkDelete(
+          withdrawn.flatMap((revision) =>
+            revision && revision.trashedAt !== null ? [revision.id] : [],
+          ),
+        );
         await db.folders.bulkDelete(folderIds);
         await db.projects.bulkDelete(projectIds);
         await db.trash.delete(entry.id);
@@ -135,6 +173,77 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
 
       return { entries: entries.length, boards, folders, projects, blobs: unreferenced.length };
     });
+  };
+
+  /**
+   * The board a withdrawn revision or a replaced draft goes back to. It must be there and not
+   * in the Trash itself.
+   */
+  const boardToRestoreInto = async (boardId: string, what: string): Promise<BoardRecord> => {
+    const board = await db.boards.get(boardId);
+    if (!board) {
+      throw new RestoreBlockedError(`The board this ${what} belongs to no longer exists.`);
+    }
+    if (!isLive(board)) {
+      throw new RestoreBlockedError(
+        `The board this ${what} belongs to, “${boardDisplayName(board)}”, is in the Trash. Restore the board first.`,
+      );
+    }
+    return board;
+  };
+
+  /**
+   * Puts a withdrawn revision back as its board's latest (REV-6). Must run inside the restore
+   * transaction.
+   */
+  const restoreRevision = async (entry: TrashRecord): Promise<Omit<RestoreResult, "entry">> => {
+    const revision = await db.revisions.get(entry.targetId);
+    if (!revision) throw new ItemNotFoundError("revision", entry.targetId);
+    const board = await boardToRestoreInto(revision.boardId, "revision");
+    const others = await db.revisions.where("boardId").equals(board.id).toArray();
+    const live = inIssueOrder(others.filter((other) => isLive(other) && other.id !== revision.id));
+    const problem = withdrawnRestoreProblem(revision, live);
+    if (problem) throw new RestoreBlockedError(problem);
+    const time = now();
+    await db.revisions.put({ ...revision, trashedAt: null });
+    // It is the latest again, so "changes since" counts from it (REV-9).
+    await db.boards.put({ ...board, issuedHash: revision.contentHash, updatedAt: time });
+    return { projectId: board.projectId, parentId: board.folderId, movedToUnfiled: false };
+  };
+
+  /**
+   * Makes a replaced draft its board's draft again. The draft it replaces takes its place in
+   * the Trash: nothing is destroyed outside the Trash (TRASH-1). Must run inside the restore
+   * transaction.
+   */
+  const restoreDraft = async (entry: TrashRecord): Promise<Omit<RestoreResult, "entry">> => {
+    const board = await boardToRestoreInto(entry.targetId, "draft");
+    const returning = entry.draft;
+    if (!returning) throw new ItemNotFoundError("draft", entry.targetId);
+    const time = now();
+    const current = await db.drafts.get(board.id);
+    const replaced: TrashedDraft = {
+      boardId: board.id,
+      elements: current?.elements ?? [],
+      appState: current?.appState ?? {},
+      fileIds: current?.fileIds ?? [],
+      savedAt: current?.savedAt ?? time,
+      draftHash: board.draftHash,
+      searchText: board.searchText,
+    };
+    await addEntry(
+      "draft",
+      board.id,
+      `Draft of ${boardDisplayName(board)}`,
+      { projectId: board.projectId, parentId: board.folderId },
+      { projectIds: [], folderIds: [], boardIds: [] },
+      time,
+      { draft: replaced },
+    );
+    const { draftHash, searchText, ...draft } = returning;
+    await db.drafts.put({ ...draft, boardId: board.id, savedAt: time });
+    await db.boards.put({ ...board, draftHash, searchText, updatedAt: time });
+    return { projectId: board.projectId, parentId: board.folderId, movedToUnfiled: false };
   };
 
   return {
@@ -212,14 +321,19 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
     },
 
     async restore(entryId) {
-      return db.transaction("rw", db.projects, db.folders, db.boards, db.trash, async () => {
+      const tables = [db.projects, db.folders, db.boards, db.drafts, db.revisions, db.trash];
+      return db.transaction("rw", tables, async () => {
         const entry = await db.trash.get(entryId);
         if (!entry) throw new ItemNotFoundError("Trash entry", entryId);
         if (!isUnderstoodKind(entry.kind)) throw new UnsupportedTrashKindError(entry.kind);
         const { members } = entry;
         let result: Omit<RestoreResult, "entry">;
 
-        if (entry.kind === "project") {
+        if (entry.kind === "revision") {
+          result = await restoreRevision(entry);
+        } else if (entry.kind === "draft") {
+          result = await restoreDraft(entry);
+        } else if (entry.kind === "project") {
           const project = await db.projects.get(entry.targetId);
           if (!project) throw new ItemNotFoundError("project", entry.targetId);
           await db.projects.put({ ...project, trashedAt: null });

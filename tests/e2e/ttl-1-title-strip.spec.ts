@@ -300,6 +300,19 @@ test.describe("TTL-1, TTL-2: every sheet carries a title strip", () => {
     await expect
       .poll(async () => (await sheetsOnCanvas(page))[0]?.width ?? 0)
       .toBeGreaterThan(moved.width + 100);
+    // A corner pulled by hand leaves the frame in some other shape for a moment; the sheet rule
+    // then gives it its paper's shape again, and the strip follows that. Read the sheet only
+    // once it has settled, or the strip is compared with a sheet that no longer exists.
+    const paperShape = sheet.height / sheet.width;
+    await expect
+      .poll(
+        async () => {
+          const [now] = await sheetsOnCanvas(page);
+          return now ? Math.abs(now.height / now.width - paperShape) : Number.NaN;
+        },
+        { message: "the grown sheet has its paper's shape again" },
+      )
+      .toBeLessThan(1e-9);
     const [grown] = await sheetsOnCanvas(page);
     if (!grown) throw new Error("The sheet is gone");
     const scale = grown.width / sheet.width;

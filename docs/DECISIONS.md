@@ -564,3 +564,75 @@ exactly that, and no fork or patch is needed.
   question; `exp-4` additionally checks the strips in plain Excalidraw; the second PERF-1 check
   gives the bench the drawing as the app stores it, strips included. No assertion was removed.
   The app shell is 82.5 kB of its 85 kB budget (the project dialog gained the strip choice).
+
+### D-029 · 2026-12-06 · Revisions and the first PDFs
+
+Phase 5. What was decided where the PRD, ARCHITECTURE §7 and §8 and the phase file left room.
+
+- **The PDF engine is jsPDF 4, the reader is pdf.js 6** (`pdfjs-dist`), both pinned exactly,
+  both fetched on demand (`loadPdfEngine()`, `loadPdfReader()` in `src/pdf`) and precached. Neither
+  makes a request: pdf.js runs with its own worker file from the app's origin, with fetching of
+  fonts, colour profiles and WebAssembly decoders switched off; jsPDF's three optional helpers
+  for HTML and SVG input (html2canvas, dompurify, canvg) are replaced by an empty module in
+  `vite.config.ts`, so they are not shipped at all. The egress guard is green over every new spec.
+- **A sheet's content is one JPEG** (raster emitter, `pdfEngine` `raster-1`): Excalidraw's own
+  `exportToCanvas` with the sheet's frame as the export frame, which gives exactly the sheet's
+  rectangle and cuts everything off there (SHT-6), always in the light theme on white (CAN-3).
+  300 dots per inch on paper, capped at 4096 × 4096 pixels because that is the largest canvas an
+  iPad draws reliably: A4 and A3 get the full 300, A2 about 210. JPEG at quality 0.92 and not
+  PNG, because jsPDF embeds a JPEG as it is and would re-encode a PNG of that size in JavaScript
+  for seconds. The elements are given to the export as copies with `frameId: null`: Excalidraw
+  drops elements that belong to another frame, and what prints on a sheet is decided by the
+  app's own geometry (`listSheets`), not by frame membership. Phase 6 replaces the picture; the
+  emitter interface (`Emitter`, `ElementRun`, `emitterFor` in `src/pdf`) is what it plugs into.
+- **The DRAFT mark is real text** (Helvetica bold, grey-red at 28 % opacity, along the page's
+  rising diagonal), so a draft can be told by searching the PDF as well as by eye. The file name
+  ends in ` DRAFT` and the properties say so too.
+- **What counts as a draft.** A board whose `draftHash` differs from its `issuedHash`, and a
+  board that was never issued (phase file: "a board never issued is simply a draft"). The banner
+  "Draft – changes since Rev X" needs a Rev X, so a never-issued board shows no banner; its
+  exported PDF is still marked DRAFT. "Export PDF" on a board with no changes since its latest
+  revision hands out that revision's stored PDF, byte for byte, and never makes a second PDF of
+  an issued state.
+- **Stored with a revision**, beyond ARCHITECTURE §5.2 as it stood: `contentHash` (the draft
+  hash of the frozen board, so that withdrawing the latest revision can set the board's
+  `issuedHash` back to the one before), `pdfFileName` (the name built at issue, so an export
+  years later is named as it was issued even if the board was renamed) and `issuedAt`. The date
+  is the text `YYYY-MM-DD`. The frozen board is a standard `.excalidraw` document without file
+  data, stored in `blobs` under its SHA-256 like the PDF.
+- **Issue is one transaction** over boards, drafts, revisions and blobs; hashing and PDF
+  generation happen before it. The PDF is made from a working copy of the board on which the
+  strips already say the new label and date (`sceneForIssue`); the canvas is not touched until
+  the revision is stored, and then comes to say the same through the ordinary strip rule. If the
+  canvas changed between preview and confirmation, nothing is issued and the preview is made
+  again.
+- **A replaced draft has no table of its own.** "Restore into this board" keeps the draft it
+  replaces inside its Trash entry (`trash.draft`), whole. Restoring that entry swaps it with the
+  board's current draft, which goes to the Trash in turn, so neither is ever lost. A withdrawn
+  revision stays in `revisions` with `trashedAt` set. It can be restored only if its label is
+  still free and no later revision exists; otherwise the Trash says why (`RestoreBlockedError`).
+- **"Open as a new board"** makes "<title> (from Rev X)" next to the original, with no number
+  (a number is an identity and is not copied), the same strip choice and an empty history.
+- **A board with no sheet**: "Issue revision" and "Export PDF" both offer "Fit a sheet around my
+  content" and stop there. The person looks at the sheet and starts again; the flow does not
+  run on by itself into a dialog over a sheet they have not seen.
+- **Where it is on screen.** One new button in the board bar, "Revisions", opens the revision
+  list, which holds "Issue revision…" and "Export PDF"; all three are in the canvas menu too. A
+  revision's actions (open, export, correct the description, restore, open as new board,
+  withdraw) are an action sheet on its row, as on the home screen. The sheet list and the
+  revision list share a place and close each other.
+- **Read-only revisions** are a screen of their own (`/b/<boardId>/r/<revisionId>`) in the
+  revisions chunk: Excalidraw in view mode over the frozen board, with no autosave, no lock and no
+  reconciler, so nothing on it can write.
+- **Size.** The app shell is 83.9 kB of 85 kB. The editor gained a button, three menu entries
+  and the wiring; everything else is in lazy chunks (`revisions` 8 kB, the PDF engine 131 kB,
+  the reader 134 kB and its worker, all gzip). The revision errors moved out of
+  `storage/errors.ts` into `storage/revisionErrors.ts` so that they are not in the shell.
+- **A replaced draft is not restored under an open editor.** The Trash asks the browser whether
+  a window holds the board's editing lock (`isBoardBeingEdited`, STO-6) and, if so, says to close
+  the board first. Without this the editing window would save what it shows over the restored
+  draft a moment later, and that draft would be gone without ever having been in the Trash.
+- **An older test.** `ttl-1-title-strip.spec.ts` "the strip moves and grows with its sheet" read
+  the resized sheet before the sheet rule had given it its paper's shape back, and failed about
+  one run in eight on this build and on the Phase 4 build alike. It now waits for the settled
+  sheet. Its assertions are unchanged.

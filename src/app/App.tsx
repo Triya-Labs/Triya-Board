@@ -9,7 +9,7 @@ import { loadRememberedTheme, useThemeStore } from "@/ui/themeStore";
 import { LazyScreen } from "./LazyScreen";
 import { PhoneNotice } from "./PhoneNotice";
 import { QuickSketchAction, wantsQuickSketch } from "./QuickSketchAction";
-import { loadHome, loadTrash } from "./screenLoaders";
+import { loadHome, loadRevisions, loadTrash } from "./screenLoaders";
 import { UpdatePrompt } from "./UpdatePrompt";
 import { useDroppedFiles } from "./useDroppedFiles";
 import { useIsPhone } from "./useIsPhone";
@@ -17,6 +17,7 @@ import { useQuickSketch } from "./useQuickSketch";
 
 const loadHomeScreen = () => loadHome().then((home) => home.HomeScreen);
 const loadTrashScreen = () => loadTrash().then((trash) => trash.TrashScreen);
+const loadRevisionScreen = () => loadRevisions().then((revisions) => revisions.RevisionScreen);
 const NO_PROPS = {};
 
 /** Removes what has been in the Trash for its full 30 days (TRASH-2). */
@@ -94,6 +95,10 @@ function Screens() {
       </Route>
       <Route path="/trash">
         <LazyScreen load={loadTrashScreen} props={NO_PROPS} />
+      </Route>
+      <Route path="/b/:boardId/r/:revisionId">
+        {/* An issued revision, read-only (REV-7). */}
+        {(params) => <LazyScreen load={loadRevisionScreen} props={params} />}
       </Route>
       <Route path="/b/:boardId">
         {(params) => (

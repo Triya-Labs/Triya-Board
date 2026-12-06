@@ -159,6 +159,9 @@ describe("createCanvasApi", () => {
         }),
         onReady: () => () => undefined,
       },
+      drawSheet: () => {
+        throw new Error("not used here");
+      },
     };
     const busyFlags = {
       isResizing: false,
@@ -292,5 +295,67 @@ describe("createCanvasApi", () => {
       stopScroll();
       expect(down.size + scroll.size).toBe(0);
     });
+  });
+  describe("a sheet as a picture", () => {
+    /** A stand-in for the canvas Excalidraw draws on: it hands out bytes, and remembers. */
+    function fakeDrawing(blob: Blob | null) {
+      const drawn = {
+        width: 40,
+        height: 30,
+        toBlob: vi.fn((done: (blob: Blob | null) => void, type: string, quality: number) => {
+          drawn.asked = { type, quality };
+          done(blob);
+        }),
+        asked: undefined as { type: string; quality: number } | undefined,
+      };
+      return drawn;
+    }
+    const toolsDrawing = (drawn: unknown, seen: unknown[]): CanvasTools =>
+      ({
+        drawSheet: async (request: unknown, files: unknown) => {
+          seen.push([request, files]);
+          return drawn as HTMLCanvasElement;
+        },
+      }) as unknown as CanvasTools;
+    const request = {
+      elements: [],
+      frame: { id: "sheet", type: "frame", x: 0, y: 0, width: 4, height: 3 },
+      width: 40,
+      height: 30,
+      quality: 0.9,
+    };
+
+    it("is drawn from the given elements with the canvas's images, as JPEG bytes", async () => {
+      const fake = fakeExcalidrawApi();
+      const drawn = fakeDrawing(new Blob([new Uint8Array([1, 2, 3])]));
+      const seen: unknown[] = [];
+      const canvas = createCanvasApi(fake.api, () => false, toolsDrawing(drawn, seen));
+
+      const picture = await canvas.renderSheetImage(request);
+
+      expect(seen).toEqual([[request, fake.files]]);
+      expect(drawn.asked).toEqual({ type: "image/jpeg", quality: 0.9 });
+      expect(picture).toEqual({ bytes: new Uint8Array([1, 2, 3]), width: 40, height: 30 });
+      // The drawing's pixels are given back at once.
+      expect([drawn.width, drawn.height]).toEqual([0, 0]);
+    });
+
+    it("fails when the browser cannot make the picture, or the canvas has left the screen", async () => {
+      const fake = fakeExcalidrawApi();
+      let gone = false;
+      const canvas = createCanvasApi(fake.api, () => gone, toolsDrawing(fakeDrawing(null), []));
+      await expect(canvas.renderSheetImage(request)).rejects.toThrow("could not be drawn");
+      gone = true;
+      await expect(canvas.renderSheetImage(request)).rejects.toThrow("left the screen");
+    });
+  });
+
+  it("selects the given elements that are on the canvas, and only those", () => {
+    const fake = fakeExcalidrawApi();
+    const updateScene = vi.fn();
+    Object.assign(fake.api, { updateScene });
+    const canvas = createCanvasApi(fake.api);
+    canvas.selectElements(["a", "not-there"]);
+    expect(updateScene).toHaveBeenCalledWith({ appState: { selectedElementIds: { a: true } } });
   });
 });

@@ -11,6 +11,7 @@ import {
   image,
   openTestStorage,
   rectangle,
+  revisionRow,
   snapshot,
 } from "./testSupport";
 
@@ -442,9 +443,9 @@ describe("permanent deletion happens only by emptying the Trash or by expiry (TR
 describe("entries this version does not know", () => {
   const future = (id: string, expiresAt: number): TrashRecord => ({
     id,
-    kind: "revision",
-    targetId: "rev-1",
-    label: "Rev B of SK-001",
+    kind: "libraryItem",
+    targetId: "lib-1",
+    label: "North arrow",
     origin: { projectId: UNFILED_PROJECT_ID, parentId: null, path: "Unfiled" },
     members: { projectIds: [], folderIds: [], boardIds: [] },
     trashedAt: 0,
@@ -456,7 +457,7 @@ describe("entries this version does not know", () => {
     await db.trash.add(future("t-future", 10));
     clock.time = 1_000 * DAY;
 
-    expect((await storage.trash.list()).map((entry) => entry.label)).toEqual(["Rev B of SK-001"]);
+    expect((await storage.trash.list()).map((entry) => entry.label)).toEqual(["North arrow"]);
     await expect(storage.trash.restore("t-future")).rejects.toBeInstanceOf(
       UnsupportedTrashKindError,
     );
@@ -516,13 +517,14 @@ describe("blob garbage collection (ARCHITECTURE §5.2)", () => {
       });
     }
     // Records of later phases, in the tables that already exist for them.
-    await db.revisions.add({
-      id: "rev-1",
-      boardId: "some-other-board",
-      seq: 1,
-      fileIds: ["in-revision"],
-      pdfBlob: "in-revision-pdf",
-    });
+    await db.revisions.add(
+      revisionRow({
+        id: "rev-1",
+        boardId: "some-other-board",
+        fileIds: ["in-revision"],
+        pdfBlob: "in-revision-pdf",
+      }),
+    );
     await db.library.add({ id: "lib-1", elements: [{ type: "image", fileId: "in-library" }] });
     await db.trash.add({
       id: "t-future",
@@ -533,9 +535,9 @@ describe("blob garbage collection (ARCHITECTURE §5.2)", () => {
       members: { projectIds: [], folderIds: [], boardIds: [] },
       trashedAt: 0,
       expiresAt: Number.MAX_SAFE_INTEGER,
-      // A field this version has never heard of.
+      // A replaced draft is kept in its entry, with the images it uses (REV-8).
       draft: { fileIds: ["in-trash-entry"] },
-    } as TrashRecord);
+    } as unknown as TrashRecord);
 
     const expiredEntry = await storage.trash.trashBoard(expired.id);
     test.clock.time = expiredEntry.expiresAt;
@@ -564,8 +566,8 @@ describe("blob garbage collection (ARCHITECTURE §5.2)", () => {
       size: 1,
       createdAt: 0,
     });
-    await db.revisions.add({ id: "rev-1", boardId: board.id, seq: 1, pdfBlob: "pdf" });
-    await db.revisions.add({ id: "rev-other", boardId: "another-board", seq: 1 });
+    await db.revisions.add(revisionRow({ id: "rev-1", boardId: board.id, pdfBlob: "pdf" }));
+    await db.revisions.add(revisionRow({ id: "rev-other", boardId: "another-board" }));
 
     await storage.trash.trashBoard(board.id);
     await storage.trash.empty();

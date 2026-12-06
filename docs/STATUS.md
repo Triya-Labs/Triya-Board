@@ -2,8 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 5 — Revisions. Each phase runs in its own session, started once the previous
-phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 5 up.
+**Next:** Phase 6 — PDF export. Each phase runs in its own session, started once the previous
+phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 6 up.
+Phase 6 ends at gate M2.
 
 ## Phases
 
@@ -16,7 +17,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 2 | [Projects, home, trash, search](phases/phase-02-projects-home.md) | done | [#6](https://github.com/Triya-Labs/Triya-Board/pull/6) | 2026-12-05 |
 | 3 | [Sheets](phases/phase-03-sheets.md) | done | [#8](https://github.com/Triya-Labs/Triya-Board/pull/8) | 2026-12-05 |
 | 4 | [Title strip](phases/phase-04-title-strip.md) | done | [#10](https://github.com/Triya-Labs/Triya-Board/pull/10) | 2026-12-05 |
-| 5 | [Revisions](phases/phase-05-revisions.md) | not started | | |
+| 5 | [Revisions](phases/phase-05-revisions.md) | done | [#11](https://github.com/Triya-Labs/Triya-Board/pull/11) | 2026-12-06 |
 | 6 | [PDF export](phases/phase-06-pdf-export.md) | not started | | |
 | 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | not started | | |
 | 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | not started | | |
@@ -77,10 +78,11 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   date when that window is next shown, not while it is in view. (Phase 2)
 - The Trash screen removes an expired item at the next start of the app or the next daily check,
   so an item can be listed as "about to be removed" for up to a day. (Phase 2)
-- A change made in the last half second or so before the page is reloaded or closed can be lost.
-  The autosave waits 500 ms after a change, and the save that is started when the page goes away
-  does not always finish. Seen in tests that changed the drawing and reloaded at once; the
-  autosave itself is from Phase 1. Leaving a board through Home, and handing it to another
+- Changes made since the canvas was last quiet for half a second can be lost when the page is
+  reloaded or closed at once. The autosave waits for 500 ms without a change, with no upper limit
+  while changes keep coming (a test lost two sheets placed within a second), and the save that is
+  started when the page goes away does not always finish. Seen in tests that changed the drawing
+  and reloaded at once; the autosave itself is from Phase 1. Leaving a board through Home, and handing it to another
   window, wait for the save and are not affected. (Phase 3)
 - A stored board with a large drawing is on the canvas a little later than the same drawing in
   plain Excalidraw: with three sheets and 500 shapes about 260 to 290 ms against 240 to 260 ms
@@ -90,8 +92,20 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   (Phase 3)
 - Until a board is issued, the date on its title strip is today's date. A board opened on a later
   day has the date rewritten on every strip, which saves its draft once without the person having
-  changed anything. Phase 5 puts the date of issue there. (Phase 4)
+  changed anything. From its first revision on the strip shows the date of issue and this no
+  longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 82.5 kB of its 85 kB size budget. New dialogs on the home screen need to be
-  loaded on demand. (Phase 4)
+- The app shell is at 83.9 kB of its 85 kB size budget. Everything new on the home screen or the
+  editor needs to be loaded on demand; what the editor itself gains (a menu entry, a button) has
+  about 1 kB left. (Phase 4, Phase 5)
+- A sheet's content is one picture in the PDF (JPEG, 300 dots per inch, at most 16.7 megapixels),
+  so text in an issued PDF cannot be selected or searched yet, and an A2 sheet prints at about
+  210 dots per inch. Phase 6 replaces the picture with vector shapes and real text. Revisions
+  issued before then keep the PDF they were issued with (`pdfEngine` `raster-1`). (Phase 5)
+- A PDF is handed over as a download. On an iPad that is Safari's download sheet; there is no
+  share sheet or "open in" yet. Checked by hand at gate M2. (Phase 5)
+- A withdrawn revision that is restored from the Trash while its board is open in another window
+  shows in that window (list, strip, banner) when the board is next opened. A replaced draft is
+  not restored at all while a window is editing its board; the Trash asks for the board to be
+  closed first. (Phase 5)

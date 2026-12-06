@@ -1,0 +1,285 @@
+/* "Draft – changes since Rev X" (REV-9): over the canvas, under its top toolbar. */
+.tb-draft-banner,
+.tb-revisions-busy {
+  position: absolute;
+  left: 50%;
+  z-index: 9;
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  /* It says something and does nothing: what is under it can still be drawn on. */
+  pointer-events: none;
+}
+
+.tb-draft-banner {
+  top: 68px;
+  border-color: #d98200;
+}
+
+.tb-revisions-busy {
+  top: 112px;
+}
+
+/* The revision list: a panel over the right edge of the canvas, between the two toolbars. */
+.tb-revisions {
+  position: absolute;
+  top: 72px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100% - 72px - 84px);
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+}
+
+.tb-revisions__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-revisions__header h2 {
+  margin: 0 0 0 4px;
+  font-size: 1.125rem;
+}
+
+.tb-revisions__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-revisions__state {
+  margin: 0 4px;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-revisions__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-revisions__item {
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-surface);
+}
+
+/* The whole row is the target that opens the revision's actions. */
+.tb-revisions__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--tb-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-revisions__row:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 1px;
+}
+
+.tb-revisions__row:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.tb-revisions__label {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 36px;
+  max-width: 9rem;
+  padding: 4px 10px;
+  overflow: hidden;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-bg);
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-revisions__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tb-revisions__date {
+  font-weight: 600;
+}
+
+.tb-revisions__note {
+  color: var(--tb-text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.tb-revisions__busy {
+  margin-right: auto;
+  align-self: center;
+}
+
+.tb-revisions__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.tb-revisions__facts dt {
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-revisions__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The issue preview: the pages of the generated PDF, one under the other. */
+.tb-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 120px;
+}
+
+.tb-preview__page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-preview__page h3 {
+  margin: 0;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Paper is white whatever the screen's theme is (CAN-3). */
+.tb-preview__paper {
+  position: relative;
+  width: 100%;
+  max-width: 1100px;
+  overflow: hidden;
+  border: 1px solid var(--tb-border);
+  background: #ffffff;
+}
+
+.tb-preview__paper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The outlines of what crosses the sheet's edge. Whatever lies beyond the page is cut off. */
+.tb-preview__flags {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tb-preview__flags polygon {
+  fill: rgb(217 48 37 / 12%);
+  stroke: #d93025;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.tb-preview__crossing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-preview__crossing li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-left: 4px solid #d93025;
+  border-radius: 4px;
+  background: var(--tb-surface);
+  font-size: 0.875rem;
+}
+
+/* The buttons stay in reach under a long document. */
+.tb-preview__actions {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--tb-border);
+  background: var(--tb-bg);
+}
+
+/* A revision opened read-only (REV-7): what it is, and the way back. */
+.tb-revision-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 144px);
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  transform: translateX(-50%);
+}

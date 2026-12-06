@@ -20,7 +20,12 @@ export async function loadScene(storage: Storage, boardId: string): Promise<Init
 
 export type SaveOutcome =
   /** The draft was written. */
-  | { readonly kind: "saved"; readonly appState: PersistedAppState }
+  | {
+      readonly kind: "saved";
+      readonly appState: PersistedAppState;
+      /** The hash of the user's content as it is stored now (REV-9). */
+      readonly draftHash: string;
+    }
   /** Nothing had changed since the last save, so nothing was written. */
   | { readonly kind: "unchanged" }
   /** The canvas has left the screen. Its scene is gone and is not saved. */
@@ -126,6 +131,6 @@ export function createDraftSaver(options: DraftSaverOptions): () => Promise<Save
     // its ever having been written, and the next save would find "nothing changed".
     lastSaved = current.fingerprint;
     primed = true;
-    return { kind: "saved", appState: current.snapshot.appState };
+    return { kind: "saved", appState: current.snapshot.appState, draftHash: saved.draftHash };
   };
 }

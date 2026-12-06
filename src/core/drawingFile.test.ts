@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ExcalidrawFileError, parseExcalidrawFile, titleFromFileName } from "./drawingFile";
+import {
+  ExcalidrawFileError,
+  parseExcalidrawFile,
+  serialiseExcalidrawFile,
+  titleFromFileName,
+} from "./drawingFile";
 import { isExcalidrawFileName } from "./drawingFileName";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
@@ -111,5 +116,40 @@ describe("which dropped files are drawings", () => {
     expect(isExcalidrawFileName("a.json")).toBe(true);
     expect(isExcalidrawFileName("a.svg")).toBe(false);
     expect(isExcalidrawFileName("excalidraw")).toBe(false);
+  });
+});
+
+describe("a frozen revision's file (ARCHITECTURE §5.2)", () => {
+  const elements = [
+    { id: "r", type: "rectangle", x: 0, y: 0, width: 10, height: 10 },
+    { id: "gone", type: "ellipse", isDeleted: true },
+    { id: "i", type: "image", fileId: "file-1" },
+  ];
+  const appState = { viewBackgroundColor: "#ffffff", scrollX: 40, scrollY: -8, zoom: { value: 2 } };
+
+  it("is a standard Excalidraw document without image data or deleted elements", () => {
+    const document = JSON.parse(serialiseExcalidrawFile({ elements, appState }));
+    expect(document).toMatchObject({ type: "excalidraw", version: 2, files: {} });
+    expect(document.elements.map((element: { id: string }) => element.id)).toEqual(["r", "i"]);
+    expect(document.appState).toEqual(appState);
+  });
+
+  it("reads back as the same drawing, with its view when asked for", () => {
+    const text = serialiseExcalidrawFile({ elements, appState });
+    const kept = parseExcalidrawFile(text, { keepView: true });
+    expect(kept.elements).toEqual([elements[0], elements[2]]);
+    expect(kept.appState).toEqual(appState);
+    expect(kept.files).toEqual([]);
+    expect(parseExcalidrawFile(text).appState).toEqual({ viewBackgroundColor: "#ffffff" });
+  });
+
+  it("keeps nothing of the session in the saved app state", () => {
+    const document = JSON.parse(
+      serialiseExcalidrawFile({
+        elements,
+        appState: { ...appState, selectedElementIds: { r: true } } as never,
+      }),
+    );
+    expect(document.appState).toEqual(appState);
   });
 });

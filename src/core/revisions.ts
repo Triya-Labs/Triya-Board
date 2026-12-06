@@ -1,4 +1,5 @@
-import type { ProjectRecord, RevisionScheme } from "./model";
+import { REVISION_DESCRIPTION_MAX_LENGTH, REVISION_LABEL_MAX_LENGTH } from "./limits";
+import type { ProjectRecord, RevisionRecord, RevisionScheme } from "./model";
 
 /**
  * Revision schemes (REV-3, ARCHITECTURE §7.2): how a project labels the revisions of its boards.
@@ -146,4 +147,79 @@ export function parseCustomLabels(text: string): string[] {
     if (label !== "" && !isDuplicateLabel(label, labels)) labels.push(label);
   }
   return labels;
+}
+
+/** A label as it is kept: trimmed, white space run together, not longer than the limit. */
+export function normaliseLabel(label: string): string {
+  return label.replace(/\s+/g, " ").trim().slice(0, REVISION_LABEL_MAX_LENGTH).trim();
+}
+
+/** A description as it is kept: trimmed, one line, not longer than the limit. */
+export function normaliseDescription(description: string): string {
+  return description.replace(/\s+/g, " ").trim().slice(0, REVISION_DESCRIPTION_MAX_LENGTH).trim();
+}
+
+/**
+ * True for a calendar date written `YYYY-MM-DD` that exists. A revision's date is kept in this
+ * form and never as a moment in time, which would read as another day in another time zone.
+ */
+export function isRevisionDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+/** Why a label cannot be used for the board's next revision, in words for the user, or null. */
+export function labelProblem(label: string, existing: readonly string[]): string | null {
+  const clean = normaliseLabel(label);
+  if (clean === "") return "Give the revision a label, such as A or P1.";
+  if (isDuplicateLabel(clean, existing)) {
+    return `This board already has a Rev ${clean}. Choose another label.`;
+  }
+  return null;
+}
+
+type Sequenced = Pick<RevisionRecord, "seq">;
+
+/** Revisions in the order they were issued, oldest first. */
+export function inIssueOrder<T extends Sequenced>(revisions: readonly T[]): T[] {
+  return [...revisions].sort((a, b) => a.seq - b.seq);
+}
+
+/** The revision issued last, or undefined for a board that has none. */
+export function latestRevision<T extends Sequenced>(revisions: readonly T[]): T | undefined {
+  return inIssueOrder(revisions).at(-1);
+}
+
+/** The place in the sequence the board's next revision takes. */
+export function nextSeq(revisions: readonly Sequenced[]): number {
+  return (latestRevision(revisions)?.seq ?? 0) + 1;
+}
+
+/**
+ * Why a withdrawn revision cannot come back from the Trash, in words for the user, or null when
+ * it can (REV-6): its label must still be free, and it must again be the board's latest.
+ * `live` are the board's revisions that are not in the Trash.
+ */
+export function withdrawnRestoreProblem(
+  withdrawn: Pick<RevisionRecord, "label" | "seq">,
+  live: readonly Pick<RevisionRecord, "label" | "seq">[],
+): string | null {
+  if (
+    isDuplicateLabel(
+      withdrawn.label,
+      live.map((revision) => revision.label),
+    )
+  ) {
+    return `The board has a new Rev ${withdrawn.label} since this one was withdrawn. Two revisions cannot share a label.`;
+  }
+  const latest = latestRevision(live);
+  if (latest && latest.seq >= withdrawn.seq) {
+    return `The board has a later revision, Rev ${latest.label}. A withdrawn revision can only come back as the latest one.`;
+  }
+  return null;
 }
