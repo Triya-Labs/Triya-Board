@@ -51,6 +51,8 @@ type SheetsModule = typeof import("@/features/sheets");
 /** Revisions and PDF export, downloaded with them. */
 type RevisionsModule = typeof import("@/features/revisions");
 type RevisionsController = import("@/features/revisions").RevisionsController;
+/** PDF page insert, downloaded when it is first asked for (IN-1). */
+type InsertModule = typeof import("@/pdf-insert");
 
 type Flush = () => Promise<void>;
 const nothingToFlush: Flush = () => Promise.resolve();
@@ -271,6 +273,8 @@ function BoardEditor({
   const [revisionsModule, setRevisionsModule] = useState<RevisionsModule>();
   /** Revisions of this board: issuing, the revision list and PDF export (REV-1 … REV-9). */
   const [revisions, setRevisions] = useState<RevisionsController>();
+  /** The PDF insert dialog, while it is open. */
+  const [insertDialog, setInsertDialog] = useState<InsertModule>();
   /** The hash of the draft as this editor last stored it. Before that, the board's record has it. */
   const [savedHash, setSavedHash] = useState<string>();
   /** Set when the stored draft was replaced under this canvas, which must then not be saved. */
@@ -562,6 +566,14 @@ function BoardEditor({
         items.push(
           { id: "add-sheet", label: "Add a sheet…", onSelect: sheets.startPlacing },
           { id: "fit-sheet", label: "Fit a sheet around my content", onSelect: fitSheet },
+          {
+            id: "insert-pdf",
+            label: "Insert PDF pages…",
+            onSelect: () =>
+              void import("@/pdf-insert").then(setInsertDialog, (error: unknown) =>
+                console.error("The PDF insert could not be loaded", error),
+              ),
+          },
         );
       }
       items.push({ id: "sheets", label: "Sheets", onSelect: toggleSheets });
@@ -680,6 +692,17 @@ function BoardEditor({
           draftHash={savedHash ?? board?.draftHash}
           issuedHash={board?.issuedHash}
           readOnly={readOnly}
+        />
+      ) : null}
+      {insertDialog && canvas && sheets && storage && !readOnly ? (
+        <insertDialog.InsertPdfDialog
+          canvas={canvas}
+          sheets={sheets}
+          modes={{
+            load: () => storage.settings.get("lastInsertMode"),
+            save: (mode) => storage.settings.set("lastInsertMode", mode),
+          }}
+          onClose={() => setInsertDialog(undefined)}
         />
       ) : null}
       {renaming && board !== undefined && DetailsDialog ? (

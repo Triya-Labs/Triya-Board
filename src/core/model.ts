@@ -257,6 +257,8 @@ export interface SettingsMap {
    * given.
    */
   readonly authorName: string | null;
+  /** How the PDF insert dialog put pages on the board last time, offered again (IN-4). */
+  readonly lastInsertMode: "reference" | "background";
 }
 
 export interface SettingRecord {

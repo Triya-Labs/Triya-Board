@@ -7,6 +7,7 @@ import type { BuiltPdf } from "../../src/pdf/types.ts";
 import { dropFiles, waitForCanvas } from "../e2e/canvas.ts";
 import { expect } from "../e2e/fixtures.ts";
 import { startAtHome } from "../e2e/home.ts";
+import { stampParts } from "../e2e/pdfInsert.ts";
 import { chooseStripVariant, skipAuthorPrompt, stripParts } from "../e2e/strip.ts";
 import type { PixelBox } from "./compare.ts";
 import type { SceneDefinition } from "./scenes.ts";
@@ -43,11 +44,16 @@ export async function openScene(page: Page, scene: SceneDefinition): Promise<voi
   await waitForCanvas(page);
   await skipAuthorPrompt(page);
   if (scene.strip) await chooseStripVariant(page, scene.strip);
-  // The title strips are on their sheets, or gone, before anything is compared.
-  const wantsStrip = scene.strip !== "none";
+  // The title strips are on their sheets, or gone, before anything is compared. A sheet made
+  // from a PDF page has a stamp instead (TTL-4).
+  const wantsStrip = scene.strip !== "none" && scene.sheets.some((sheet) => !sheet.fromPdf);
   await expect
     .poll(async () => (await stripParts(page)).length > 0, { message: "title strips" })
     .toBe(wantsStrip);
+  const wantsStamp = scene.sheets.some((sheet) => sheet.fromPdf);
+  await expect
+    .poll(async () => (await stampParts(page)).length > 0, { message: "stamps" })
+    .toBe(wantsStamp);
   // Every picture the scene uses has been decoded.
   const pictures = Object.keys(
     (JSON.parse(readFileSync(corpusFile(scene), "utf8")) as { files: object }).files,

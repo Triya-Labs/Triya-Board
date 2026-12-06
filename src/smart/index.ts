@@ -7,7 +7,14 @@ export type { ReconcileContext, ReconcileResult, SmartRule, StripContext } from 
 export { reconcile, SMART_RULES } from "./reconcile";
 export type { ReconcileRunner, ReconcileRunnerOptions } from "./runner";
 export { startReconcileRunner } from "./runner";
-export type { NewSheet } from "./sheetOps";
-export { addSheet, changeSheetPaper, moveSheet, removeSheet, reorderSheets } from "./sheetOps";
+export type { NewPdfSheet, NewSheet } from "./sheetOps";
+export {
+  addPdfSheets,
+  addSheet,
+  changeSheetPaper,
+  moveSheet,
+  removeSheet,
+  reorderSheets,
+} from "./sheetOps";
 export type { MeasureText, StripFields, StripRevision, TextSize } from "./titleStrip";
 export { NO_REVISION, stripRoomMm } from "./titleStrip";

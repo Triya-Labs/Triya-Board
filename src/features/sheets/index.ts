@@ -6,6 +6,7 @@
  */
 export type {
   FitProposal,
+  PdfPage,
   SheetChoiceStore,
   SheetsController,
   SheetsControllerOptions,

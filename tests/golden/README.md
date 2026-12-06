@@ -13,6 +13,7 @@ Everything here was made for this repository (CLAUDE.md: no third-party document
 | `corpus/*.excalidraw` | The same scenes as plain Excalidraw files, laid out by Excalidraw itself and then fixed (ids, seeds), so hand-drawn strokes are the same on every run. Written by `npm run golden:corpus`; not edited by hand. |
 | `images/valve.svg` | A small drawing of a valve symbol, written by hand for the `images` scene. |
 | `images/photo.jpg` | A photograph-like picture of smooth colour, drawn on a canvas by `makeCorpus.ts` the first time it runs. |
+| `images/pdf-page.png` | An A4 landscape page (a small cooling-water loop with a title block), made with jsPDF by `makeCorpus.ts` and drawn by the app's own pdf.js path, as the insert dialog would. |
 | `golden.spec.ts` | One test per scene: pixels, the amount drawn per element, text, and which elements may be pictures. |
 | `defects.spec.ts` | The suite checked against itself: fifteen single differences between a PDF and the canvas, each of which must fail the same checks. |
 | `harness.ts`, `compare.ts`, `text.ts` | Making the PDF and the two pictures of each page, comparing them, and finding each line of text in the PDF. |
@@ -33,6 +34,8 @@ The PNG in the `images` scene is the app's own icon, `public/icons/icon-192.png`
 | `freedraw` | Freehand strokes of every width, with and without pen pressure |
 | `images` | Pictures: PNG, JPEG and SVG, cropped, rotated, mirrored, half-clear and with rounded corners |
 | `lines` | Lines: straight, bent and curved, in every stroke style and both styles |
+| `pdf-reference-images` | Pages of a PDF inserted as reference pictures (the same file twice, at two sizes) on an A3 sheet, with mark-up beside them |
+| `pdf-sheet-background` | A sheet made from an A4 landscape PDF page: the locked page behind, mark-up and a hatched box drawn on it, and the stamp |
 | `opacity-rotation` | Rotated and half-clear shapes, text and lines lying over each other, and labelled arrows over a filled box |
 | `other-scripts` | Greek, Cyrillic, Vietnamese, Chinese, Arabic, Hebrew, symbols and emoji, including text no bundled font can draw |
 | `shapes-clean` | Rectangles, diamonds and ellipses in the clean style: sharp and rounded, three stroke widths, three stroke styles |

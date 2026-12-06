@@ -59,7 +59,10 @@ export async function drawnValues(page: Page, property: string): Promise<unknown
     if (!canvas) throw new Error("The canvas test hook is missing");
     return canvas
       .getElements()
-      .filter((element) => element.customData?.triya?.kind !== "titleStrip")
+      .filter((element) => {
+        const kind = element.customData?.triya?.kind;
+        return kind !== "titleStrip" && kind !== "stamp";
+      })
       .map((element) => (element as unknown as Record<string, unknown>)[key]);
   }, property);
 }

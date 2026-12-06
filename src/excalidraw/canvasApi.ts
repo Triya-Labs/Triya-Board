@@ -60,6 +60,11 @@ export interface CanvasApi {
   collectFiles(ids: readonly string[]): StoredFile[];
   /** Which of these file ids the canvas has image data for. */
   availableFileIds(ids: readonly string[]): string[];
+  /**
+   * Gives the canvas the data of pictures that elements are about to show (PDF page insert,
+   * IN-1). The autosave stores them with the first draft that uses them.
+   */
+  addFiles(files: readonly NewCanvasFile[]): void;
   /** Sets the style new shapes are drawn in (CAN-2). Existing shapes are not touched. */
   setStyle(mode: StyleMode): void;
   /**
@@ -118,6 +123,14 @@ export interface CanvasApi {
    * drawings of elements as they print, the canvas's fonts, and the pictures on the board.
    */
   printTools(): PrintTools;
+}
+
+/** A picture handed to the canvas. Its id is the SHA-256 of its bytes (ARCHITECTURE §5.2). */
+export interface NewCanvasFile {
+  readonly id: string;
+  /** A `data:` URL of the PNG or JPEG bytes. */
+  readonly dataURL: string;
+  readonly mimeType: "image/png" | "image/jpeg";
 }
 
 /** What `renderSheetImage` is asked for. */
@@ -246,6 +259,15 @@ export function createCanvasApi(
       if (isGone()) return [];
       const files = api.getFiles();
       return ids.filter((id) => Boolean(files[id]?.dataURL));
+    },
+
+    addFiles(files) {
+      if (isGone() || files.length === 0) return;
+      const now = Date.now();
+      type Added = Parameters<ExcalidrawImperativeAPI["addFiles"]>[0];
+      api.addFiles(
+        files.map((file) => ({ ...file, created: now, lastRetrieved: now })) as unknown as Added,
+      );
     },
 
     setStyle(mode) {

@@ -50,7 +50,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | TTL-1 | Locked auto-filled strip: none, minimal, minimal + revision table | 4 | done | `tests/e2e/ttl-1-title-strip.spec.ts` (placed, moved and resized with the sheet, cannot be selected or moved, put back when changed, variants, project default), `src/smart/titleStrip.test.ts`, `src/smart/stripRule.test.ts` (idempotence as a property test), `src/core/strip.test.ts`. In plain Excalidraw: `tests/e2e/exp-4-plain-excalidraw.spec.ts`. Real rows in the revision table: Phase 5 |
 | TTL-2 | Fields; number omitted if blank; project omitted in Unfiled | 4 | done | `tests/e2e/ttl-1-title-strip.spec.ts` ("filled in from the board", "renaming the board", "X of Y", "project and number", "long title"), `src/smart/titleStrip.test.ts` (omitted fields close up, wrapping and cutting). Revision and date show "–" and today's date until Phase 5 supplies the issued values |
 | TTL-3 | Author asked once, optional, device only | 4 | done | `tests/e2e/ttl-3-author.spec.ts`, `src/features/sheets/controller.test.ts`, `src/core/strip.test.ts` (`normaliseAuthor`). Device only: the name is a `settings` row and the egress guard is on for every spec |
-| TTL-4 | Compact movable stamp on PDF-background sheets | 7 | planned | |
+| TTL-4 | Compact movable stamp on PDF-background sheets | 7 | done | `tests/e2e/in-3-background.spec.ts` (a stamp and no strip; dragged within its sheet, snaps back when dropped outside, edited text put back; issued page shows the revision), `src/smart/stampRule.test.ts` (place, clamp, number left out when blank, idempotence) |
 
 ## 4.6 Document identity
 
@@ -89,13 +89,13 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| IN-1 | Pick a PDF, rendered on device, choose pages from thumbnails | 7 | planned | |
-| IN-2 | Reference image mode (default), centred, 60–70 % of view, in a row | 7 | planned | |
-| IN-3 | Sheet background mode, exact page size, locked background, stamp | 7 | planned | |
-| IN-4 | Dialog remembers last mode | 7 | planned | |
-| IN-5 | Sharp up to A3 and for crops; identical images stored once | 1, 7 | planned | Phase 1: stored once, `tests/e2e/sto-1-persistence.spec.ts`, `src/storage/storageRuntime.test.ts`. Sharpness: Phase 7 |
-| IN-6 | Draw a region; only it is inserted, sharp | 7 | planned | |
-| IN-7 | A2 and larger whole pages at capped sharpness, with warning | 7 | planned | |
+| IN-1 | Pick a PDF, rendered on device, choose pages from thumbnails | 7 | done | `tests/e2e/in-1-insert.spec.ts` (picker, drop, password and damaged files), `tests/e2e/prv-1-egress.spec.ts` (no off-origin request during an insert, pdf.js reads only the app's files), `tests/e2e/prv-2-offline.spec.ts` (insert offline, pdf.js assets precached), `scripts/check-size.ts` (pdf.js not in the shell or editor chunks) |
+| IN-2 | Reference image mode (default), centred, 60–70 % of view, in a row | 7 | done | `tests/e2e/in-1-insert.spec.ts` (two images in a row, centred, 55–75 % of the view), `src/core/pdfInsert.test.ts` (reference layout), `tests/golden/golden.spec.ts` (scene `pdf-reference-images`) |
+| IN-3 | Sheet background mode, exact page size, locked background, stamp | 7 | done | `tests/e2e/in-3-background.spec.ts` (paper within 1 pt of the page, locked background, stamp, no strip; a page of no named size gives a sheet and an issued PDF page of exactly that size; issued page holds background and mark-up), `src/smart/sheetOps.test.ts`, `src/smart/stampRule.test.ts` (background rule), `tests/golden/golden.spec.ts` (scene `pdf-sheet-background`) |
+| IN-4 | Dialog remembers last mode | 7 | done | `tests/e2e/in-1-insert.spec.ts` ("the dialog reopens in the last-used mode"), `src/core/pdfInsert.test.ts` (`parseInsertMode`) |
+| IN-5 | Sharp up to A3 and for crops; identical images stored once | 1, 7 | done | Phase 1: stored once, `tests/e2e/sto-1-persistence.spec.ts`, `src/storage/storageRuntime.test.ts`. Phase 7: `src/core/pdfInsert.test.ts` (300 DPI for A4, about 294 for A3), `tests/e2e/in-1-insert.spec.ts` (a page goes in as a PNG at 300 DPI), `tests/e2e/in-3-background.spec.ts` (the same page twice stores one picture) |
+| IN-6 | Draw a region; only it is inserted, sharp | 7 | done | `tests/e2e/in-6-crop.spec.ts` (only the region, at no less than 290 DPI; a region of A0 as sharp as one of A4, no warning; a region as a sheet background), `src/core/pdfInsert.test.ts` |
+| IN-7 | A2 and larger whole pages at capped sharpness, with warning | 7 | done | `src/core/pdfInsert.test.ts` (208/147/104 DPI for A2/A1/A0; warning by page size in either orientation, in both modes, not for crops; never over the pixel budget), `tests/e2e/in-6-crop.spec.ts` (warning shown for an A1 page, not for its region) |
 
 ## 4.10 Annotation tools and libraries
 

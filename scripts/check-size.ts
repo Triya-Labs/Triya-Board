@@ -84,6 +84,20 @@ if (leaked.length > 0) {
   process.exit(1);
 }
 
+// pdf.js (export preview, PDF insert) is loaded only when a dialog needs it (IN-1, PERF-1): not
+// by the shell, and not by the chunks hinted for the editor either.
+const pdfjsLeaked = [...shellScripts, ...editorFiles].filter(
+  (file) =>
+    file.endsWith(".js") &&
+    readFileSync(new URL(file.replace(/^\//, ""), dist), "utf8").includes("GlobalWorkerOptions"),
+);
+if (pdfjsLeaked.length > 0) {
+  console.error(
+    `FAIL pdf.js is loaded with the app shell or the editor: ${pdfjsLeaked.join(", ")}`,
+  );
+  process.exit(1);
+}
+
 const jsOk = report("JS", shellScripts, SHELL_JS_BUDGET_GZIP);
 const cssOk = report("CSS", shellStyles, SHELL_CSS_BUDGET_GZIP);
 console.log(

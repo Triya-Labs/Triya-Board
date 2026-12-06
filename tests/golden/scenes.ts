@@ -29,6 +29,11 @@ export interface SceneSheet {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /**
+   * A sheet made from a PDF page (IN-3): the page's picture, by file id, lies locked behind it,
+   * and the sheet has the page's size and a stamp instead of a title strip (TTL-4).
+   */
+  readonly fromPdf?: { readonly background: string };
 }
 
 /** A shape as Excalidraw's skeleton conversion takes it. */
@@ -38,7 +43,7 @@ export interface SceneImage {
   readonly id: string;
   readonly mimeType: string;
   /** Where the picture comes from: a file of this repository, or one drawn by the generator. */
-  readonly source: "app-icon" | "generated-jpeg" | "valve-svg";
+  readonly source: "app-icon" | "generated-jpeg" | "valve-svg" | "pdf-page";
 }
 
 export interface SceneDefinition {
@@ -55,7 +60,7 @@ export interface SceneDefinition {
 export function sheet(
   size: PaperName,
   orientation: Orientation,
-  options: { scale?: number; x?: number; y?: number } = {},
+  options: { scale?: number; x?: number; y?: number; fromPdf?: { background: string } } = {},
 ): SceneSheet {
   const [short, long] = PORTRAIT_MM[size];
   const [width, height] = orientation === "portrait" ? [short, long] : [long, short];
@@ -68,6 +73,7 @@ export function sheet(
     y: options.y ?? 0,
     width: mm(width) * scale,
     height: mm(height) * scale,
+    ...(options.fromPdf ? { fromPdf: options.fromPdf } : {}),
   };
 }
 
@@ -955,6 +961,107 @@ function stripScene(strip: NonNullable<SceneDefinition["strip"]>) {
   };
 }
 
+/**
+ * A page of a PDF as the insert dialog makes it a picture (IN-5): a drawing made for this
+ * repository, as a PDF, drawn by pdf.js at 300 DPI and encoded as PNG by the app's own code
+ * (`makeCorpus.ts`, the first time it runs).
+ */
+const PDF_PAGE = "golden-pdf-page-png";
+const PDF_PAGE_IMAGE: SceneImage = { id: PDF_PAGE, mimeType: "image/png", source: "pdf-page" };
+/** The page is A4 landscape, at 96 scene units to the inch. */
+const PDF_PAGE_SIZE = { width: mm(297), height: mm(210) };
+
+/** Mark-up, in red, over a page: a cloud of sorts, an arrow and a note. */
+function markUp(s: Shapes, at: { x: number; y: number }, scale: number): void {
+  const red = "#e03131";
+  s.add("ellipse", {
+    x: at.x,
+    y: at.y,
+    width: 220 * scale,
+    height: 120 * scale,
+    strokeColor: red,
+    strokeWidth: 2,
+    roughness: HAND,
+  });
+  s.add("arrow", {
+    x: at.x + 230 * scale,
+    y: at.y + 60 * scale,
+    points: [
+      [0, 0],
+      [140 * scale, -70 * scale],
+    ],
+    strokeColor: red,
+    endArrowhead: "triangle",
+    roughness: CLEAN,
+  });
+  s.add("text", {
+    x: at.x + 380 * scale,
+    y: at.y - 40 * scale,
+    text: "Move the valve\n300 mm east",
+    strokeColor: red,
+    fontFamily: FONTS.excalifont,
+    fontSize: 20 * scale,
+  });
+}
+
+function pdfReferenceScene() {
+  const name = "pdf-reference-images";
+  const s = new Shapes(name);
+  // Two pictures of the page side by side, as "Reference image" inserts them (IN-2): ordinary
+  // pictures, the second smaller, the same file twice.
+  const scale = 0.42;
+  s.add(
+    "image",
+    image(PDF_PAGE, {
+      x: 60,
+      y: 80,
+      width: PDF_PAGE_SIZE.width * scale,
+      height: PDF_PAGE_SIZE.height * scale,
+    }),
+  );
+  s.add(
+    "image",
+    image(PDF_PAGE, {
+      x: 60 + PDF_PAGE_SIZE.width * scale + 30,
+      y: 80,
+      width: PDF_PAGE_SIZE.width * scale * 0.6,
+      height: PDF_PAGE_SIZE.height * scale * 0.6,
+    }),
+  );
+  markUp(s, { x: 120, y: 520 }, 1);
+  return define(
+    name,
+    "Pages of a PDF inserted as reference images, with mark-up beside them",
+    [sheet("A3", "landscape")],
+    s,
+    [PDF_PAGE_IMAGE],
+  );
+}
+
+function pdfBackgroundScene() {
+  const name = "pdf-sheet-background";
+  const s = new Shapes(name);
+  // Mark-up drawn on the page; the page itself and the stamp are the app's (IN-3, TTL-4).
+  markUp(s, { x: 360, y: 180 }, 1);
+  s.add("rectangle", {
+    x: 140,
+    y: 420,
+    width: 260,
+    height: 150,
+    strokeColor: "#e03131",
+    backgroundColor: "#ffc9c9",
+    fillStyle: "hachure",
+    roughness: HAND,
+  });
+  return define(
+    name,
+    "A PDF page as a sheet background, with mark-up drawn on it and the stamp",
+    [sheet("A4", "landscape", { fromPdf: { background: PDF_PAGE } })],
+    s,
+    [PDF_PAGE_IMAGE],
+  );
+}
+
 function define(
   name: string,
   covers: string,
@@ -989,4 +1096,6 @@ export const SCENES: readonly SceneDefinition[] = [
   stripScene("none"),
   stripScene("minimal"),
   stripScene("minimal-with-revisions"),
+  pdfReferenceScene(),
+  pdfBackgroundScene(),
 ];

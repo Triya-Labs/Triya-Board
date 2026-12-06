@@ -93,7 +93,7 @@ export function SheetPanel({ controller, sheets, readOnly, strip, onFit }: Sheet
                 <span className="tb-sheets__number">{sheet.number}</span>
                 <span className="tb-sheets__text">
                   <span className="tb-sheets__label" data-testid="sheet-label">
-                    {sheet.label}
+                    {sheet.fromPdf ? `PDF page, ${sheet.label}` : sheet.label}
                   </span>
                   {sheet.scale > 1.005 ? (
                     <span className="tb-sheets__note" data-testid="sheet-scale">
@@ -132,15 +132,18 @@ export function SheetPanel({ controller, sheets, readOnly, strip, onFit }: Sheet
                   >
                     <Arrow up={false} />
                   </button>
-                  <button
-                    type="button"
-                    className="tb-button"
-                    data-testid="sheet-change"
-                    aria-label={`Change the paper of sheet ${sheet.number}`}
-                    onClick={() => controller.startChanging(sheet.id)}
-                  >
-                    Paper…
-                  </button>
+                  {sheet.fromPdf ? null : (
+                    // A sheet made from a PDF page has the page's size; it has no other paper.
+                    <button
+                      type="button"
+                      className="tb-button"
+                      data-testid="sheet-change"
+                      aria-label={`Change the paper of sheet ${sheet.number}`}
+                      onClick={() => controller.startChanging(sheet.id)}
+                    >
+                      Paper…
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="tb-button tb-button--danger-quiet tb-sheets__icon-button"

@@ -126,6 +126,12 @@ Rules:
   page is made of can be counted (`pageOperations()`: `constructPath` for vector shapes,
   `showText` for text, `paintImageXObject` for pictures). `chooseExportPdf()` presses "Export
   PDF" in the canvas menu, which on a board without sheets opens `casualExportDialog()`.
+- PDF page insert has helpers in `tests/e2e/pdfInsert.ts`. The PDFs it inserts are made in the
+  test with jsPDF (`samplePdf()` with pages of any size, `passwordPdf()`, `damagedPdf()`), never
+  taken from elsewhere. `insertFromPdf()` runs the whole dialog; `pictureFacts()` reads an
+  inserted picture's pixel size and file type, `storedBlobCount()` the pictures in storage,
+  `stampParts()`/`stampTexts()`/`stampFrame()` the stamp. In the crop view, wait for
+  `insert-crop-canvas` to have `data-drawn="true"` before drawing a region on it.
 - The first text typed in a fresh session can keep the width it was measured with before its
   font had loaded (Excalidraw's behaviour; see STATUS, known issues). A test that works out
   where text should be takes the element's stored `x` and `width`, not a width of its own.
@@ -160,7 +166,7 @@ PDF page offline.
 browser (`channel: "chromium"`), not in the headless shell the end-to-end tests use: the shell
 sets text on whole pixels, which desktop Chrome does not, and the limits were frozen on
 fractional text (D-031). The corpus is
-18 scenes in `tests/golden/corpus`, listed with what each covers in
+20 scenes (two for PDF page insert since Phase 7) in `tests/golden/corpus`, listed with what each covers in
 [tests/golden/README.md](../tests/golden/README.md). For each scene:
 
 1. Open the scene as a board and generate the PDF with the app's engine, wired to the canvas

@@ -9,6 +9,7 @@ import {
   selectTool,
 } from "./canvas.ts";
 import { EGRESS_MESSAGE, expect, press, test, watchEgress } from "./fixtures.ts";
+import { imagesOnCanvas, insertFromPdf, PAGE, samplePdf } from "./pdfInsert.ts";
 
 const SAMPLE_IMAGE = new URL("../../public/icons/icon-192.png", import.meta.url);
 
@@ -75,6 +76,35 @@ test.describe("PRV-1: nothing leaves the device", () => {
     expect(
       requested.filter((url) => !url.startsWith(`${origin}/`) && !/^(data|blob):/.test(url)),
     ).toEqual([]);
+    expect(egress.violations, EGRESS_MESSAGE).toEqual([]);
+  });
+
+  test("inserting PDF pages makes no off-origin request, and pdf.js reads only the app's files", async ({
+    page,
+    egress,
+    baseURL,
+  }) => {
+    const requested: { url: string; status: number }[] = [];
+    page.on("response", (response) =>
+      requested.push({ url: response.url(), status: response.status() }),
+    );
+    await openEditor(page);
+    await insertFromPdf(page, samplePdf([PAGE.A4, PAGE.A4]), {
+      pageCount: 2,
+      pages: [1, 2],
+      mode: "reference",
+    });
+    await expect.poll(async () => (await imagesOnCanvas(page)).length).toBe(2);
+    await page.waitForLoadState("networkidle");
+
+    const origin = new URL(baseURL ?? "").origin;
+    expect(
+      requested.filter(({ url }) => !url.startsWith(`${origin}/`) && !/^(data|blob):/.test(url)),
+    ).toEqual([]);
+    // The sample names Helvetica without carrying it: pdf.js took the font from the app.
+    const pdfjsFiles = requested.filter(({ url }) => url.startsWith(`${origin}/pdfjs/`));
+    expect(pdfjsFiles.length).toBeGreaterThan(0);
+    for (const { url, status } of pdfjsFiles) expect(status, `${url} loads`).toBe(200);
     expect(egress.violations, EGRESS_MESSAGE).toEqual([]);
   });
 

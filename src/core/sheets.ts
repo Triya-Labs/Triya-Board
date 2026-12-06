@@ -111,13 +111,33 @@ export function printedPointSize(fontSize: number, scale: number): number {
   return (fontSize * POINTS_PER_INCH) / SCENE_UNITS_PER_INCH / scale;
 }
 
-/** "A3 landscape" */
-export function sheetLabel(meta: Pick<SheetMeta, "size" | "orientation">): string {
+/** Paper sizes closer than this, in points, are the same paper. */
+export const SAME_PAPER_PT = 1;
+
+/** What a sheet's label is made from. */
+type LabelledPaper = Pick<SheetMeta, "size" | "orientation"> & Partial<Pick<SheetMeta, "paper">>;
+
+/**
+ * "A3 landscape". A sheet made from a PDF page whose size has no name says its size instead:
+ * "500 × 300 mm" (IN-3).
+ */
+export function sheetLabel(meta: LabelledPaper): string {
+  if (meta.paper) {
+    const named = paperSizePt(meta.size, meta.orientation);
+    const { widthPt, heightPt } = meta.paper;
+    if (
+      Math.abs(named.width - widthPt) > SAME_PAPER_PT ||
+      Math.abs(named.height - heightPt) > SAME_PAPER_PT
+    ) {
+      const mm = (points: number) => Math.round((points * MM_PER_INCH) / POINTS_PER_INCH);
+      return `${mm(widthPt)} × ${mm(heightPt)} mm`;
+    }
+  }
   return `${meta.size} ${meta.orientation}`;
 }
 
 /** The name a sheet's frame carries: "Sheet 2 — A3 landscape". */
-export function sheetName(number: number, meta: Pick<SheetMeta, "size" | "orientation">): string {
+export function sheetName(number: number, meta: LabelledPaper): string {
   return `Sheet ${number} — ${sheetLabel(meta)}`;
 }
 
@@ -341,6 +361,8 @@ export interface SheetInfo {
   readonly printingIds: readonly string[];
   /** The printing elements that cross the sheet's edge and are clipped there (SHT-6). */
   readonly crossingIds: readonly string[];
+  /** Made from a PDF page (IN-3): it has the page's size and a stamp instead of a strip. */
+  readonly fromPdf: boolean;
 }
 
 /** The sheets of a scene in sheet-list order, with what prints on each. Y is the list's length. */
@@ -369,6 +391,7 @@ export function listSheets(elements: readonly SceneElement[]): SheetInfo[] {
       rect,
       printingIds,
       crossingIds,
+      fromPdf: meta.source === "pdf",
     };
   });
 }
