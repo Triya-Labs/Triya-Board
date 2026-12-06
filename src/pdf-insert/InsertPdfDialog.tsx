@@ -12,6 +12,7 @@ import { loadPdfReader } from "@/pdf";
 import { storageGate } from "@/storage";
 import { Dialog } from "@/ui/Dialog";
 import { showNotice } from "@/ui/noticeStore";
+import { showStorageFull } from "@/ui/storageFullStore";
 import type { InsertResult } from "./insertPages";
 import { insertPages } from "./insertPages";
 
@@ -173,7 +174,8 @@ export function InsertPdfDialog({ canvas, sheets, modes, onClose }: InsertPdfDia
     if (!document || !mode || regions.length === 0) return;
     const gate = await storageGate("pdf-insert");
     if (!gate.allowed) {
-      showNotice("error", gate.message);
+      showStorageFull(gate.message);
+      onClose();
       return;
     }
     setStep({ kind: "inserting", done: 0, total: regions.length });

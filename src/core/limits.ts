@@ -264,3 +264,31 @@ export const INSERT_THUMBNAIL_WIDTH_PX = 150;
 export const STAMP_INSET_MM = 5;
 export const STAMP_HEIGHT_MM = 11;
 export const STAMP_CELL_MM = { number: 30, revision: 12, date: 22, mark: 24 } as const;
+
+/**
+ * The storage meter (STO-5, ARCHITECTURE §5.6): the share of the browser's quota at which it
+ * warns, and at which new PDF inserts and new revisions are refused. Draft edits, exports and
+ * backups are never refused.
+ */
+export const STORAGE_WARNING_SHARE = 0.7;
+export const STORAGE_CRITICAL_SHARE = 0.9;
+/** How often an open screen reads the storage estimate and the backup status again. */
+export const STORAGE_STATUS_REFRESH_MS = 60_000;
+
+/**
+ * The backup reminder (STO-3, ARCHITECTURE §10.4): it appears once changes have gone this long
+ * without a backup, and comes back this long after it was put off, until a backup is made.
+ */
+export const BACKUP_REMINDER_AFTER_MS = 7 * DAY_MS;
+export const BACKUP_REMINDER_REPEAT_MS = DAY_MS;
+
+/**
+ * Export streams its zip (EXP-2): a file's bytes go to the zip in pieces of this size, and a
+ * download that cannot be written to disk as it goes is gathered into a browser Blob each time
+ * this much has been written, so the page itself never holds more than about that much.
+ */
+export const EXPORT_FEED_BYTES = 1024 * 1024;
+export const EXPORT_DOWNLOAD_GATHER_BYTES = 16 * 1024 * 1024;
+
+/** The largest zip the app will try to import (EXP-3). It is read into memory whole. */
+export const MAX_IMPORT_FILE_BYTES = 1024 * 1024 * 1024;

@@ -122,7 +122,7 @@ Phase 0 pins exact versions and lists them here.
 | svg2pdf.js | 2.9.0 | when first used (Phase 6) |
 | pixelmatch | 8.0.0 | when first used (Phase 6) |
 | pdfjs-dist | 6.5.438 | when first used (Phase 5) |
-| fflate | 0.8.3 | when first used (Phase 8) |
+| fflate | 0.8.3 | 0.8.3 (Phase 8) |
 
 ### D-013 · 2026-12-05 · Phase 0 tooling details
 
@@ -827,3 +827,73 @@ Phase 7, IN-1 … IN-7 and TTL-4. ARCHITECTURE §6.3 and §9 describe the result
   other scenes; it was undone.)
 - **Revisit** if milestone M3 shows iPads that cannot hold a 4096 × 4096 canvas, or if
   real-world PDFs show the default stamp place to be a poor first guess.
+
+### D-034 · 2026-12-06 · The open format and the zip export
+
+Phase 8, EXP-1, EXP-2 and EXP-4. DATA-FORMAT.md (version 1, final) and ARCHITECTURE §10.1–10.2
+describe the result.
+
+- **fflate 0.8.3, on the main thread.** It is already inside jsPDF, so it adds little to the
+  build, and it makes no network requests. The export feeds each file to fflate's streaming `Zip`
+  in 1 MiB pieces and hands the compressed bytes on as they come; a 300 MB synthetic export peaks
+  at about 60–100 MB of heap in the unit test (ceiling 160 MB). Workers were left out: PDFs, the
+  bulk of a real export, are stored without compression, so deflate only meets JSON, and a worker
+  would add a chunk to precache and a second copy of every byte. The export yields between boards
+  and shows its progress.
+- **PDFs and pictures are stored, everything else is deflated** (level 6). PDF and PNG are
+  compressed already.
+- **The file is saved with the save picker where there is one** (Chrome, Edge), called at once in
+  the tap so the browser allows it, and streamed into the chosen file. Elsewhere it is a download,
+  gathered into a `Blob` in 16 MB parts; the app cannot know whether a download was kept, so it
+  says where the file went.
+- **Names are decided once, in a pure planner** (`core/dataFormat.ts`), so the zip of Phase 8 and
+  the mirror of Phase 9 cannot disagree. Duplicates are compared without regard to case, because
+  Windows and macOS folders do not tell `Pumps` from `pumps`. Names are cut at 120 characters so
+  that a deep tree stays under Windows' 260-character path limit in most cases.
+- **A partial export carries the folders above it.** Exporting one board gives
+  `Triya Board/<Project>/<Folder>/<Board>/…` with a `project.json` that lists only those folders,
+  so the zip imports into a project of the same shape.
+- **Each `.excalidraw` embeds its pictures as data URLs.** That makes every file open on its own in
+  plain Excalidraw (the phase's pitfall), at the cost of repeating a picture in each revision file.
+  The EXP-4 test opens every file of an export in the bare Excalidraw bench page and checks the
+  picture is drawn.
+
+### D-035 · 2026-12-06 · Import, and what counts as a backup
+
+Phase 8, EXP-3 and STO-3. ARCHITECTURE §10.2 and §10.4 describe the result.
+
+- **Import reads the whole zip into memory** (`unzipSync`) and checks every file before it writes
+  anything. A streaming reader would bound memory, but the check needs every `project.json` and
+  every file they name before the first write, and an export is read back rarely. The file picker
+  refuses anything over 1 GB with a message.
+- **Projects of the same name get ` (2)`, ` (3)`**, and the export's Unfiled goes into this
+  device's Unfiled, its top folders numbered the same way when the names are taken. Importing the
+  same zip twice gives two separate copies (EXP-3 "never merges").
+- **Each board's hashes are worked out again on import** (draft, issued and content hashes), from
+  the scenes in the zip, so "changes since Rev X" is right whatever wrote the file. PDFs are stored
+  byte for byte and never made again.
+- **Everything is written in one transaction.** A failure part of the way through leaves nothing.
+- **A change is noted where it is made**, by wrapping the repository methods that change work,
+  rather than by comparing the database with the last export. A scan of record times after the
+  last backup backs this up, so changes from another window count too. The untouched first-run
+  sketch and opening a board are not changes, so a new install says "Never backed up", and the
+  first stroke turns it into "Not backed up".
+- **Only a full export is a backup**, as the phase says. It records the time it started, so a
+  change made while it was being written is still "not backed up" afterwards. A board, folder or
+  project export does not change the status.
+- **The reminder is a banner on a desktop and a dialog on an iPad.** Both offer "Back up now" and
+  "Later"; "Later" hides it for a day. The iPad dialog says how to add the app to the Home Screen
+  when it is not installed, because Safari may clear the data of a site that is not.
+
+### D-036 · 2026-12-06 · The storage meter and the storage gate
+
+Phase 8, STO-5. ARCHITECTURE §5.6 describes the result.
+
+- **The estimate is read every time**, never cached, because Safari changes the quota it reports.
+  The meter refreshes every minute, when the window comes back into view and after saves.
+- **Only issuing a revision and inserting PDF pages are refused at 90 %.** Both add large stored
+  files. Drawing, exports and backups are never refused, since they are how someone gets out of a
+  full device. Without an estimate the meter shows the bytes used only and nothing is refused.
+- **The refusal is a dialog whose first button is "Empty Trash"**, which opens the Trash, then
+  "Back up everything" and "Close". Emptying the Trash is the one step that frees space without
+  losing anything the person still has in the app.

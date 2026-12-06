@@ -3,10 +3,10 @@ import { ExcalidrawFileError, parseExcalidrawFile, titleFromFileName } from "@/c
 import { MAX_OPEN_FILE_BYTES } from "@/core/limits";
 import type { BoardRecord } from "@/core/model";
 import { openStorage } from "@/storage";
+import { BOARDS_CHANGED_EVENT } from "@/ui/appEvents";
 import { showNotice } from "@/ui/noticeStore";
 
-/** Sent on `window` when boards were added outside the home screen's own actions. */
-export const BOARDS_CHANGED_EVENT = "triya:boards-changed";
+export { BOARDS_CHANGED_EVENT };
 
 export interface OpenFilesResult {
   /** The boards that were created, one per file that could be read. */

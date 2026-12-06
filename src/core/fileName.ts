@@ -28,10 +28,24 @@ export function safeFileName(name: string, maxLength = NAME_MAX_LENGTH): string 
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "-")
     .replace(/\s+/g, " ");
   const trim = (text: string) => text.replace(/^[. ]+|[. ]+$/g, "");
-  const cut = trim(trim(clean).slice(0, maxLength));
+  const cut = trim(cutToLength(trim(clean), maxLength));
   if (cut === "") return "Untitled";
   // Windows reserves these names whatever follows the first dot: "CON.pdf" is still the console.
   return RESERVED.test(cut.split(".")[0] ?? "") ? `${cut}_` : cut;
+}
+
+/**
+ * The first `maxLength` UTF-16 units of a name, never ending in half of a character: an emoji
+ * cut in two would leave a name no file system takes.
+ */
+export function cutToLength(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  let cut = "";
+  for (const character of text) {
+    if (cut.length + character.length > maxLength) break;
+    cut += character;
+  }
+  return cut;
 }
 
 /**

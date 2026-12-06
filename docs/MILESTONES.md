@@ -62,6 +62,8 @@ The primary job of the product. Use real sketches of your own, not test drawings
 - [ ] Export everything as a zip. Unzip it. The folders are readable, each `.excalidraw` opens in
       excalidraw.com, each revision has its PDF.
 - [ ] Import that zip. A copy appears; nothing is merged or overwritten.
+- [ ] On an iPad, back up everything. The zip is in the Files app, under Downloads, and imports
+      back as a copy. The storage meter shows a percentage, not only megabytes.
 - [ ] Chrome or Edge: link a folder. It fills. Edit a board; the file in the folder changes shortly
       after.
 - [ ] Close and reopen the browser. The mirror resumes, or asks once to resume.

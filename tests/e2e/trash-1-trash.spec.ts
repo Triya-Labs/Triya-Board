@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { putOffBackupReminder } from "./backup.ts";
 import {
   andWaitForSave,
   boardPath,
@@ -269,6 +270,8 @@ test.describe("TRASH-2: the Trash keeps things for 30 days", () => {
     // 29 days later it is still there, and says how long it has left.
     await page.clock.setFixedTime(start + 29 * DAY_MS);
     await gotoHome(page);
+    // Four weeks without a backup: the backup reminder (STO-3) asks first.
+    await putOffBackupReminder(page);
     await expect(page.getByTestId("trash-count")).toHaveText("1");
     await openTrash(page);
     await expect(trashEntry(page, "Scrap")).toContainText("1 day left");
@@ -277,6 +280,7 @@ test.describe("TRASH-2: the Trash keeps things for 30 days", () => {
     // After 30 days the next start of the app removes it, with its drawing and its picture.
     await page.clock.setFixedTime(start + 30 * DAY_MS + 60_000);
     await gotoHome(page);
+    await putOffBackupReminder(page);
     await expect.poll(() => storedRows(page, "trash")).toEqual([]);
     const boards = await storedRows(page, "boards");
     expect(boards.map((board) => board.title)).toEqual(["Untitled sketch"]);

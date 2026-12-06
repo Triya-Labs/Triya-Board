@@ -29,6 +29,7 @@
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
     "dexie": "4.4.7",
+    "fflate": "0.8.3",
     "fontkit": "3.0.0",
     "jspdf": "4.2.1",
     "pdfjs-dist": "6.5.438",

@@ -132,6 +132,18 @@ Rules:
   inserted picture's pixel size and file type, `storedBlobCount()` the pictures in storage,
   `stampParts()`/`stampTexts()`/`stampFrame()` the stamp. In the crop view, wait for
   `insert-crop-canvas` to have `data-drawn="true"` before drawing a region on it.
+- Export, import, backup and storage have helpers in `tests/e2e/backup.ts`. `withoutSavePicker()`
+  makes Chromium take the download path that Safari takes; `withFakeSavePicker()` with
+  `pickedFile()` stands in for the save picker and hands back what was written. `exportedZip()`
+  and `backUpEverything()` run an export and return its files (`unzip()`, `json()`), `zip()` makes
+  a zip to import and `chooseZipToImport()` picks it. `mockStorageEstimate()` sets what
+  `navigator.storage.estimate()` answers (on `StorageManager.prototype`, the only place WebKit
+  takes it), before and after the page loads. `backupStatus()`, `storageMeter()` and
+  `expectBackupState()` read the status control. The reminder test sets the clock with
+  `page.clock.setFixedTime()` and reloads.
+- `src/format/dataFormatDoc.test.ts` reads DATA-FORMAT.md itself: the block after
+  `<!-- example-tree -->` and each JSON block after `<!-- file: path -->` must be exactly what the
+  writer makes for the same fixture. Change the document and the writer together.
 - The first text typed in a fresh session can keep the width it was measured with before its
   font had loaded (Excalidraw's behaviour; see STATUS, known issues). A test that works out
   where text should be takes the element's stored `x` and `width`, not a width of its own.
@@ -245,14 +257,18 @@ app, load the file in the bench page, and assert it loads without errors with th
 count and types.
 
 `exp-4-plain-excalidraw.spec.ts` (Phase 3) makes a board with sheets through the app's screens,
-writes what the device holds for it into the plain `.excalidraw` file format (the app's own
-export arrives in Phase 8), drops the file on the bench page and checks: the same elements in the
+writes what the device holds for it into the plain `.excalidraw` file format, drops the file on the bench page and checks: the same elements in the
 same order, the sheets as frames with their names, the drawing still on its sheet, the metadata
 untouched, the names shown on the canvas, and no error from the moment the file is dropped. Under
 the tests the bench exposes its Excalidraw API as `window.__benchApi`. Since Phase 4 the board's
 sheets carry title strips, and the spec also checks that plain Excalidraw shows each strip as
 what it is made of: locked rectangles, lines and text, grouped, on the sheet's frame, saying what
 the board said.
+Since Phase 8 a second test exports a board with a picture and a revision through the app's own
+zip export and drops every `.excalidraw` in it, draft and frozen revision, on the bench page: each
+loads with no error, its picture's file is there, and the picture is drawn (dark pixels in its
+box on the canvas; plain Excalidraw leaves an image's `status` at `pending`, so that is not
+checked).
 
 ### Performance (PERF-1)
 

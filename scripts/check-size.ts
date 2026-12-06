@@ -98,6 +98,20 @@ if (pdfjsLeaked.length > 0) {
   process.exit(1);
 }
 
+// The zip library (fflate, for export and import, and inside jsPDF) is loaded only when an export,
+// an import or a PDF needs it (EXP-2, PERF-1).
+const zipLeaked = [...shellScripts, ...editorFiles].filter(
+  (file) =>
+    file.endsWith(".js") &&
+    readFileSync(new URL(file.replace(/^\//, ""), dist), "utf8").includes("invalid zip data"),
+);
+if (zipLeaked.length > 0) {
+  console.error(
+    `FAIL the zip library is loaded with the app shell or the editor: ${zipLeaked.join(", ")}`,
+  );
+  process.exit(1);
+}
+
 const jsOk = report("JS", shellScripts, SHELL_JS_BUDGET_GZIP);
 const cssOk = report("CSS", shellStyles, SHELL_CSS_BUDGET_GZIP);
 console.log(

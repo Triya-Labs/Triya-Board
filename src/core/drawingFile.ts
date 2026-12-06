@@ -105,21 +105,40 @@ export function titleFromFileName(fileName: string): string {
 /** What a `.excalidraw` file says made it. A name, not an address anything is fetched from. */
 export const EXCALIDRAW_FILE_SOURCE = "https://triya-board.openengtools.com";
 
+/** An image as a standard `.excalidraw` file embeds it, under `files`. */
+export interface FileToEmbed {
+  readonly id: string;
+  readonly mimeType: string;
+  /** The image as a data URL. */
+  readonly dataURL: string;
+  /** When the image was added, in milliseconds. Excalidraw keeps it; nothing depends on it. */
+  readonly created: number;
+}
+
 /**
- * A drawing as the text of a standard `.excalidraw` file, without image data: the form a frozen
- * revision is kept in (ARCHITECTURE §5.2). The images are stored once, in the blob store, and
- * are attached again when the revision is opened or exported.
+ * A drawing as the text of a standard `.excalidraw` file. Without `files` it holds no image
+ * data: the form a frozen revision is kept in (ARCHITECTURE §5.2), whose images are stored once
+ * in the blob store and attached again when the revision is opened. With them it stands on its
+ * own and opens in plain Excalidraw (EXP-4): the form the open format writes (DATA-FORMAT.md).
  */
-export function serialiseExcalidrawFile(scene: {
-  readonly elements: readonly StoredElement[];
-  readonly appState: PersistedAppState;
-}): string {
+export function serialiseExcalidrawFile(
+  scene: {
+    readonly elements: readonly StoredElement[];
+    readonly appState: PersistedAppState;
+  },
+  files: readonly FileToEmbed[] = [],
+): string {
   return JSON.stringify({
     type: "excalidraw",
     version: 2,
     source: EXCALIDRAW_FILE_SOURCE,
     elements: scene.elements.filter((element) => element.isDeleted !== true),
     appState: pickPersistedAppState(scene.appState as Readonly<Record<string, unknown>>),
-    files: {},
+    files: Object.fromEntries(
+      files.map((file) => [
+        file.id,
+        { mimeType: file.mimeType, id: file.id, dataURL: file.dataURL, created: file.created },
+      ]),
+    ),
   });
 }

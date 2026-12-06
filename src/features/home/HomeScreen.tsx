@@ -16,6 +16,7 @@ import {
   locationPath,
   moveDestinations,
 } from "@/core/tree";
+import { BackupHost, BackupStatus, startExport } from "@/features/backup";
 import type { ProjectSettings } from "@/features/projects";
 import { MoveDialog, NameDialog, ProjectDialog, ProjectTree } from "@/features/projects";
 import { SearchResults } from "@/features/search";
@@ -191,6 +192,14 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
         { id: "details", label: "Title and number…", onSelect: () => startBoardDetails(board) },
         { id: "move", label: "Move to…", onSelect: () => setOpen({ kind: "move-board", board }) },
         {
+          id: "export",
+          label: "Export as zip",
+          onSelect: () => {
+            setOpen(undefined);
+            startExport({ kind: "board", boardId: board.id }, boardDisplayName(board));
+          },
+        },
+        {
           id: "delete",
           label: "Delete board",
           danger: true,
@@ -220,13 +229,32 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
         },
         { id: "move", label: "Move to…", onSelect: () => setOpen({ kind: "move-folder", folder }) },
         {
+          id: "export",
+          label: "Export as zip",
+          onSelect: () => {
+            setOpen(undefined);
+            startExport({ kind: "folder", folderId: folder.id }, folder.name);
+          },
+        },
+        {
           id: "delete",
           label: "Delete folder",
           danger: true,
           onSelect: () => setOpen({ kind: "delete", row }),
         },
       );
-    } else if (row.project.id !== UNFILED_PROJECT_ID) {
+    } else {
+      const { project } = row;
+      actions.push({
+        id: "export",
+        label: "Export as zip",
+        onSelect: () => {
+          setOpen(undefined);
+          startExport({ kind: "project", projectId: project.id }, project.name);
+        },
+      });
+    }
+    if (row.kind === "project" && row.project.id !== UNFILED_PROJECT_ID) {
       // Unfiled is built in: it keeps its name and settings and cannot be deleted (ORG-4).
       const { project } = row;
       actions.push(
@@ -261,6 +289,7 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
       <header className="tb-home__header">
         <h1>Triya Board</h1>
         <div className="tb-home__actions">
+          <BackupStatus />
           <Link href="/trash" className="tb-button tb-home__icon-button" data-testid="open-trash">
             <TrashIcon />
             Trash
@@ -380,6 +409,8 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
           </section>
         </>
       )}
+
+      <BackupHost storage={storage} refreshKey={library} />
 
       {open?.kind === "actions" ? (
         <ActionSheet

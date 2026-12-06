@@ -4,6 +4,7 @@ import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 import { CSP_META } from "./config/csp.ts";
+import packageJson from "./package.json" with { type: "json" };
 import { PHONE_MAX_SHORT_SIDE_PX } from "./src/core/limits.ts";
 
 /**
@@ -114,6 +115,8 @@ function preloadStartupChunks(): Plugin {
 }
 
 export default defineConfig({
+  // Written into every export's triya.json (DATA-FORMAT.md).
+  define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
   plugins: [
     react(),
     cspMetaTag(),

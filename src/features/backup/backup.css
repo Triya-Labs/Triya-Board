@@ -1,0 +1,171 @@
+.tb-backup-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: var(--tb-target);
+  padding: 0 12px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-backup-status:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 2px;
+}
+
+.tb-backup-status__backup,
+.tb-backup-status__meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.tb-backup-status__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2e7d32;
+}
+
+.tb-backup-status[data-state="changes"] .tb-backup-status__dot,
+.tb-backup-status[data-state="never"] .tb-backup-status__dot {
+  background: #ef8f00;
+}
+
+.tb-backup-status[data-state="loading"] .tb-backup-status__dot {
+  background: var(--tb-border);
+}
+
+.tb-backup-status__meter {
+  color: var(--tb-text-muted);
+}
+
+.tb-backup-status__bar {
+  position: relative;
+  width: 40px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--tb-border);
+}
+
+.tb-backup-status__bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--tb-accent);
+}
+
+.tb-backup-status__meter[data-level="warning"] .tb-backup-status__bar > span {
+  background: #ef8f00;
+}
+
+.tb-backup-status__meter[data-level="critical"] .tb-backup-status__bar > span {
+  background: #c62828;
+}
+
+.tb-backup-status__meter[data-level="warning"],
+.tb-backup-status__meter[data-level="critical"] {
+  color: var(--tb-text);
+  font-weight: 600;
+}
+
+/* In the editor's bottom bar there is little room: the meter keeps its bar and number only. */
+.tb-backup-status--compact {
+  gap: 8px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+}
+
+@media (max-width: 1100px) {
+  .tb-backup-status--compact .tb-backup-status__meter-text {
+    display: none;
+  }
+}
+
+.tb-backup__note {
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-backup__storage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tb-backup__warning {
+  font-weight: 600;
+}
+
+.tb-backup__actions {
+  flex-wrap: wrap;
+}
+
+.tb-backup__projects {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.tb-backup__remedies {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-backup__install {
+  padding: 12px;
+  border-radius: var(--tb-radius);
+  background: var(--tb-surface);
+}
+
+.tb-backup-reminder {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  z-index: 850;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(720px, calc(100% - 24px));
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  border: 1px solid #ef8f00;
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+}
+
+.tb-backup-reminder__text {
+  flex: 1 1 320px;
+}
+
+.tb-backup-reminder__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.tb-backup-progress {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  z-index: 950;
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+}

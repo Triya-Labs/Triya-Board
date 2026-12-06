@@ -57,7 +57,7 @@ network (PRV-1).
 | Storage | IndexedDB through Dexie 4 | Single transactional store, see §5 |
 | PDF output | jsPDF + svg2pdf.js | Per-element raster fallback, see §8 |
 | PDF input | `pdfjs-dist` | Lazy-loaded with its worker, see §9 |
-| Zip | fflate | Streaming zip and unzip |
+| Zip | fflate **0.8.3** | Streaming zip on export, whole-file unzip on import, on the main thread (D-034) |
 | App state | Zustand | UI state only; persistent data goes through repositories |
 | Routing | wouter | Path routes; Cloudflare Pages serves `index.html` for unknown paths |
 | Unit tests | Vitest + fake-indexeddb | |
@@ -311,6 +311,20 @@ framework and tests it with a synthetic migration, before any real one is needed
 
 At critical, new PDF inserts and new revisions are refused with a message whose first action is
 "Empty Trash". Draft edits, exports and backups keep working.
+
+Built in Phase 8 (D-036):
+
+- `storage/storageGate.ts` has `readStorage()`, which asks the browser for a fresh estimate every
+  time (Safari's quota changes over time, so nothing is cached), and `storageGate(write)`, which
+  the issue flow and the PDF insert call before they write. It answers `allowed: false` only at the
+  critical level, with the message the storage-full dialog shows. When the browser gives no
+  estimate, or a quota of 0, the level is `unknown`: the meter shows the bytes used only and
+  nothing is ever refused.
+- `core/backup.ts` turns a reading into a level and the meter's words (`Storage 72 %`, or
+  `Storage 35.2 MB used` without a quota).
+- The storage-full dialog (`features/backup`) offers, in order: Empty Trash (opens the Trash),
+  Back up everything, Close. The meter sits in the backup status control, which refreshes every
+  minute, when the window comes back into view and after saves.
 
 ## 6. The smart layer (ANN-3, EXP-4)
 
@@ -725,8 +739,25 @@ disk; they are still stored once in the browser.
 ### 10.2 Export and import (EXP-2, EXP-3, EXP-5, EXP-6)
 
 - Export at any level (everything, project, folder, board) walks the tree through one writer
-  interface with two back ends: zip stream and directory handle.
-- Import reads the same layout and **always creates copies with new ids**. It never merges.
+  interface with two back ends: zip stream and directory handle. Built in Phase 8:
+  - `core/dataFormat.ts` is pure: `planExport(records, scope)` decides every folder and file name
+    (DATA-FORMAT.md, "Naming rules") and the JSON of `triya.json` and each `project.json`;
+    `readExport(files)` checks a whole export and gives back what it holds, or throws an
+    `ImportError` with the message the person sees.
+  - `format/writer.ts` defines `TreeWriter` (`mkdir`, `writeFile`, `close`) with the zip back end
+    on fflate's streaming `Zip` (and an in-memory back end for tests). Each file is fed in 1 MiB
+    pieces and the compressed bytes go to a `ByteSink` as they come, so memory holds about one
+    board at a time. Phase 9 adds the directory-handle back end behind the same interface.
+  - `format/exportTree.ts` walks the plan board by board, reading drafts, frozen scenes, PDFs and
+    pictures through an `ExportSource` (storage in the app), and embeds pictures as data URLs.
+  - Where the browser has `showSaveFilePicker` (Chrome, Edge) the zip streams to the chosen file.
+    Elsewhere (Safari, iPad) it is a download: the bytes are gathered into a `Blob` in 16 MB parts
+    and the person is told where the file went ("in the Files app, under Downloads" on an iPad).
+  - The whole export feature (`features/backup`, `format`, fflate) is loaded on demand; the size
+    check fails if fflate reaches the shell or editor chunks.
+- Import reads the same layout and **always creates copies with new ids**. It never merges. The
+  zip is read whole (`unzipSync`), checked, shown as a summary, and written by
+  `storage.imports.importExport()` in one transaction (D-035).
 - A plain `.excalidraw` file, dropped or picked, becomes a new board in Unfiled with no sheets,
   number or revisions, titled from the file's name and shown centred on its drawing. A file that
   is not a drawing is refused with a message and creates nothing. A drop is taken by a capture
@@ -747,6 +778,23 @@ Always visible next to the storage meter. "Backed up" means the mirror is curren
 has happened since the last change. After about seven days of changes with no backup a reminder
 appears. On iPad the reminder is firmer and comes with an install prompt, because Safari may evict
 data of sites that are not installed.
+
+Built in Phase 8 (D-035):
+
+- The record lives in `settings` under `backup`: `lastBackupAt`, `changedSince` (the oldest change
+  not in a backup) and `reminderDismissedAt`.
+- `storage/changeTracking.ts` wraps the repository methods that change a person's work (boards,
+  drafts, folders, projects, revisions, Trash moves, imports) and notes the change after each
+  succeeds. Opening a board, settings and emptying the Trash are not changes. As a fallback the
+  report also looks for records changed after the last backup, so a change made in another window
+  is seen too; boards never touched since they were made (the first-run sketch) do not count.
+- Only a full export counts as a backup. It records the time it started, and keeps `changedSince`
+  only when a change came in while it was being written.
+- The three states are `never` (no backup and nothing made yet), `changes` (with the age of the
+  oldest change) and `backed-up`. The reminder is due seven days after the oldest unbacked change,
+  and again a day after "Later". On a desktop it is a banner under the bar; on an iPad it is a
+  dialog that also says how to add the app to the Home Screen when it is not installed
+  (`display-mode: standalone` or `navigator.standalone`).
 
 ## 11. App shell
 

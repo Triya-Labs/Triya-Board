@@ -16,7 +16,9 @@ import { DEFAULT_REVISION_SCHEME, isRevisionScheme, parseCustomLabels } from "@/
 import { DEFAULT_STRIP_VARIANT, isStripVariant } from "@/core/strip";
 import { DEFAULT_STYLE_MODE, isStyleMode, styleAppState } from "@/core/style";
 import { folderSubtree } from "@/core/tree";
+import { createBackupRuntime } from "./backupRuntime";
 import { blobRecord, storedFile } from "./blobRecords";
+import { trackChanges } from "./changeTracking";
 import {
   BoardNotFoundError,
   BuiltInProjectError,
@@ -25,6 +27,7 @@ import {
 } from "./errors";
 import type { TriyaDatabase } from "./generations";
 import { CURRENT_GENERATION, GENERATIONS, openCurrentDatabase } from "./generations";
+import { createImportsRepository } from "./importRuntime";
 import type { Migration } from "./migrate";
 import { deleteObsoleteGenerations, MIGRATIONS, resolveGeneration } from "./migrate";
 import { createRevisionsRepository } from "./revisionsRuntime";
@@ -178,6 +181,8 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
     const board = await db.boards.get(id);
     return board && board.trashedAt === null ? board : undefined;
   };
+
+  const backup = createBackupRuntime({ db, now });
 
   const storage: Storage = {
     generation: resolved.generation,
@@ -526,12 +531,20 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
       },
     },
 
+    backup: {
+      report: () => backup.report(),
+      recordFullBackup: (startedAt) => backup.recordFullBackup(startedAt),
+      dismissReminder: () => backup.dismissReminder(),
+    },
+
+    imports: createImportsRepository({ db, now, newId }),
+
     close() {
       db.close();
     },
   };
 
-  return { storage, db };
+  return { storage: trackChanges(storage, () => backup.noteChange()), db };
 }
 
 const DEFAULT_PROJECT_NAME = "Untitled project";

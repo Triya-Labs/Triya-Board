@@ -2,9 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 8 — Open format, backup, storage status. Each phase runs in its own session,
-started once the previous phase's PR has merged. Gates M1 and M2 are open for Shubham's hands-on
-check and do not hold Phase 8 up.
+**Next:** Phase 9 — Folder mirror. Each phase runs in its own session, started once the previous
+phase's PR has merged. Gates M1 and M2 are open for Shubham's hands-on check and do not hold
+Phase 9 up.
 
 ## Phases
 
@@ -20,7 +20,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 5 | [Revisions](phases/phase-05-revisions.md) | done | [#11](https://github.com/Triya-Labs/Triya-Board/pull/11) | 2026-12-06 |
 | 6 | [PDF export](phases/phase-06-pdf-export.md) | done | [#14](https://github.com/Triya-Labs/Triya-Board/pull/14) | 2026-12-06 |
 | 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | done | [#15](https://github.com/Triya-Labs/Triya-Board/pull/15) | 2026-12-06 |
-| 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | not started | | |
+| 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | done | [#16](https://github.com/Triya-Labs/Triya-Board/pull/16) | 2026-12-06 |
 | 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | not started | | |
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | not started | | |
 | 11 | [Library](phases/phase-11-library.md) | not started | | |
@@ -96,9 +96,9 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 84.3 kB of its 85 kB size budget. Everything new on the home screen or the
+- The app shell is at 84.7 kB of its 85 kB size budget. Everything new on the home screen or the
   editor needs to be loaded on demand; what the editor itself gains (a menu entry, a button) has
-  well under 1 kB left. (Phase 4, Phase 5, Phase 6, Phase 7)
+  about 0.3 kB left. (Phase 4, Phase 5, Phase 6, Phase 7, Phase 8)
 - Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
   (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
   made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)
@@ -138,3 +138,13 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   page-sized picture on paper that is not a whole number of pixels (A4 at the suite's 2 px per
   point) then differs by a fraction of a pixel along long lines. The PDF insert scenes use Letter
   and Tabloid for this reason (D-033, TESTING.md). (Phase 7)
+- Where there is no save picker (Safari, iPad) an export is a download. The app cannot tell
+  whether the file was kept, so a full export counts as a backup as soon as it has been handed
+  over. (Phase 8)
+- An export compresses on the main thread. PDFs and pictures are stored as they are, so only
+  drawings are deflated, but a very large board can hold the screen for a moment; progress is
+  shown between boards. (Phase 8)
+- An import reads the whole zip into memory before it checks and writes it, so a zip of several
+  hundred megabytes may be too much for an iPad. Files over 1 GB are refused. (Phase 8)
+- The storage meter and the reminder have been tried only with a mocked estimate and clock. What
+  iPad Safari really reports as its quota, and how it changes, is checked at gate M3. (Phase 8)

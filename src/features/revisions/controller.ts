@@ -29,6 +29,7 @@ import type { BuiltPdf, CrossingOnPage } from "@/pdf";
 import { crossingOnPage, loadPdfEngine, NoSheetsError } from "@/pdf";
 import type { Storage } from "@/storage";
 import { DuplicateRevisionLabelError, storageGate } from "@/storage";
+import { showStorageFull } from "@/ui/storageFullStore";
 
 /**
  * Revisions of one open board (REV-1 … REV-10): the issue flow of ARCHITECTURE §7.3, the
@@ -411,7 +412,8 @@ export function createRevisionsController(
         }
         const gate = await storageGate("revision");
         if (!gate.allowed) {
-          notify("error", "There is not enough storage left to issue a revision.");
+          update({ dialog: undefined });
+          showStorageFull(gate.message);
           return;
         }
         try {
