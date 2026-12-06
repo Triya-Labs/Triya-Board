@@ -7,6 +7,7 @@ import type { SheetAction } from "@/ui/ActionSheet";
 import { ActionSheet } from "@/ui/ActionSheet";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { Dialog } from "@/ui/Dialog";
+import { CasualExportDialog } from "./CasualExportDialog";
 import type { RevisionsController } from "./controller";
 import { IssueDetailsDialog, IssuePreviewDialog } from "./IssueDialog";
 
@@ -35,7 +36,7 @@ export function RevisionsUi({
   const [, navigate] = useLocation();
   const { revisions, busy } = state;
   // A read-only window can look at the list and take PDFs, and nothing else.
-  const dialog = readOnly && state.dialog?.kind !== "no-sheet" ? undefined : state.dialog;
+  const dialog = readOnly && state.dialog?.kind !== "casual-export" ? undefined : state.dialog;
   const latest = revisions?.at(-1);
   const changed =
     latest !== undefined &&
@@ -70,35 +71,31 @@ export function RevisionsUi({
         />
       ) : null}
       {dialog?.kind === "no-sheet" ? (
-        readOnly ? (
-          <ConfirmDialog
-            heading="This board has no sheet yet"
-            confirmLabel="OK"
-            testId="no-sheet-dialog"
-            onConfirm={controller.closeDialog}
-            onCancel={controller.closeDialog}
-          >
-            <p>A PDF has one page for each sheet, and this board has none.</p>
-          </ConfirmDialog>
-        ) : (
-          <ConfirmDialog
-            heading="This board has no sheet yet"
-            confirmLabel="Fit a sheet around my content"
-            testId="no-sheet-dialog"
-            onConfirm={controller.fitFirst}
-            onCancel={controller.closeDialog}
-          >
-            <p>
-              {dialog.purpose === "issue"
-                ? "A revision is issued as a PDF with one page for each sheet. What is inside a sheet is issued; everything else is scratch."
-                : "A PDF has one page for each sheet. What is inside a sheet is printed; everything else is scratch."}
-            </p>
-            <p className="tb-dialog__hint">
-              Fit a sheet around what you have drawn, check it, and then{" "}
-              {dialog.purpose === "issue" ? "issue the revision" : "export the PDF"}.
-            </p>
-          </ConfirmDialog>
-        )
+        <ConfirmDialog
+          heading="This board has no sheet yet"
+          confirmLabel="Fit a sheet around my content"
+          testId="no-sheet-dialog"
+          onConfirm={controller.fitFirst}
+          onCancel={controller.closeDialog}
+        >
+          <p>
+            A revision is issued as a PDF with one page for each sheet. What is inside a sheet is
+            issued; everything else is scratch.
+          </p>
+          <p className="tb-dialog__hint">
+            Fit a sheet around what you have drawn, check it, and then issue the revision.
+          </p>
+        </ConfirmDialog>
+      ) : null}
+      {dialog?.kind === "casual-export" ? (
+        <CasualExportDialog
+          offer={dialog.offer}
+          busy={busy}
+          canFit={!readOnly}
+          onExport={(choice) => void controller.exportCasual(choice)}
+          onFit={controller.fitFirst}
+          onCancel={controller.closeDialog}
+        />
       ) : null}
       {dialog?.kind === "issue" && revisions ? (
         <IssueDetailsDialog

@@ -10,6 +10,8 @@ import { exposePdfToTests } from "./pdfTestHook";
 import { saveFile } from "./saveFile";
 
 export type {
+  CasualExportChoice,
+  CasualExportOffer,
   FileToSave,
   IssueDetails,
   RevisionsController,

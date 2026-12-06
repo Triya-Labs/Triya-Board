@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { andWaitForSave, boardPath, drawShape } from "./canvas.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
@@ -260,6 +260,80 @@ export async function downloadFrom(page: Page, action: () => Promise<void>): Pro
 export async function exportCurrentPdf(page: Page): Promise<Downloaded> {
   await openRevisionList(page);
   return downloadFrom(page, () => press(page, page.getByTestId("revision-export")));
+}
+
+/** The dialog of "Export PDF" on a board without sheets (OUT-4). */
+export const casualExportDialog = (page: Page): Locator => page.getByTestId("casual-export-dialog");
+
+/** "Export PDF" from the canvas menu. On a board without sheets it asks what to export. */
+export async function chooseExportPdf(page: Page): Promise<void> {
+  await press(page, page.getByTestId("main-menu-trigger"));
+  await press(page, page.getByTestId("menu-export-pdf"));
+}
+
+export interface PlacedText {
+  readonly text: string;
+  /** Where the text starts on its page, in points from the page's left and bottom edges. */
+  readonly x: number;
+  readonly y: number;
+  /** How wide the text is on the page, in points. */
+  readonly width: number;
+  /** The font size it is set in, in points. */
+  readonly size: number;
+}
+
+/** The real text on one page of a PDF, piece by piece, with where each piece is. */
+export async function textOnPage(bytes: Buffer, pageNumber = 1): Promise<PlacedText[]> {
+  const task = getDocument({
+    data: new Uint8Array(bytes),
+    useWorkerFetch: false,
+    useSystemFonts: false,
+    verbosity: 0,
+  });
+  const document = await task.promise;
+  try {
+    const page = await document.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const placed: PlacedText[] = [];
+    for (const item of content.items) {
+      if (!("str" in item) || item.str.trim() === "") continue;
+      const [a = 0, b = 0, , , x = 0, y = 0] = item.transform as number[];
+      placed.push({ text: item.str, x, y, width: item.width, size: Math.hypot(a, b) });
+    }
+    return placed;
+  } finally {
+    await task.destroy();
+  }
+}
+
+/**
+ * How often each kind of drawing operation occurs on a page of a PDF, by pdf.js's names:
+ * `constructPath` for vector shapes, `showText` for text, `paintImageXObject` for pictures.
+ */
+export async function pageOperations(
+  bytes: Buffer,
+  pageNumber = 1,
+): Promise<Readonly<Record<string, number>>> {
+  const task = getDocument({
+    data: new Uint8Array(bytes),
+    useWorkerFetch: false,
+    useSystemFonts: false,
+    verbosity: 0,
+  });
+  const document = await task.promise;
+  try {
+    const page = await document.getPage(pageNumber);
+    const { fnArray } = await page.getOperatorList();
+    const names = new Map(Object.entries(OPS).map(([name, code]) => [code, name]));
+    const counts: Record<string, number> = {};
+    for (const code of fnArray) {
+      const name = names.get(code) ?? String(code);
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  } finally {
+    await task.destroy();
+  }
 }
 
 /** The draft banner (REV-9). */

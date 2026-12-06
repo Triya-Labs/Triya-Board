@@ -636,3 +636,129 @@ Phase 5. What was decided where the PRD, ARCHITECTURE §7 and §8 and the phase 
   the resized sheet before the sheet rule had given it its paper's shape back, and failed about
   one run in eight on this build and on the Phase 4 build alike. It now waits for the settled
   sheet. Its assertions are unchanged.
+
+### D-030 · 2026-12-06 · The vector PDF engine (`vector-1`)
+
+Phase 6. How D-008's three emitters were built, and where that differs from ARCHITECTURE §8 as it
+stood.
+
+- **Text is set from the font files the canvas itself uses**, not from TTF files shipped beside
+  them. ARCHITECTURE §8.2 planned a TTF per family and a test comparing its advance widths with
+  the web font, with "convert the library's own font files" as the fallback (§14). The engine
+  goes straight to the source instead: it asks the browser which font faces Excalidraw
+  registered (the font guard of D-014 keeps each face's own address), reads those WOFF2 files
+  from the app's origin (they are precached, so this works offline), and opens them with
+  fontkit. There is then no second set of fonts to drift from the first, nothing extra to ship,
+  and every character the canvas can draw from a bundled font, the Chinese ones of Xiaolai
+  included, is real vector text in the PDF. Helvetica is Liberation Sans here as on the canvas.
+- **Lines are laid out as the canvas lays them out.** Each line of the element's own wrapped
+  text is shaped with fontkit (kerning and ligatures, as the browser applies them), with a font
+  face chosen per character the way CSS chooses by `unicode-range`. The result is checked
+  against the canvas: the width fontkit arrives at must equal the width the canvas measures for
+  that line to a twentieth of a scene unit (`PDF_TEXT_WIDTH_TOLERANCE`; in practice they agree to
+  a thousandth). Chromium sets type in 64ths of a pixel, so the line is tried at the font size
+  and at its neighbours on that grid and drawn at the one that matches. A line that does not match is not guessed at: the element goes to the
+  raster emitter. Baseline and line height are read per family from Excalidraw's own SVG of a
+  sample line, which is "the same way the library does".
+- **The embedded fonts are written by the app.** fontkit's own subsetter copies glyph data by
+  way of a table that a WOFF2 font does not have and wrote unusable glyphs for these files. The
+  engine writes a small TrueType font per face from fontkit's decoded outlines (`pdf/text/
+  subset.ts`), with only the glyphs used, and embeds it as a Type 0 font with a ToUnicode map, so
+  text can be selected, copied and searched. A unit test reopens the subset of every bundled font
+  file and compares outlines and advance widths with the original, glyph by glyph: this is the
+  phase's font metric test, and it fails the build for any family whose embedded form differs.
+- **Text that cannot be drawn this way** (a character no bundled font has, such as an emoji;
+  Arabic and Hebrew, which need shaping this engine does not do; marks that sit on other
+  letters; a line whose width does not match) is a picture of that one element at 300 dots per
+  inch, with the same text laid under it in an unseen font, in place and at size, so it is
+  still found by a search and can be copied (OUT-1). For right-to-left text the order in which a
+  reader hands the copied characters back depends on the reader.
+- **Shapes are Excalidraw's own SVG**, drawn into the PDF by svg2pdf.js 2.9.0: one SVG for each
+  run of neighbouring vector elements in drawing order, exported with the sheet's frame as the
+  export frame, so the sheet's edge cuts them (SHT-6). An arrow with a label is drawn alone
+  through a clip with a hole where its label is, which is how the canvas makes room for the
+  label. An arrow with a label that is also half-clear is a picture: the canvas blends such an
+  arrow as a whole, and vector strokes would be blended one by one.
+- **Pictures are embedded as the files they are**, once per document however many sheets show
+  them, placed with the element's crop, turn, mirroring and opacity. What a PDF cannot hold or
+  show as the browser does becomes a picture of that element: SVG and other formats, rounded
+  corners, a JPEG turned by its Exif data or in four colours, a PNG the writer cannot read, a
+  file that has not loaded.
+- **The table of all this is `pdf/fidelity.ts`**, with the reason for each raster case written in
+  it. Rectangle, diamond, ellipse, line, arrow and freehand stroke are vector in both styles
+  with every fill, stroke style, width, corner, turn and opacity the corpus holds. A raster case
+  never spreads: neighbours before and after it stay vector or text, in drawing order (unit test
+  on the operator stream).
+- **Engine id `vector-1`.** Revisions issued with `raster-1` keep their PDFs; nothing is
+  regenerated (D-009).
+- **Two new runtime packages**, both pinned exactly, both in the lazily loaded PDF chunks, neither
+  able to make a request: `fontkit` 3.0.0 and `svg2pdf.js` 2.9.0. The PDF engine is now two
+  chunks, 270 kB and 25 kB gzip, fetched when the first PDF is made and precached. The app shell
+  is 84.0 kB of 85 kB (four new limits; it was 83.9).
+- **Speed.** The PDF of a board with three sheets and 500 shapes takes about 0.6 s on the
+  development machine from a cold start of the engine, and 0.25 s after that. The limit is 5 s
+  (`PDF_BUILD_MAX_MS`), checked in CI.
+
+### D-031 · 2026-12-06 · The limits of the PDF fidelity suite, frozen
+
+Phase 6. TESTING.md gave starting thresholds "to be confirmed in Phase 6 and then frozen".
+
+- **The four starting limits stand as they were written**: pixelmatch threshold 0.1, at most
+  0.5 % of a page's pixels differing, largest connected patch at most 0.05 % of the page, text
+  origin within 0.5 pt; pages compared at 2 px per point. The harness was first run against the
+  Phase 5 engine, as the phase file asks: `raster-1` measured 0.17 to 2.09 % differing pixels and
+  patches up to 0.13 %, so it passed on some scenes and failed on others, which showed that the
+  harness tells a JPEG of a sheet from the sheet. `vector-1` measures 0.000 to 0.251 % differing
+  (worst: the scene with pictures of text in other scripts), patches up to 0.019 % (a half-clear
+  labelled arrow), and every text line within 0.014 pt.
+- **A fifth limit was added, and none was loosened**: where each element is, the canvas and the
+  PDF must have the same amount drawn within 30 % (`MAX_INK_DIFFERENCE`). Fifteen single
+  differences between a PDF and the canvas were made (`tests/golden/defects.spec.ts`), each a
+  defect an engine could have, and the four page limits alone let some through: a missing thin line or a missing line of text changes too few pixels of a whole page.
+  With the fifth limit the suite fails for all fifteen: a shape, an arrow or a dashed line
+  missing; a shape moved by 3 pt; another colour; no fill; no hatching; twice the stroke width;
+  text missing or at another size; a line of text 1 pt to the side or below; one wrong
+  character; a line break elsewhere. The limit is as wide as 30 % because pdf.js, like other
+  PDF readers, draws a line thinner than a pixel one pixel wide where the canvas draws it faint,
+  so a hatched fill measures up to 22 % stronger in the PDF.
+- **Which scenes may hold a picture is written down too**: only `other-scripts`, `images` and
+  `opacity-rotation`, each for the reasons the fidelity table gives. A picture anywhere else
+  fails the suite, so a text or a shape cannot slip to raster unnoticed.
+- **What the suite does not see** is in TESTING.md: a dash pattern on one thin line, and anything
+  about how another PDF reader draws the file. Those are for the hands-on check at M2.
+
+### D-032 · 2026-12-06 · Casual export and the preview's controls
+
+Phase 6, OUT-4 and REV-2.
+
+- **"Export PDF" on a board without sheets asks instead of refusing.** D-029 had it offer "Fit a
+  sheet around my content" and stop. It now opens a dialog: everything on the board or only
+  what is selected, a paper size and an orientation, and "Fit a sheet instead" beside "Export
+  PDF". "Issue revision" still needs a sheet (REV-2) and still offers the fit.
+- **The page is a sheet that exists only for the export** (ARCHITECTURE §8.4): the content plus
+  a frame with sheet metadata, handed to the same engine, never put on the canvas and never
+  stored. No title strip: a strip belongs to a sheet the person placed.
+- **Content is centred and never enlarged.** At its drawn size if it fits inside the 10 mm
+  margins, otherwise reduced until it does, like "Fit a sheet" (sheet scale k ≥ 1). The paper
+  offered first is the one "Fit a sheet" would pick, in the paper family last used on this
+  device; the person can choose any other.
+- **A selection is taken as it is meant**: a shape or arrow with its label, a label with what it
+  labels, a frame with what is in it. The selection is read when the dialog opens. When
+  something is selected, "only what is selected" is the dialog's first answer.
+- **The PDF is marked DRAFT**, in the file name, the properties and across the page, because it
+  is not an issued revision and REV-9 marks every PDF of unissued work. Whether a casual export
+  should carry the mark is a product question Shubham may see differently; it is on the M2
+  checklist issue.
+- **The preview has a bar that stays in reach**: previous page, "Page X of Y", next page, and
+  zoom out, the zoom (which also resets it), zoom in, in steps from 100 to 400 %. All are 44 px
+  targets. An enlarged page sits in a window of its own that scrolls both ways, so it is moved
+  with a finger like anything else that scrolls. There is no pinch gesture of the app's own:
+  writing one means taking touch handling away from the browser inside the dialog, and the
+  buttons do the job.
+- **Only the page being looked at is drawn again at the larger size**, and never as a picture of
+  more than 4096 × 4096 pixels. A ten-page document at 400 % would otherwise ask a tablet for
+  several hundred megabytes of canvas.
+- **A layout fault from Phase 5 is fixed with it.** The preview was squeezed to the dialog's
+  height and its pages spilled out of it, so the row with "Issue" sat in the middle of a long
+  document instead of at the bottom. No test looked at where the row was; the new preview test
+  checks that a page comes to rest under the bar.

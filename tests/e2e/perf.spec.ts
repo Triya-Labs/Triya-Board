@@ -2,7 +2,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { Browser, BrowserContextOptions } from "@playwright/test";
 import { BENCH_SCENE_KEY } from "../../bench/sceneKey.ts";
 import { APP_URL, BENCH_URL } from "../../playwright.config.ts";
-import { MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW } from "../../src/core/limits.ts";
+import { MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW, PDF_BUILD_MAX_MS } from "../../src/core/limits.ts";
 import { boardPath, dropFiles, waitForCanvas } from "./canvas.ts";
 import { EGRESS_MESSAGE, expect, test, watchEgress } from "./fixtures.ts";
 import { startAtHome, storedRows } from "./home.ts";
@@ -280,4 +280,77 @@ test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more 
   });
 
   expect(ratio, summary).toBeLessThanOrEqual(MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW);
+});
+
+/**
+ * How long the PDF of the same board takes (phase 6): three sheets, 500 shapes, a title strip on
+ * each sheet. The first PDF of a session is the one that counts: it includes fetching the PDF
+ * engine and the font files, which are not part of the app's start. A second one is made and
+ * reported beside it.
+ */
+test("OUT-1: the PDF of a board with three sheets and 500 shapes is made within 5 seconds", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const board = sheetBoard(SHAPES);
+  const context = await browser.newContext();
+  try {
+    const guard = await watchEgress(context, new URL(APP_URL).origin);
+    const page = await context.newPage();
+    await startAtHome(page);
+    await dropFiles(page, page.getByTestId("home"), [
+      {
+        name: "Three sheets.excalidraw",
+        mimeType: "application/json",
+        bytes: Buffer.from(board.json),
+      },
+    ]);
+    await waitForCanvas(page);
+    await expect(authorDialog(page)).toBeVisible();
+    await skipAuthorPrompt(page);
+    const strips = await waitForStoredStrips(page);
+    expect(new Set(strips.map((part) => part.sheetId)).size).toBe(SHEETS);
+
+    const make = () =>
+      page.evaluate(async () => {
+        const hook = window.__triyaPdf;
+        if (!hook) throw new Error("The PDF engine is not exposed to the tests");
+        const startedAt = performance.now();
+        const pdf = await hook.build({
+          identity: { title: "Three sheets", number: null, revision: "A" },
+          draft: false,
+        });
+        const took = performance.now() - startedAt;
+        const drawn = pdf.pages.flatMap((made) => made.drawn);
+        return {
+          took,
+          engine: pdf.engine,
+          pages: pdf.pages.length,
+          bytes: pdf.bytes.byteLength,
+          elements: drawn.length,
+          pictures: drawn.filter((element) => element.emitter === "raster").length,
+        };
+      });
+    const first = await make();
+    const second = await make();
+
+    const summary = [
+      `First PDF of the session:  ${first.took.toFixed(0)} ms (limit ${PDF_BUILD_MAX_MS} ms)`,
+      `Second PDF:                ${second.took.toFixed(0)} ms`,
+      `${first.pages} pages, ${first.elements} elements drawn, ${first.pictures} as pictures, ${(first.bytes / 1024).toFixed(0)} kB`,
+    ].join("\n");
+    console.log(summary);
+    await testInfo.attach("pdf-timings.txt", { body: summary, contentType: "text/plain" });
+
+    expect(first.engine).toBe("vector-1");
+    expect(first.pages).toBe(SHEETS);
+    // Most of the 500 shapes are on a sheet, and none of these plain shapes needs a picture.
+    expect(first.elements).toBeGreaterThan(400);
+    expect(first.pictures).toBe(0);
+    expect(first.took, summary).toBeLessThanOrEqual(PDF_BUILD_MAX_MS);
+    expect(second.took, summary).toBeLessThanOrEqual(PDF_BUILD_MAX_MS);
+    expect(guard.violations, EGRESS_MESSAGE).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });

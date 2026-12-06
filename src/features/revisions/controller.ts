@@ -1,3 +1,5 @@
+import type { CasualScope } from "@/core/casualExport";
+import { casualContent, casualScene, casualSuggestion } from "@/core/casualExport";
 import { referencedFileIds } from "@/core/draftContent";
 import { CROSSING_VIEW_FILL } from "@/core/limits";
 import type {
@@ -18,8 +20,8 @@ import {
   normaliseLabel,
   schemeSettingsOf,
 } from "@/core/revisions";
-import type { SceneElement, SheetInfo } from "@/core/sheets";
-import { listSheets } from "@/core/sheets";
+import type { SceneElement, SheetChoice, SheetInfo } from "@/core/sheets";
+import { listSheets, paperFamily } from "@/core/sheets";
 import { stripDate } from "@/core/strip";
 import type { CanvasApi } from "@/excalidraw";
 import type { SheetsController } from "@/features/sheets";
@@ -66,9 +68,27 @@ export interface PreparedIssue {
   readonly fingerprint: string;
 }
 
+/** What "Export PDF" asks on a board without sheets (OUT-4). */
+export interface CasualExportOffer {
+  /** What was selected when the question was asked. It is what "selection" exports. */
+  readonly selectedIds: readonly string[];
+  /** The paper offered first for each scope. There is none for an empty selection. */
+  readonly suggestions: {
+    readonly everything: SheetChoice;
+    readonly selection: SheetChoice | undefined;
+  };
+}
+
+/** The answer: what goes on the page, and the paper. */
+export interface CasualExportChoice extends SheetChoice {
+  readonly scope: CasualScope;
+}
+
 export type RevisionsDialog =
-  /** The board has no sheet, so there is nothing to put on a page (REV-2). */
-  | { readonly kind: "no-sheet"; readonly purpose: "issue" | "export" }
+  /** The board has no sheet, so there is nothing to issue (REV-2). */
+  | { readonly kind: "no-sheet" }
+  /** The board has no sheet, so its PDF is one page around what is drawn (OUT-4). */
+  | { readonly kind: "casual-export"; readonly offer: CasualExportOffer }
   | { readonly kind: "issue"; readonly details: IssueDetails; readonly problem?: string }
   | { readonly kind: "preview"; readonly prepared: PreparedIssue }
   | { readonly kind: "describe"; readonly revision: RevisionRecord }
@@ -94,7 +114,7 @@ export interface RevisionsControllerOptions {
   readonly boardId: string;
   readonly storage: Storage;
   readonly canvas: CanvasApi;
-  readonly sheets: Pick<SheetsController, "sceneForIssue" | "showRevisions">;
+  readonly sheets: Pick<SheetsController, "sceneForIssue" | "showRevisions" | "getState">;
   /** Whether this window may change the board. */
   readonly canWrite: () => boolean;
   /** Saves whatever on the canvas is not stored yet. */
@@ -145,9 +165,15 @@ export interface RevisionsController {
 
   /**
    * "Export PDF": the board as it stands. A board with nothing unissued gets the stored PDF of
-   * its latest revision; any other gets a new PDF marked DRAFT (REV-9).
+   * its latest revision; any other gets a new PDF marked DRAFT (REV-9). A board without sheets
+   * is asked what to put on one page (OUT-4).
    */
   exportCurrent(): Promise<void>;
+  /**
+   * The casual export's answer: a PDF of one page, handed to the user. It is not a revision and
+   * nothing of it is stored; the board gets no sheet.
+   */
+  exportCasual(choice: CasualExportChoice): Promise<void>;
   /** Hands out the PDF stored with a revision, byte for byte (REV-7). */
   exportStored(revisionId: string): Promise<void>;
 
@@ -161,6 +187,8 @@ export interface RevisionsController {
 
   dispose(): void;
 }
+
+const NOTHING_TO_EXPORT = "There is nothing on this board to export yet.";
 
 const asStored = (elements: readonly SceneElement[]) =>
   elements as unknown as readonly StoredElement[];
@@ -241,6 +269,25 @@ export function createRevisionsController(
     return { complete: available.length === wanted.length, files: canvas.collectFiles(available) };
   };
 
+  /** Asks what to put on the one page of a board without sheets (OUT-4). */
+  const offerCasualExport = () => {
+    const elements = canvas.getElements() as readonly SceneElement[];
+    const prefer = paperFamily(sheets.getState().choice.size);
+    const everything = casualSuggestion(casualContent(elements, "everything"), prefer);
+    if (!everything) {
+      notify("info", NOTHING_TO_EXPORT);
+      return;
+    }
+    const selectedIds = canvas.getSelectedElementIds();
+    const selection = casualSuggestion(casualContent(elements, "selection", selectedIds), prefer);
+    update({
+      dialog: {
+        kind: "casual-export",
+        offer: { selectedIds, suggestions: { everything, selection } },
+      },
+    });
+  };
+
   const controller: RevisionsController = {
     subscribe(listener) {
       listeners.add(listener);
@@ -258,7 +305,7 @@ export function createRevisionsController(
       const { revisions } = state;
       if (!canWrite() || !revisions || state.busy !== undefined) return;
       if (!hasSheets()) {
-        update({ dialog: { kind: "no-sheet", purpose: "issue" } });
+        update({ dialog: { kind: "no-sheet" } });
         return;
       }
       let suggestion = "";
@@ -410,8 +457,9 @@ export function createRevisionsController(
     },
 
     async exportCurrent() {
+      if (state.busy !== undefined) return;
       if (!hasSheets()) {
-        update({ dialog: { kind: "no-sheet", purpose: "export" } });
+        offerCasualExport();
         return;
       }
       await run("Making the PDF…", "The PDF could not be made.", async () => {
@@ -439,9 +487,42 @@ export function createRevisionsController(
           });
           options.saveFile({ bytes: pdf.bytes, fileName: pdf.fileName });
         } catch (error) {
+          // The last sheet went while the PDF was being made.
           if (!(error instanceof NoSheetsError)) throw error;
-          update({ dialog: { kind: "no-sheet", purpose: "export" } });
+          offerCasualExport();
         }
+      });
+    },
+
+    async exportCasual(choice) {
+      const { dialog } = state;
+      if (dialog?.kind !== "casual-export") return;
+      const { selectedIds } = dialog.offer;
+      await run("Making the PDF…", "The PDF could not be made.", async () => {
+        const content = casualContent(
+          canvas.getElements() as readonly SceneElement[],
+          choice.scope,
+          selectedIds,
+        );
+        const scene = casualScene(content, choice);
+        if (!scene) {
+          update({ dialog: undefined });
+          notify("info", NOTHING_TO_EXPORT);
+          return;
+        }
+        const board = await storage.boards.get(boardId);
+        if (!board) throw new Error("The board is no longer open");
+        const latest = latestRevision(await storage.revisions.listByBoard(boardId));
+        const engine = await loadEngine();
+        const pdf = await engine.buildPdf({
+          elements: scene.elements,
+          identity: { title: board.title, number: board.number, revision: latest?.label ?? null },
+          // Not a revision: the page says so, like any PDF of unissued work (REV-9).
+          draft: true,
+          tools: canvas.printTools(),
+        });
+        options.saveFile({ bytes: pdf.bytes, fileName: pdf.fileName });
+        update({ dialog: undefined });
       });
     },
 

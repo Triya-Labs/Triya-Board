@@ -177,6 +177,8 @@
 /* The issue preview: the pages of the generated PDF, one under the other. */
 .tb-preview {
   display: flex;
+  /* As tall as its pages: the dialog scrolls, the preview is not squeezed into it. */
+  flex-shrink: 0;
   flex-direction: column;
   gap: 20px;
   min-height: 120px;
@@ -195,13 +197,73 @@
   font-weight: 600;
 }
 
+/* Page navigation and zoom, in reach above a long document. Full-size targets for a finger. */
+.tb-preview__bar {
+  position: sticky;
+  z-index: 1;
+  top: -20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--tb-border);
+  background: var(--tb-bg);
+}
+
+.tb-preview__bar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tb-preview__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 1.125rem;
+}
+
+.tb-preview__zoom {
+  min-width: 72px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-preview__status {
+  min-width: 96px;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* A page comes to rest under the bar, not behind it. */
+.tb-preview__page {
+  scroll-margin-top: 70px;
+}
+
+/* An enlarged page is moved about inside this, with a finger or anything else that scrolls. */
+.tb-preview__view {
+  width: 100%;
+  max-width: 1100px;
+  overflow: auto;
+  border: 1px solid var(--tb-border);
+  -webkit-overflow-scrolling: touch;
+}
+
+.tb-preview__view[data-zoomed="true"] {
+  max-height: 70vh;
+}
+
 /* Paper is white whatever the screen's theme is (CAN-3). */
 .tb-preview__paper {
   position: relative;
-  width: 100%;
-  max-width: 1100px;
   overflow: hidden;
-  border: 1px solid var(--tb-border);
   background: #ffffff;
 }
 

@@ -12,9 +12,11 @@ collected at the four gates in [MILESTONES.md](MILESTONES.md).
 | `npm run test` | unit tests (Vitest) |
 | `npm run e2e` | end-to-end tests (Playwright) against the production build |
 | `npm run e2e -- --project=webkit-ipad` | one browser project |
-| `npm run golden` | PDF fidelity suite (from Phase 6) |
+| `npm run golden` | PDF fidelity suite: builds the app, then compares every corpus scene's PDF with the canvas |
+| `npm run golden:corpus` | writes the corpus files again after a change to `tests/golden/scenes.ts` |
 
-CI runs `check` in the `verify` job and `e2e` in the `e2e` job. Both are required to merge.
+CI runs `check` in the `verify` job, and `e2e` followed by the PDF fidelity suite in the `e2e`
+job. Both jobs are required to merge.
 
 To run the end-to-end tests on a machine that has its own Chromium, set
 `PW_CHROMIUM_EXECUTABLE=/path/to/chromium`. WebKit comes from `npx playwright install webkit`.
@@ -117,6 +119,13 @@ Rules:
   is the generated PDF drawn by pdf.js (`previewPagePixels()`).
 - The issue dialog's fields are `issue-label`, `issue-date` and `issue-description`; the
   revision list uses `revision-…`. Wait for `waitForRevisions()` before using either.
+- Since Phase 6 a PDF's text can be read with its place and size (`textOnPage()`), and what a
+  page is made of can be counted (`pageOperations()`: `constructPath` for vector shapes,
+  `showText` for text, `paintImageXObject` for pictures). `chooseExportPdf()` presses "Export
+  PDF" in the canvas menu, which on a board without sheets opens `casualExportDialog()`.
+- The first text typed in a fresh session can keep the width it was measured with before its
+  font had loaded (Excalidraw's behaviour; see STATUS, known issues). A test that works out
+  where text should be takes the element's stored `x` and `width`, not a width of its own.
 - Fixture files are in `tests/fixtures/`, each listed in its README with how it was made.
 - Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 
@@ -137,33 +146,74 @@ to another origin, with and without the CSP in the way.
 ### Offline (PRV-2)
 
 A spec loads the app once, waits for the service worker, cuts the network, reloads, and completes
-a short flow that includes text (so a font is needed that was never requested online). From Phase 7 on
-it also inserts a PDF page offline; from Phase 6 on it also exports a PDF offline.
+a short flow that includes text (so a font is needed that was never requested online). Since
+Phase 6 it also exports a PDF offline: the PDF engine and the font files it reads were never
+asked for while online, and the PDF still has its text as text. From Phase 7 on it also inserts a
+PDF page offline.
 
-### PDF fidelity (OUT-1, OUT-5), from Phase 6
+### PDF fidelity (OUT-1, OUT-5)
 
-For each scene in `tests/golden`:
+`npm run golden` (`playwright.golden.config.ts`, Chromium, the production build). The corpus is
+18 scenes in `tests/golden/corpus`, listed with what each covers in
+[tests/golden/README.md](../tests/golden/README.md). For each scene:
 
-1. Generate the PDF with the app's engine.
+1. Open the scene as a board and generate the PDF with the app's engine, wired to the canvas
+   exactly as the app wires it (`window.__triyaPdf`, there only under the tests).
 2. Rasterise each page with pdf.js at 2 px per point.
 3. Render the same sheet with Excalidraw's `exportToCanvas` at the same size, light theme, white
    background.
-4. Compare with pixelmatch.
-5. Extract text with pdf.js. Assert each text element is present as text, with the canvas's line
-   breaks, and positioned within tolerance.
+4. Compare the two pictures with pixelmatch: the share of differing pixels, and the largest patch
+   of differing pixels that touch.
+5. Compare the amount drawn where each element is: the darkness of the pixels inside the
+   element's box, canvas against PDF. This is what notices a thin line or a line of text that is
+   missing, which changes too little of a whole page for step 4.
+6. Extract text with pdf.js. Every line of every text element must be in the PDF as real text,
+   broken where the canvas breaks it, starting where the canvas draws it. This holds for text
+   that is drawn as a picture too: its text lies under the picture.
+7. Check which elements were drawn as pictures. Only three scenes may hold any (`other-scripts`,
+   `images`, `opacity-rotation`), and only for the reasons written in `src/pdf/fidelity.ts`.
 
-Starting thresholds, to be confirmed in Phase 6 and then frozen here:
+The limits, frozen in Phase 6 (`tests/golden/thresholds.ts`; how they were set: DECISIONS D-031):
 
-| Measure | Limit |
-| --- | --- |
-| pixelmatch per-pixel threshold | 0.1 |
-| share of differing pixels per page | ≤ 0.5 % |
-| largest connected differing region | ≤ 0.05 % of the page |
-| text origin offset | ≤ 0.5 pt |
+| Measure | Limit | Measured on `vector-1` |
+| --- | --- | --- |
+| pixelmatch per-pixel threshold | 0.1 | |
+| share of differing pixels per page | ≤ 0.5 % | 0.000 to 0.251 % |
+| largest connected differing region | ≤ 0.05 % of the page | up to 0.019 % |
+| text origin offset | ≤ 0.5 pt | up to 0.014 pt |
+| difference in the amount drawn where one element is | ≤ 30 % | up to 22 % (hatched fills) |
 
-A side-by-side report (canvas, PDF, difference) is uploaded as a CI artifact on every run.
+Changing a limit or removing a scene needs a DECISIONS.md entry that names the specific case.
 
-Changing a threshold or removing a scene needs a DECISIONS.md entry that names the specific case.
+**The suite is tested too.** `tests/golden/defects.spec.ts` compares the PDF of one scene with
+the canvas's picture of a board that differs from it in one thing, fifteen times over: a shape,
+an arrow or a thin dashed line that is missing, a shape moved by 3 pt, in another colour, without
+its fill or its hatching, at twice the stroke width; text that is missing, at another size, 1 pt
+to the side or below, with one wrong character, or broken at another place. Each is a defect an
+engine could have, and each must fail the checks above, while the unchanged scene passes.
+
+**What the suite does not see:**
+
+- A dash pattern on a single thin line: drawn solid, such a line differs from the dashed one by
+  about a fifth of its ink, inside the 30 % the hatched fills need. Dashed shapes with a wider
+  stroke, and dashes that are missing altogether, are seen.
+- A line of text that runs past the sheet's edge is cut there on the canvas (SHT-6) and pdf.js
+  leaves the cut part out of what it extracts. For such a line the suite accepts the part that
+  is on the page.
+- How Acrobat, Preview or a printer draw the file. pdf.js is the only reader in the suite.
+  Checked by hand at M2.
+- WebKit. The suite compares a browser's PDF with the same browser's canvas and runs in Chromium.
+  That the engine makes real text and vector shapes on WebKit is checked end to end
+  (`out-1-vector-pdf.spec.ts` on `webkit-ipad`).
+
+A side-by-side report (canvas, PDF, difference, and the numbers for every page) is written to
+`golden-report/` and uploaded as the CI artifact `golden-report` on every run of the `e2e` job,
+and as `golden-report-main` when `main` is tested after a merge.
+
+Beside the suite, end to end on both browsers: `out-1-vector-pdf.spec.ts` (an issued PDF has its
+lines as text where the canvas has them and holds no picture; text with an emoji is one picture
+with its text under it), `out-4-casual-export.spec.ts`, and the unit tests in `src/pdf` (the
+operator stream around a raster element, pictures embedded once, the font metric test).
 
 ### Plain-Excalidraw compatibility (EXP-4, ANN-3)
 
@@ -195,7 +245,11 @@ the board said.
   page holds all its elements. The report also says when the app's sheet layer was up. Since
   Phase 4 the stored board's sheets have title strips; the bench is given the drawing as the app
   stores it, strips included, so both pages put the same elements on the canvas.
-- The two checks run one after the other, never side by side.
+- PDF time (from Phase 6): the same board, three sheets and 500 shapes, is made into a PDF twice
+  in a fresh session. The first PDF, which includes fetching the engine and the font files, must
+  take no longer than 5 s (`PDF_BUILD_MAX_MS`); the second is reported beside it. About 0.6 s
+  and 0.25 s on the development machine.
+- The checks run one after the other, never side by side.
 - Drawing (from Phase 12): frame times during scripted strokes on a 1 000-element board. Fails
   above +10 %.
 - Size budget for the app shell (`npm run size`, part of `check`). It also fails if Excalidraw is

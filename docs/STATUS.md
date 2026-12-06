@@ -2,9 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 6 — PDF export. Each phase runs in its own session, started once the previous
-phase's PR has merged. Gate M1 is open for Shubham's hands-on check and does not hold Phase 6 up.
-Phase 6 ends at gate M2.
+**Next:** Phase 7 — PDF page insert. Each phase runs in its own session, started once the previous
+phase's PR has merged. Gates M1 and M2 are open for Shubham's hands-on check and do not hold
+Phase 7 up.
 
 ## Phases
 
@@ -18,7 +18,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 3 | [Sheets](phases/phase-03-sheets.md) | done | [#8](https://github.com/Triya-Labs/Triya-Board/pull/8) | 2026-12-05 |
 | 4 | [Title strip](phases/phase-04-title-strip.md) | done | [#10](https://github.com/Triya-Labs/Triya-Board/pull/10) | 2026-12-05 |
 | 5 | [Revisions](phases/phase-05-revisions.md) | done | [#11](https://github.com/Triya-Labs/Triya-Board/pull/11) | 2026-12-06 |
-| 6 | [PDF export](phases/phase-06-pdf-export.md) | in progress | | |
+| 6 | [PDF export](phases/phase-06-pdf-export.md) | done | [#14](https://github.com/Triya-Labs/Triya-Board/pull/14) | 2026-12-06 |
 | 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | not started | | |
 | 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | not started | | |
 | 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | not started | | |
@@ -37,7 +37,7 @@ checked it.
 | Gate | After phase | Status | Issue | Passed on |
 | --- | --- | --- | --- | --- |
 | M1 | 2 | waiting | [#5](https://github.com/Triya-Labs/Triya-Board/issues/5) | |
-| M2 | 6 | not reached | | |
+| M2 | 6 | waiting | [#13](https://github.com/Triya-Labs/Triya-Board/issues/13) | |
 | M3 | 9 | not reached | | |
 | M4 | 12 | not reached | | |
 
@@ -96,16 +96,31 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 83.9 kB of its 85 kB size budget. Everything new on the home screen or the
+- The app shell is at 84.0 kB of its 85 kB size budget. Everything new on the home screen or the
   editor needs to be loaded on demand; what the editor itself gains (a menu entry, a button) has
-  about 1 kB left. (Phase 4, Phase 5)
-- A sheet's content is one picture in the PDF (JPEG, 300 dots per inch, at most 16.7 megapixels),
-  so text in an issued PDF cannot be selected or searched yet, and an A2 sheet prints at about
-  210 dots per inch. Phase 6 replaces the picture with vector shapes and real text. Revisions
-  issued before then keep the PDF they were issued with (`pdfEngine` `raster-1`). (Phase 5)
+  about 1 kB left. (Phase 4, Phase 5, Phase 6)
+- Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
+  (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
+  made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)
 - A PDF is handed over as a download. On an iPad that is Safari's download sheet; there is no
   share sheet or "open in" yet. Checked by hand at gate M2. (Phase 5)
 - A withdrawn revision that is restored from the Trash while its board is open in another window
   shows in that window (list, strip, banner) when the board is next opened. A replaced draft is
   not restored at all while a window is editing its board; the Trash asks for the board to be
   closed first. (Phase 5)
+- Text that the PDF holds as a picture with its text underneath (emoji, Arabic, Hebrew, letters
+  with combining marks) is found by a search and can be copied, but for Arabic and Hebrew the
+  order in which the copied characters arrive depends on the PDF reader. Drawing those scripts
+  as real vector text needs shaping the engine does not do. (Phase 6)
+- The first text typed after the app starts can keep a box that is too narrow or too wide: it is
+  measured before its font has arrived, and Excalidraw 0.18.1 does not measure it again when the
+  font does. The text itself is drawn in full, on the canvas and in the PDF; only the selection
+  box and anything centred on it are off, until the text is edited again. Seen in the Phase 6
+  tests; the font loading is Excalidraw's own. Fetching the default font once the canvas is up
+  would avoid it and is not done yet. (Phase 6)
+- A casual export (a board without sheets) is marked DRAFT like every PDF of unissued work.
+  Whether it should be is asked at gate M2. (Phase 6)
+- The issue preview is zoomed with its buttons; there is no pinch gesture inside it. (Phase 6)
+- The fidelity suite does not notice a dash pattern lost on a single thin line, and it knows
+  only how pdf.js draws a PDF, in Chromium. TESTING.md, "PDF fidelity", lists what it does not
+  see. (Phase 6)

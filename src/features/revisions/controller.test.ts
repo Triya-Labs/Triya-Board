@@ -2,8 +2,9 @@ import "fake-indexeddb/auto";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BoardRecord, StoredElement, StoredFile } from "@/core/model";
-import type { SceneElement } from "@/core/sheets";
+import type { SceneElement, SheetChoice } from "@/core/sheets";
 import type { CanvasApi } from "@/excalidraw";
+import type { SheetsState } from "@/features/sheets";
 import { buildPdf } from "@/pdf/document";
 import { fakeCanvas, shape, sheet, text } from "@/pdf/testSupport";
 import type { TestStorage } from "@/storage/testSupport";
@@ -34,6 +35,8 @@ const stripField = (label: string) =>
 interface Options {
   readonly elements?: readonly SceneElement[];
   readonly canWrite?: boolean;
+  /** The paper last chosen for a sheet. */
+  readonly paper?: SheetChoice;
   readonly board?: { title?: string; number?: string | null; projectId?: string };
 }
 
@@ -69,6 +72,7 @@ async function start(options: Options = {}) {
         mimeType: "image/png",
       })),
     printTools: () => printing.tools,
+    getSelectedElementIds: () => canvasState.selected,
     selectElements: (ids: readonly string[]) => {
       canvasState.selected = [...ids];
     },
@@ -103,6 +107,8 @@ async function start(options: Options = {}) {
         stripField(revisions.at(-1)?.label ?? "–"),
       ],
       showRevisions: (revisions) => void calls.strips.push(revisions.map((r) => r.label)),
+      getState: () =>
+        ({ choice: options.paper ?? { size: "A3", orientation: "landscape" } }) as SheetsState,
     },
     canWrite: () => options.canWrite ?? true,
     flush: async () => {
@@ -165,6 +171,22 @@ async function pdfFacts(bytes: ArrayBuffer) {
   return facts;
 }
 
+/** The size of each page, in points to two places. */
+async function pageSizes(bytes: ArrayBuffer | undefined) {
+  const task = getDocument({
+    data: new Uint8Array((bytes ?? new ArrayBuffer(0)).slice(0)),
+    verbosity: 0,
+  });
+  const document = await task.promise;
+  const sizes: { width: number; height: number }[] = [];
+  for (let number = 1; number <= document.numPages; number += 1) {
+    const [, , width = 0, height = 0] = (await document.getPage(number)).view;
+    sizes.push({ width: Math.round(width * 100) / 100, height: Math.round(height * 100) / 100 });
+  }
+  await task.destroy();
+  return sizes;
+}
+
 const labels = (started: Started) =>
   (started.controller.getState().revisions ?? []).map((revision) => revision.label);
 
@@ -172,7 +194,7 @@ describe("starting to issue (REV-2, REV-3)", () => {
   it("offers to fit a sheet when the board has none", async () => {
     const started = await start({ elements: [shape("only", 0, 0)] });
     await started.controller.startIssue();
-    expect(started.controller.getState().dialog).toEqual({ kind: "no-sheet", purpose: "issue" });
+    expect(started.controller.getState().dialog).toEqual({ kind: "no-sheet" });
 
     started.controller.fitFirst();
     expect(started.calls.fitted).toBe(1);
@@ -423,13 +445,6 @@ describe("Export PDF (REV-9, OUT-3)", () => {
     expect(labels(started)).toEqual(["A"]);
   });
 
-  it("explains that a PDF needs a sheet", async () => {
-    const started = await start({ elements: [shape("only", 0, 0)] });
-    await started.controller.exportCurrent();
-    expect(started.controller.getState().dialog).toEqual({ kind: "no-sheet", purpose: "export" });
-    expect(started.calls.files).toEqual([]);
-  });
-
   it("hands out a revision's stored PDF byte for byte (REV-7)", async () => {
     const started = await start();
     await issue(started);
@@ -531,7 +546,11 @@ describe("after issue (REV-5, REV-6, REV-8)", () => {
       boardId: started.board.id,
       storage: started.storage,
       canvas: {} as CanvasApi,
-      sheets: { sceneForIssue: async () => undefined, showRevisions: () => undefined },
+      sheets: {
+        sceneForIssue: async () => undefined,
+        showRevisions: () => undefined,
+        getState: () => ({}) as SheetsState,
+      },
       canWrite: () => false,
       flush: async () => undefined,
       fitSheet: () => undefined,
@@ -546,5 +565,123 @@ describe("after issue (REV-5, REV-6, REV-8)", () => {
     readOnly.startWithdrawing(a?.id ?? "");
     readOnly.startRestoring(a?.id ?? "");
     expect(readOnly.getState().dialog).toBeUndefined();
+  });
+});
+
+describe("casual export of a board without sheets (OUT-4)", () => {
+  const SKETCH = [shape("a", 0, 0), shape("b", 400, 300), shape("far", 5000, 0)];
+
+  it("asks what to export, with a paper for everything and none for no selection", async () => {
+    const started = await start({ elements: SKETCH });
+    await started.controller.exportCurrent();
+    expect(started.controller.getState().dialog).toEqual({
+      kind: "casual-export",
+      offer: {
+        selectedIds: [],
+        suggestions: { everything: { size: "A2", orientation: "landscape" }, selection: undefined },
+      },
+    });
+    expect(started.calls.files).toEqual([]);
+  });
+
+  it("offers a paper for the selection, of the family last used for a sheet", async () => {
+    const started = await start({
+      elements: SKETCH,
+      paper: { size: "Letter", orientation: "portrait" },
+    });
+    started.canvasState.selected = ["a"];
+    await started.controller.exportCurrent();
+    expect(started.controller.getState().dialog).toMatchObject({
+      offer: {
+        selectedIds: ["a"],
+        suggestions: {
+          // Content too large for any paper goes on the largest, whatever the family.
+          everything: { size: "A2", orientation: "landscape" },
+          selection: { size: "Letter", orientation: "landscape" },
+        },
+      },
+    });
+  });
+
+  it("says so when the board is empty", async () => {
+    const started = await start({ elements: [] });
+    await started.controller.exportCurrent();
+    expect(started.controller.getState().dialog).toBeUndefined();
+    expect(started.calls.notices).toEqual(["info: There is nothing on this board to export yet."]);
+  });
+
+  it("makes one page of the chosen paper with everything on it, marked DRAFT", async () => {
+    const started = await start({ elements: SKETCH });
+    await started.controller.exportCurrent();
+    await started.controller.exportCasual({
+      scope: "everything",
+      size: "A4",
+      orientation: "portrait",
+    });
+
+    const [file] = started.calls.files;
+    expect(file?.fileName).toBe("Inlet manifold DRAFT.pdf");
+    const facts = await pdfFacts(file?.bytes ?? new ArrayBuffer(0));
+    expect(await pageSizes(file?.bytes)).toEqual([{ width: 595.28, height: 841.89 }]);
+    expect(facts.texts[0]).toContain("DRAFT");
+    // All three shapes were handed to the engine, on a sheet made for the occasion.
+    const drawn = started.printing.vectorised.at(-1);
+    expect(drawn?.elements.map((element) => element.id)).toEqual(["a", "b", "far"]);
+    expect(started.controller.getState().dialog).toBeUndefined();
+  });
+
+  it("exports what was selected when the question was asked", async () => {
+    const started = await start({ elements: SKETCH });
+    started.canvasState.selected = ["b"];
+    await started.controller.exportCurrent();
+    // The dialog took the selection away from the canvas; the answer still means it.
+    started.canvasState.selected = [];
+    await started.controller.exportCasual({
+      scope: "selection",
+      size: "A4",
+      orientation: "landscape",
+    });
+
+    expect(await pageSizes(started.calls.files[0]?.bytes)).toEqual([
+      { width: 841.89, height: 595.28 },
+    ]);
+    const drawn = started.printing.vectorised.at(-1);
+    expect(drawn?.elements.map((element) => element.id)).toEqual(["b"]);
+  });
+
+  it("is not a revision: nothing is stored and the board gets no sheet", async () => {
+    const started = await start({ elements: SKETCH });
+    await started.controller.exportCurrent();
+    await started.controller.exportCasual({
+      scope: "everything",
+      size: "A3",
+      orientation: "landscape",
+    });
+
+    expect(started.calls.files).toHaveLength(1);
+    expect(await started.storage.revisions.listByBoard(started.board.id)).toEqual([]);
+    expect(started.canvasState.elements).toEqual(SKETCH);
+    expect(started.calls.boards).toEqual([]);
+    expect(started.calls.fitted).toBe(0);
+  });
+
+  it("works in a window that may only look", async () => {
+    const started = await start({ elements: SKETCH, canWrite: false });
+    await started.controller.exportCurrent();
+    await started.controller.exportCasual({
+      scope: "everything",
+      size: "A4",
+      orientation: "landscape",
+    });
+    expect(started.calls.files).toHaveLength(1);
+  });
+
+  it("can give the board a sheet instead", async () => {
+    const started = await start({ elements: SKETCH });
+    await started.controller.exportCurrent();
+    started.controller.fitFirst();
+    expect(started.controller.getState().dialog).toBeUndefined();
+    expect(started.calls.fitted).toBe(1);
+    expect(started.calls.files).toEqual([]);
   });
 });

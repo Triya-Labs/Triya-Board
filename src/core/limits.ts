@@ -171,6 +171,25 @@ export const DRAFT_MARK_OPACITY = 0.28;
 /** The issue preview draws a PDF page at most this many CSS pixels wide (REV-2). */
 export const PDF_PREVIEW_MAX_WIDTH_PX = 1100;
 
+/**
+ * Making the PDF of a board with three sheets and 500 elements takes no longer than this, in
+ * milliseconds, counted from a cold start of the PDF engine (phase 6 "done when"; checked in CI).
+ */
+export const PDF_BUILD_MAX_MS = 5000;
+
+/**
+ * How far the issue preview can be enlarged, as multiples of the page fitted to the dialog's
+ * width (REV-2). The steps are what the zoom buttons move between.
+ */
+export const PDF_PREVIEW_ZOOMS: readonly number[] = [1, 1.5, 2, 3, 4];
+
+/**
+ * The preview never draws a page as a picture of more than this many pixels: 4096 × 4096, the
+ * largest canvas an iPad is sure to give. Only the page being looked at is drawn enlarged; the
+ * others stay at the fitted size, so a long document does not fill the tablet's memory.
+ */
+export const PDF_PREVIEW_MAX_PIXELS = 4096 * 4096;
+
 /** "Show on canvas" brings a crossing element into view at this share of the view (SHT-6). */
 export const CROSSING_VIEW_FILL = 0.5;
 

@@ -1,14 +1,17 @@
 import type { Page } from "@playwright/test";
 import {
+  andWaitForSave,
   boardPath,
   drawShape,
   elementTypes,
   interactiveCanvas,
   openEditor,
   selectTool,
+  typeText,
   waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { exportCurrentPdf, pageOperations, readPdf, waitForRevisions } from "./revisions.ts";
 import { openSheetList, placeSheet } from "./sheets.ts";
 
 /** Resolves once the service worker has installed (everything precached) and is active. */
@@ -76,6 +79,35 @@ test.describe("PRV-2: installable and fully usable offline after first load", ()
     expect(sheet.name).toBe("Sheet 1 — A3 landscape");
     await openSheetList(page);
     await expect(page.getByTestId("sheet-item")).toHaveCount(1);
+  });
+
+  test("after one online visit a PDF with real text is made with the network off", async ({
+    page,
+    context,
+  }) => {
+    await openEditor(page);
+    await waitForServiceWorker(page);
+
+    await context.setOffline(true);
+    await page.reload();
+    await waitForCanvas(page);
+
+    await andWaitForSave(page, async () => {
+      await drawShape(page, "rectangle", { x: 0.42, y: 0.4 }, { x: 0.52, y: 0.5 });
+      await typeText(page, "Made offline", { x: 0.55, y: 0.52 });
+      await placeSheet(page, { size: "A4", orientation: "landscape" });
+    });
+    await waitForRevisions(page);
+
+    // The PDF engine and the font files it reads were never asked for while online: they come
+    // from what the first visit stored.
+    const file = await exportCurrentPdf(page);
+    const pdf = await readPdf(file.bytes);
+    expect(pdf.pageCount).toBe(1);
+    expect(pdf.pageTexts[0]).toContain("Made offline");
+    const operations = await pageOperations(file.bytes);
+    expect(operations.paintImageXObject ?? 0).toBe(0);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   });
 
   test("a deep link opened offline still reaches the app", async ({ page, context }) => {
