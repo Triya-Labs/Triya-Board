@@ -7,7 +7,17 @@ import { PdfObjects } from "../pdfObjects";
 import { FONT, fakeTextTools, latinFont, loadedFont, sheet, text } from "../testSupport";
 import type { TextTools } from "../types";
 import { openFont } from "./openFont";
-import { drawnSizes, inPageOrder, TextEmitter } from "./textEmitter";
+import type { ShapedLine } from "./shape";
+import { shapeLine } from "./shape";
+import { drawnSizes, inPageOrder, placeOnWholePixels, TextEmitter } from "./textEmitter";
+
+/** A line shaped word by word in one font file. */
+function layoutLine(line: string, font: ReturnType<typeof latinFont>["font"]): ShapedLine {
+  const loaded = { url: "test", font };
+  const result = shapeLine(line, () => loaded, "words");
+  if (!result.ok) throw new Error(result.reason);
+  return result.line;
+}
 
 const FRAME = sheet("s", "A4", "landscape", 1);
 const SHEET = listSheets([FRAME])[0] as SheetInfo;
@@ -197,6 +207,55 @@ describe("text as the canvas sets it", () => {
     const { problems, items } = await drawAndRead([element], tools);
     expect(problems).toEqual([undefined]);
     expect(items[0]?.size).toBeCloseTo(25.59375 * POINTS_PER_UNIT, 3);
+  });
+
+  it("puts each glyph where a canvas that sets type on whole pixels has it", async () => {
+    // Chromium's headless shell: "u" at 16 px is 8.768 px in the font and 8 on the canvas.
+    const tools = fakeTextTools({ wholePixels: (step) => Math.round(step) });
+    const line = "Untitled sketch";
+    const element = text("t", 100, 200, line, {
+      fontSize: 16,
+      textAlign: "center",
+      measure: tools.measure,
+    });
+    const { problems, items, emitter } = await drawAndRead([element], tools);
+    expect(problems).toEqual([undefined]);
+    expect(items.map((item) => item.text).join("")).toBe(line);
+    // The line is as wide as the canvas has it, and centred by that width.
+    const onCanvas = tools.measure("16px Nunito", line);
+    expect(Number.isInteger(onCanvas)).toBe(true);
+    const unrounded = fakeTextTools().measure("16px Nunito", line);
+    expect(Math.abs(onCanvas - unrounded)).toBeGreaterThan(0.5);
+    expect(items[0]?.x).toBeCloseTo((100 + (element.width - onCanvas) / 2) * POINTS_PER_UNIT, 3);
+    expect(emitter.problem(element)).toBeUndefined();
+  });
+
+  it("places glyphs by the canvas's measure: where a prefix of the line ends", () => {
+    const { font } = latinFont("Nunito");
+    const tools = fakeTextTools({ wholePixels: (step) => Math.floor(step) });
+    const measure = (part: string) => tools.measure("16px Nunito", part);
+    const line = layoutLine("Pump", font);
+    const placed = placeOnWholePixels(line, 16, measure);
+    expect(placed).toBeDefined();
+    const starts = placed?.glyphs.map((glyph) => glyph.x * 16);
+    expect(starts).toEqual([0, measure("P"), measure("Pu"), measure("Pum")]);
+    expect((placed?.width ?? 0) * 16).toBe(measure("Pump"));
+  });
+
+  it("does not follow a whole-pixel canvas that drew some other font", () => {
+    const { font } = latinFont("Nunito");
+    const line = layoutLine("Pump", font);
+    // Steps that are whole pixels, but each four pixels wider than the font's: more than
+    // a pixel and 0.15 em at 16 px.
+    const tools = fakeTextTools({ wholePixels: (step) => Math.round(step) + 4 });
+    expect(placeOnWholePixels(line, 16, (part) => tools.measure("16px Nunito", part))).toBe(
+      undefined,
+    );
+    // Widths that are not whole pixels are not this kind of canvas.
+    const fractional = fakeTextTools();
+    expect(
+      placeOnWholePixels(line, 16, (part) => fractional.measure("16px Nunito", part)),
+    ).toBeUndefined();
   });
 
   it("writes colour and opacity", async () => {

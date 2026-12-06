@@ -112,10 +112,16 @@ export function latinFont(family: string): LoadedFont {
 /**
  * Text tools that measure as a canvas does that shapes word by word: from the font files
  * themselves. `widen` stands in for a canvas that sets some text otherwise: it is given the
- * text and answers with the factor its width is off by.
+ * text and answers with the factor its width is off by. `wholePixels` stands in for a canvas
+ * that sets each glyph on a whole pixel: it is given each glyph's step and answers with the
+ * whole number of pixels the canvas moves on by.
  */
 export function fakeTextTools(
-  options: { widen?: (text: string) => number; drawnSize?: (size: number) => number } = {},
+  options: {
+    widen?: (text: string) => number;
+    drawnSize?: (size: number) => number;
+    wholePixels?: (step: number) => number;
+  } = {},
 ): TextTools & { readonly loaded: string[] } {
   const faces = faceSources(FAMILIES);
   const index = new FaceIndex(faces);
@@ -160,7 +166,16 @@ export function fakeTextTools(
         "words",
       );
       // A character of no bundled font is drawn in some font of the device, at some width.
-      const width = shaped.ok ? shaped.line.width * size : [...text].length * size * 0.6;
+      const { wholePixels } = options;
+      const width = !shaped.ok
+        ? [...text].length * size * 0.6
+        : wholePixels
+          ? shaped.line.glyphs.reduce(
+              (sum, glyph, index, glyphs) =>
+                sum + wholePixels(((glyphs[index + 1]?.x ?? shaped.line.width) - glyph.x) * size),
+              0,
+            )
+          : shaped.line.width * size;
       return width * (options.widen?.(text) ?? 1);
     },
     async loadFont(url) {

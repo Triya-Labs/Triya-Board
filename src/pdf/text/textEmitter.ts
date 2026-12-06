@@ -1,4 +1,9 @@
-import { PDF_TEXT_WIDTH_TOLERANCE } from "@/core/limits";
+import {
+  PDF_TEXT_MAX_SPACING_EM,
+  PDF_TEXT_PIXEL_ADVANCE_EM,
+  PDF_TEXT_PIXEL_ADVANCE_TOLERANCE,
+  PDF_TEXT_WIDTH_TOLERANCE,
+} from "@/core/limits";
 import type { SceneElement, SheetInfo } from "@/core/sheets";
 import type { PdfObjects, WritableFont } from "../pdfObjects";
 import { alphaName, num } from "../pdfObjects";
@@ -20,10 +25,12 @@ import { shapeLine } from "./shape";
  *
  * Whether that is possible for an element is decided here and nowhere else, by one test: the
  * engine shapes each line from the font's own tables and compares the line's width with what
- * the canvas measures. If they agree, the glyphs are where the canvas's are. If not, or if a
- * character is in none of the bundled fonts (an emoji, Arabic), the element is drawn as a
- * picture, and its text is laid under the picture, unseen, in the same place: it can still be
- * selected, searched and copied.
+ * the canvas measures. If they agree, the glyphs are where the canvas's are. Some canvases set
+ * every glyph on a whole pixel (Chromium's headless shell, and Chromium on some screens): then
+ * each glyph is put where the canvas measures it to start, as long as each one's step is close
+ * to the font's own. If neither holds, or if a character is in none of the bundled
+ * fonts (an emoji, Arabic), the element is drawn as a picture, and its text is laid under the
+ * picture, unseen, in the same place: it can still be selected, searched and copied.
  */
 
 /** Text the engine does not place glyph by glyph: marks that sit on other letters, and text that turns direction. */
@@ -35,6 +42,67 @@ interface PlannedLine {
   readonly shaped: ShapedLine | undefined;
   /** The size the canvas really sets the line at, in scene units: see `drawnSizes`. */
   readonly size: number;
+}
+
+const isWhole = (value: number) => Math.abs(value - Math.round(value)) < 1e-6;
+
+/**
+ * A line set by a canvas that puts every glyph on a whole pixel, with each glyph where that
+ * canvas has it, or undefined when the line was not set that way. Such a canvas rounds each
+ * glyph's step and hints it, so its line is longer or shorter than the font's tables give, by
+ * up to a pixel or two a glyph, and no font size explains the difference. Where glyph `i` starts is
+ * measured: the width of the text up to and with it, less its own width, which takes in what
+ * the font pulls together and how the canvas rounds. Each glyph's step must stay within
+ * `PDF_TEXT_PIXEL_ADVANCE_TOLERANCE` plus `PDF_TEXT_PIXEL_ADVANCE_EM` of the font size of the
+ * font's own, or the canvas drew some other font.
+ *
+ * The canvas's hinting widens its glyphs along with their steps; the PDF draws the font's own
+ * glyphs, and a gap of a tenth of an em between two of them reads as a space to a PDF reader
+ * (pdf.js counts 0.102 em). So each glyph goes as near its place on the canvas as it can
+ * without its gap to the glyph before moving more than `PDF_TEXT_MAX_SPACING_EM` from the
+ * font's own, and makes up what is left over the next glyphs.
+ *
+ * `measure` gives widths in scene units at `size`. Left-to-right text only: text that turns
+ * direction never gets here.
+ */
+export function placeOnWholePixels(
+  shaped: ShapedLine,
+  size: number,
+  measure: (text: string) => number,
+): ShapedLine | undefined {
+  const width = measure(shaped.glyphs.map((glyph) => glyph.text).join(""));
+  if (!isWhole(width)) return undefined;
+  const starts: number[] = [];
+  let prefix = "";
+  for (const glyph of shaped.glyphs) {
+    prefix += glyph.text;
+    const upTo = measure(prefix);
+    const own = measure(glyph.text);
+    if (!isWhole(upTo) || !isWhole(own)) return undefined;
+    starts.push(upTo - own);
+  }
+  const tolerance = PDF_TEXT_PIXEL_ADVANCE_TOLERANCE + PDF_TEXT_PIXEL_ADVANCE_EM * size;
+  const glyphs: ShapedGlyph[] = [];
+  let previous: ShapedGlyph | undefined;
+  for (const [index, glyph] of shaped.glyphs.entries()) {
+    const start = starts[index] ?? 0;
+    const end = starts[index + 1] ?? width;
+    const fontEnd = shaped.glyphs[index + 1]?.x ?? shaped.width;
+    const step = end - start;
+    if (step < 0 || Math.abs(step - (fontEnd - glyph.x) * size) > tolerance) return undefined;
+    let x = start / size;
+    if (previous) {
+      // The gap the font itself leaves after the glyph before (its kerning), widened or
+      // narrowed by no more than a reader takes for letters of one word.
+      const before = shaped.glyphs[index - 1] as ShapedGlyph;
+      const fontGap = glyph.x - before.x - before.advance;
+      const from = previous.x + previous.advance + fontGap;
+      x = Math.min(Math.max(x, from - PDF_TEXT_MAX_SPACING_EM), from + PDF_TEXT_MAX_SPACING_EM);
+    }
+    previous = { ...glyph, x };
+    glyphs.push(previous);
+  }
+  return { glyphs, width: width / size, spaced: true };
 }
 
 /**
@@ -217,6 +285,15 @@ export class TextEmitter {
         }
         reason = "the canvas sets the line to another width than the font's own tables give";
       }
+      if (!shaped && reason.startsWith("the canvas sets")) {
+        const words = shapeLine(text, resolve, "words");
+        if (words.ok) {
+          shaped = placeOnWholePixels(words.line, element.fontSize, (part) =>
+            this.tools.measure(font, part),
+          );
+          size = element.fontSize;
+        }
+      }
       if (!shaped) return { drawable: false, reason, style };
       for (const glyph of shaped.glyphs) {
         const problem = this.embed(glyph.font).glyphProblem(glyph.glyphId);
@@ -303,6 +380,9 @@ export class TextEmitter {
     sizePt: number,
   ): void {
     const [a, b, c, d, e, f] = matrix;
+    const nextStart = new Map(
+      line.glyphs.map((glyph, index) => [glyph, line.glyphs[index + 1]?.x ?? line.width]),
+    );
     // Glyphs that follow each other in one font file are one piece of text.
     const pieces: ShapedGlyph[][] = [];
     for (const glyph of line.glyphs) {
@@ -323,6 +403,7 @@ export class TextEmitter {
       );
       let pen = first.x;
       let rise = 0;
+      let spacing = "0";
       let showing: string[] = [];
       let codes = "";
       const flushCodes = () => {
@@ -335,6 +416,19 @@ export class TextEmitter {
         showing = [];
       };
       for (const glyph of piece) {
+        if (line.spaced) {
+          // The canvas's step to the next glyph is the font's advance plus character spacing,
+          // which a reader counts as part of the glyph: no gap in the text is taken for a space,
+          // as a move within the text would be.
+          const next = nextStart.get(glyph) ?? line.width;
+          const wanted = num((next - glyph.x - glyph.advance) * sizePt);
+          if (wanted !== spacing) {
+            flushShowing();
+            spacing = wanted;
+            content.push(`${spacing} Tc`);
+          }
+          pen = glyph.x;
+        }
         if (glyph.y !== rise) {
           flushShowing();
           rise = glyph.y;
@@ -353,6 +447,7 @@ export class TextEmitter {
       }
       flushShowing();
       if (rise !== 0) content.push("0 Ts");
+      if (spacing !== "0") content.push("0 Tc");
     }
   }
 

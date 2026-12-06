@@ -658,7 +658,21 @@ stood.
   that line to a twentieth of a scene unit (`PDF_TEXT_WIDTH_TOLERANCE`; in practice they agree to
   a thousandth). Chromium sets type in 64ths of a pixel, so the line is tried at the font size
   and at its neighbours on that grid and drawn at the one that matches. A line that does not match is not guessed at: the element goes to the
-  raster emitter. Baseline and line height are read per family from Excalidraw's own SVG of a
+  raster emitter.
+- **A canvas that sets each glyph on a whole pixel** is followed too. Playwright's Chromium
+  headless shell does this (the full browser of the same build does not), and so may a browser
+  on some screens: every width it measures is a whole number, each glyph's step rounded and
+  hinted, so a line of Lilita One at 16 px is 104 px against the font's 91.5 and no size
+  explains it. Such a line is drawn as text when every width the canvas gives for it is whole
+  and each glyph's step is within 1 px plus 0.15 em of the font's
+  (`PDF_TEXT_PIXEL_ADVANCE_TOLERANCE`, `PDF_TEXT_PIXEL_ADVANCE_EM`; the bundled fonts measured
+  up to 0.15 em off at 12 to 48 px, a monospaced font in place of a proportional one is further).
+  Each glyph is put where the canvas measures it to start (the width up to and with it, less its
+  own), the step written as character spacing, but never more than 0.08 em
+  (`PDF_TEXT_MAX_SPACING_EM`) from the font's own step: a gap of 0.102 em between letters
+  reads as a space in pdf.js, as in other readers, and the canvas's hinted glyphs are wider than
+  the font's. The line is placed and aligned by the canvas's width. Found when the first CI run
+  of PR 14 drew every line in its headless shell as a picture. Baseline and line height are read per family from Excalidraw's own SVG of a
   sample line, which is "the same way the library does".
 - **The embedded fonts are written by the app.** fontkit's own subsetter copies glyph data by
   way of a table that a WOFF2 font does not have and wrote unusable glyphs for these files. The
@@ -724,6 +738,12 @@ Phase 6. TESTING.md gave starting thresholds "to be confirmed in Phase 6 and the
 - **Which scenes may hold a picture is written down too**: only `other-scripts`, `images` and
   `opacity-rotation`, each for the reasons the fidelity table gives. A picture anywhere else
   fails the suite, so a text or a shape cannot slip to raster unnoticed.
+- **The suite runs in the full Chromium browser** (`channel: "chromium"`), not Playwright's
+  default headless shell, which sets type on whole pixels as no desktop Chrome does. The limits
+  were frozen on browsers that set type in fractions of a pixel. In the shell one seeded defect,
+  text at 26 px instead of 20, measures 28.5 % ink difference against the 30 % limit (33.3 %
+  in the full browser), because of how the shell hints the larger text; all 18 scenes pass in
+  both. The end-to-end tests run in the shell and check that its text is real text too.
 - **What the suite does not see** is in TESTING.md: a dash pattern on one thin line, and anything
   about how another PDF reader draws the file. Those are for the hands-on check at M2.
 

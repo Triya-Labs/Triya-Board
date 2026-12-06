@@ -20,6 +20,9 @@ job. Both jobs are required to merge.
 
 To run the end-to-end tests on a machine that has its own Chromium, set
 `PW_CHROMIUM_EXECUTABLE=/path/to/chromium`. WebKit comes from `npx playwright install webkit`.
+CI uses Playwright's own Chromium build: its headless shell for `e2e`, its full browser for
+`golden`. Text is set differently in the two (whole pixels in the shell), so a PDF text check
+that passes on another Chromium is worth running on Playwright's before pushing.
 
 ## Layers
 
@@ -153,7 +156,10 @@ PDF page offline.
 
 ### PDF fidelity (OUT-1, OUT-5)
 
-`npm run golden` (`playwright.golden.config.ts`, Chromium, the production build). The corpus is
+`npm run golden` (`playwright.golden.config.ts`, the production build) runs in the full Chromium
+browser (`channel: "chromium"`), not in the headless shell the end-to-end tests use: the shell
+sets text on whole pixels, which desktop Chrome does not, and the limits were frozen on
+fractional text (D-031). The corpus is
 18 scenes in `tests/golden/corpus`, listed with what each covers in
 [tests/golden/README.md](../tests/golden/README.md). For each scene:
 

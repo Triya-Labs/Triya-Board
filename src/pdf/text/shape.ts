@@ -32,6 +32,11 @@ export interface ShapedLine {
   readonly glyphs: readonly ShapedGlyph[];
   /** The width of the line: where the glyph after the last would start. */
   readonly width: number;
+  /**
+   * True when the glyphs stand where a canvas that sets type on whole pixels has them, off the
+   * font's own steps: the PDF then writes each step as character spacing (see the text emitter).
+   */
+  readonly spaced?: boolean;
 }
 
 export type ShapeResult =

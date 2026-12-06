@@ -564,8 +564,10 @@ scene snapshot + sheet list + metadata
 - **Text emitter.** Draws each line of the element's already-wrapped `text` at the position
   Excalidraw computes (x, y, line height, alignment, angle, font metrics). Line breaks therefore
   come from the canvas (OUT-1). Each line is shaped with the font's own tables (kerning,
-  ligatures) and checked against the width the canvas measures for it; fonts are embedded as
-  subsets with a ToUnicode map, so the text can be selected, copied and searched.
+  ligatures) and checked against the width the canvas measures for it. A canvas that sets each
+  glyph on a whole pixel is followed glyph by glyph, by the widths it measures, within limits
+  (D-030). Fonts are embedded as subsets with a ToUnicode map, so the text can be selected,
+  copied and searched.
 - **Vector emitter.** Uses the library's own `exportToSvg`, so shape geometry is exactly what the
   canvas drew, including rough.js strokes for the hand-drawn style. One SVG per run of
   neighbouring vector elements, drawn into the page by svg2pdf.js at the run's place in the
