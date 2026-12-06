@@ -11,6 +11,7 @@ import {
   storedAuthor,
   stripFields,
   stripTexts,
+  waitForStoredStrips,
 } from "./strip.ts";
 
 /** Leaves the open board and starts a new quick sketch from the home screen. */
@@ -61,6 +62,8 @@ test.describe("TTL-3: the author's name", () => {
     await expect.poll(() => authorOn(page, second.id)).toBe("S. Patil");
     await expect(authorDialog(page)).toHaveCount(0);
 
+    // The reload is of the board with its sheets: it does not wait for a save that is still due.
+    await waitForStoredStrips(page);
     await page.reload();
     await waitForCanvas(page);
     await expect(authorDialog(page)).toHaveCount(0);
@@ -93,6 +96,7 @@ test.describe("TTL-3: the author's name", () => {
     expect(await authorOn(page, second.id)).toBeUndefined();
     await expect(authorDialog(page)).toHaveCount(0);
 
+    await waitForStoredStrips(page);
     await page.reload();
     await waitForCanvas(page);
     await expect(authorDialog(page)).toHaveCount(0);

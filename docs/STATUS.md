@@ -78,10 +78,11 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   date when that window is next shown, not while it is in view. (Phase 2)
 - The Trash screen removes an expired item at the next start of the app or the next daily check,
   so an item can be listed as "about to be removed" for up to a day. (Phase 2)
-- A change made in the last half second or so before the page is reloaded or closed can be lost.
-  The autosave waits 500 ms after a change, and the save that is started when the page goes away
-  does not always finish. Seen in tests that changed the drawing and reloaded at once; the
-  autosave itself is from Phase 1. Leaving a board through Home, and handing it to another
+- Changes made since the canvas was last quiet for half a second can be lost when the page is
+  reloaded or closed at once. The autosave waits for 500 ms without a change, with no upper limit
+  while changes keep coming (a test lost two sheets placed within a second), and the save that is
+  started when the page goes away does not always finish. Seen in tests that changed the drawing
+  and reloaded at once; the autosave itself is from Phase 1. Leaving a board through Home, and handing it to another
   window, wait for the save and are not affected. (Phase 3)
 - A stored board with a large drawing is on the canvas a little later than the same drawing in
   plain Excalidraw: with three sheets and 500 shapes about 260 to 290 ms against 240 to 260 ms
