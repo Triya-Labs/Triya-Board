@@ -85,9 +85,37 @@
   background: transparent;
 }
 
+.tb-backup-status--compact {
+  flex-shrink: 0;
+}
+
+/*
+ * On a tablet the editor's bar has no room for words: the dot and the meter's bar stay, the words
+ * are in the control's label and in the dialog it opens.
+ */
 @media (max-width: 1100px) {
+  .tb-backup-status--compact .tb-backup-status__label,
   .tb-backup-status--compact .tb-backup-status__meter-text {
     display: none;
+  }
+
+  .tb-backup-status--compact {
+    min-width: var(--tb-target);
+    justify-content: center;
+  }
+}
+
+/* An iPad held upright: the dot above a short bar, in one 44 px square. */
+@media (max-width: 900px) {
+  .tb-backup-status--compact {
+    flex-direction: column;
+    gap: 6px;
+    width: var(--tb-target);
+    padding: 0;
+  }
+
+  .tb-backup-status--compact .tb-backup-status__bar {
+    width: 24px;
   }
 }
 

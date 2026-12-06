@@ -148,3 +148,8 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   hundred megabytes may be too much for an iPad. Files over 1 GB are refused. (Phase 8)
 - The storage meter and the reminder have been tried only with a mocked estimate and clock. What
   iPad Safari really reports as its quota, and how it changes, is checked at gate M3. (Phase 8)
+- On an iPad held upright the editor's bottom bar is full. Since Phase 5 it ran a little off the
+  right edge, hiding the canvas's help button; Phase 8 made it fit by shortening the board title
+  (to a letter or two in portrait), showing "Sheet" as its icon only, and showing the backup
+  status as a dot over a short storage bar. The bar needs a layout of its own for portrait. Phase
+  12 owns the tablet layout. (Phase 5, Phase 8)

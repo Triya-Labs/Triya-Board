@@ -24,6 +24,12 @@ test.describe("STO-3: backup status", () => {
     await openEditor(page);
     await expectBackupState(page, "never");
     await expect(backupStatus(page)).toContainText("Never backed up");
+    // The control fits in the editor's bar, on an iPad held upright too, and is a 44 px target.
+    const box = await backupStatus(page).boundingBox();
+    const width = page.viewportSize()?.width ?? 0;
+    expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
 
     await andWaitForSave(page, () =>
       drawShape(page, "rectangle", { x: 0.4, y: 0.4 }, { x: 0.5, y: 0.5 }),

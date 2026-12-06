@@ -4,6 +4,9 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  /* Leaves room for the canvas's zoom and undo buttons on the left and its help on the right, so
+     on a narrow screen the title is shortened rather than the bar running off the screen. */
+  max-width: calc(100vw - 310px);
   margin-inline: 12px;
   font-family: var(--tb-font);
   font-size: 0.875rem;
@@ -70,4 +73,11 @@
 
 .tb-board-bar__label {
   margin-left: 6px;
+}
+
+/* An iPad held upright: "Sheet" keeps its icon only. */
+@media (max-width: 900px) {
+  .tb-board-bar__label {
+    display: none;
+  }
 }

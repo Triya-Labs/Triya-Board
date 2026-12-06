@@ -30,7 +30,9 @@ export function BackupStatus({ compact = false }: BackupStatusProps) {
     >
       <span className="tb-backup-status__backup" data-testid="backup-status-text">
         <span className="tb-backup-status__dot" aria-hidden="true" />
-        {(compact ? backup?.compact : backup?.short) ?? "Backup"}
+        <span className="tb-backup-status__label">
+          {(compact ? backup?.compact : backup?.short) ?? "Backup"}
+        </span>
       </span>
       <span className="tb-backup-status__meter" data-testid="storage-meter" data-level={level}>
         {percent !== null ? (
