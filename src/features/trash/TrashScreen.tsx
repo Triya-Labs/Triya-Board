@@ -5,7 +5,7 @@ import { TRASH_RETENTION_DAYS } from "@/core/limits";
 import type { TrashRecord } from "@/core/model";
 import { daysLeft, isUnderstoodKind, kindName } from "@/core/trash";
 import type { Storage } from "@/storage";
-import { openStorage } from "@/storage";
+import { openStorage, RestoreBlockedError } from "@/storage";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { showNotice } from "@/ui/noticeStore";
 import { StorageProblem } from "@/ui/StorageProblem";
@@ -80,8 +80,13 @@ export function TrashScreen() {
           : `“${entry.label}” was restored.`,
       );
     } catch (error) {
-      console.error("The item could not be restored", error);
-      showNotice("error", `“${entry.label}” could not be restored. It is still in the Trash.`);
+      if (error instanceof RestoreBlockedError) {
+        // The error says why, in words for the user (REV-6).
+        showNotice("error", `“${entry.label}” cannot be restored. ${error.message}`);
+      } else {
+        console.error("The item could not be restored", error);
+        showNotice("error", `“${entry.label}” could not be restored. It is still in the Trash.`);
+      }
     }
     await load();
     setBusy(false);

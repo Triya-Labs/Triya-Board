@@ -23,14 +23,14 @@ import {
 } from "@/core/revisions";
 import { boardDisplayName } from "@/core/tree";
 import { blobRecord, bytesRecord, storedFile } from "./blobRecords";
+import { BoardNotFoundError } from "./errors";
+import type { TriyaDatabase } from "./generations";
 import {
-  BoardNotFoundError,
   DuplicateRevisionLabelError,
   InvalidRevisionError,
   NotLatestRevisionError,
   RevisionNotFoundError,
-} from "./errors";
-import type { TriyaDatabase } from "./generations";
+} from "./revisionErrors";
 import type { TrashEntryWriter } from "./trashRuntime";
 import type { NewBoard, RevisionsRepository, RevisionToIssue } from "./types";
 
@@ -59,7 +59,11 @@ export interface RevisionsContext {
    * Creates a board with a drawing. Must run inside a transaction over projects, folders,
    * boards, drafts and settings.
    */
-  readonly insertBoard: (input: NewBoard, id: string, content: BoardContent) => Promise<BoardRecord>;
+  readonly insertBoard: (
+    input: NewBoard,
+    id: string,
+    content: BoardContent,
+  ) => Promise<BoardRecord>;
 }
 
 const isLive = (record: { readonly trashedAt: number | null }) => record.trashedAt === null;

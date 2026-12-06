@@ -19,6 +19,8 @@ export interface BoardBarProps {
   readonly onAddSheet: (() => void) | undefined;
   /** Shows or hides the sheet list (SHT-4). Undefined until the sheet tools are loaded. */
   readonly onToggleSheets: (() => void) | undefined;
+  /** Shows or hides the revision list (REV-5). Undefined until the revision tools are loaded. */
+  readonly onToggleRevisions: (() => void) | undefined;
 }
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
@@ -29,7 +31,7 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
 
 /**
  * Triya Board's own controls on the canvas: the way home, the board's title, whether the drawing
- * is saved, the drawing style (CAN-2) and sheets (SHT-1, SHT-4). It sits in the canvas's bottom bar, the one place
+ * is saved, the drawing style (CAN-2), sheets (SHT-1, SHT-4) and revisions (REV-5). It sits in the canvas's bottom bar, the one place
  * Excalidraw leaves free on a portrait tablet. Every action here is in the canvas menu too.
  */
 export function BoardBar({
@@ -43,6 +45,7 @@ export function BoardBar({
   onToggleStyle,
   onAddSheet,
   onToggleSheets,
+  onToggleRevisions,
 }: BoardBarProps) {
   const handDrawn = styleMode === "hand-drawn";
   return (
@@ -132,6 +135,16 @@ export function BoardBar({
         onClick={onToggleSheets}
       >
         Sheets
+      </button>
+      <button
+        type="button"
+        className="tb-board-bar__control"
+        data-testid="toggle-revisions"
+        aria-label="Revisions and PDF"
+        disabled={!onToggleRevisions}
+        onClick={onToggleRevisions}
+      >
+        Revisions
       </button>
     </div>
   );

@@ -16,10 +16,10 @@ import {
   BoardNotFoundError,
   BuiltInProjectError,
   ItemNotFoundError,
-  RestoreBlockedError,
   UnsupportedTrashKindError,
 } from "./errors";
 import type { TriyaDatabase } from "./generations";
+import { RestoreBlockedError } from "./revisionErrors";
 import type { PurgeResult, RestoreResult, TrashRepository } from "./types";
 
 /**

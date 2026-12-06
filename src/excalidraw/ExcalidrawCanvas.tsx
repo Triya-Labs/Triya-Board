@@ -5,6 +5,7 @@ import {
   CaptureUpdateAction,
   convertToExcalidrawElements,
   Excalidraw,
+  exportToCanvas,
   FONT_FAMILY,
   Footer,
   MainMenu,
@@ -19,13 +20,14 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { sha256Hex } from "@/core/hash";
 import { FONT_FAMILY_CLEAN } from "@/core/style";
 import type { BoardCanvasProps, InitialScene } from "./BoardCanvas";
-import type { CanvasApi, CanvasTools } from "./canvasApi";
+import type { CanvasApi, CanvasTools, SheetPicture } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
 import { storedFileToCanvasFile } from "./files";
 import { LOCKDOWN_PROPS } from "./lockdown";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
 import type { MeasuredText } from "./textMeasurer";
 import { createTextMeasurer } from "./textMeasurer";
+import type { BinaryFiles } from "./types";
 
 /** Turns a stored draft into what Excalidraw's `initialData` expects. */
 async function toInitialData(
@@ -65,6 +67,42 @@ function layOutCleanText(text: string, fontSize: number): MeasuredText {
   return { width: element.width, height: element.height, lineHeight: element.lineHeight };
 }
 
+/** Paper is white, whatever colour the canvas has on screen (OUT-2). */
+const PAPER_COLOUR = "#ffffff";
+
+/**
+ * Draws elements as they print on a sheet (ARCHITECTURE §8.1, the raster emitter), with
+ * Excalidraw's own export, so the picture is what the canvas draws.
+ *
+ * Exporting a frame gives a picture of exactly the frame's rectangle, which is what cuts
+ * crossing elements off at the sheet's edge (SHT-6). Excalidraw would leave out elements that
+ * belong to another frame; what prints on a sheet is decided by place alone (ARCHITECTURE
+ * §6.2), so the copies handed over here belong to no frame. They are copies: nothing on the
+ * canvas is touched.
+ */
+function drawSheet(request: SheetPicture, files: BinaryFiles): Promise<HTMLCanvasElement> {
+  type ExportOptions = Parameters<typeof exportToCanvas>[0];
+  return exportToCanvas({
+    elements: request.elements.map((element) => ({
+      ...element,
+      frameId: null,
+    })) as unknown as ExportOptions["elements"],
+    appState: {
+      exportBackground: true,
+      viewBackgroundColor: PAPER_COLOUR,
+      // Never the dark theme, whatever the screen shows (CAN-3).
+      exportWithDarkMode: false,
+    },
+    files,
+    exportingFrame: request.frame as unknown as NonNullable<ExportOptions["exportingFrame"]>,
+    getDimensions: () => ({
+      width: request.width,
+      height: request.height,
+      scale: request.width / request.frame.width,
+    }),
+  });
+}
+
 /** The parts of the Excalidraw runtime the canvas API changes a scene with. */
 const CANVAS_TOOLS: CanvasTools = {
   withChanges: (element, changes) => newElementWith(element, changes),
@@ -77,6 +115,7 @@ const CANVAS_TOOLS: CanvasTools = {
     layOut: layOutCleanText,
     fonts: document.fonts,
   }),
+  drawSheet,
 };
 
 /**

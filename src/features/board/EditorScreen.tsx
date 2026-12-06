@@ -48,6 +48,9 @@ const NO_NUMBERING: Numbering = { used: [], suggestion: null };
 
 /** The sheet tools, which are downloaded once the canvas is up (PERF-1). */
 type SheetsModule = typeof import("@/features/sheets");
+/** Revisions and PDF export, downloaded with them. */
+type RevisionsModule = typeof import("@/features/revisions");
+type RevisionsController = import("@/features/revisions").RevisionsController;
 
 type Flush = () => Promise<void>;
 const nothingToFlush: Flush = () => Promise.resolve();
@@ -159,6 +162,7 @@ export function EditorScreen({ boardId, onQuickSketch }: EditorScreenProps) {
   const renameBoard = useCallback((board: BoardRecord) => {
     setOpen((current) => current && { ...current, board });
   }, []);
+  const reload = useCallback(() => setSceneGeneration((generation) => generation + 1), []);
 
   const loadInitialScene = useCallback((): InitialScene | Promise<InitialScene> => {
     if (sceneGeneration === 0) return firstScene?.promise ?? blankScene();
@@ -199,6 +203,7 @@ export function EditorScreen({ boardId, onQuickSketch }: EditorScreenProps) {
       flush={flush}
       onCanvasReady={canvasShown.resolve}
       onBoardChange={renameBoard}
+      onReload={reload}
       onQuickSketch={onQuickSketch}
     />
   );
@@ -222,6 +227,8 @@ interface BoardEditorProps {
   /** Called when the canvas shows the initial scene. */
   readonly onCanvasReady: () => void;
   readonly onBoardChange: (board: BoardRecord) => void;
+  /** Loads the board's stored draft onto a new canvas. */
+  readonly onReload: () => void;
   readonly onQuickSketch: () => void;
 }
 
@@ -237,6 +244,7 @@ function BoardEditor({
   flush,
   onCanvasReady,
   onBoardChange,
+  onReload,
   onQuickSketch,
 }: BoardEditorProps) {
   const theme = useThemeStore((state) => state.theme);
@@ -260,6 +268,13 @@ function BoardEditor({
   const [sheetsModule, setSheetsModule] = useState<SheetsModule>();
   /** Sheets on this board: the reconciler, the sheet list and the overlay (SHT-1 … SHT-6). */
   const [sheets, setSheets] = useState<SheetsController>();
+  const [revisionsModule, setRevisionsModule] = useState<RevisionsModule>();
+  /** Revisions of this board: issuing, the revision list and PDF export (REV-1 … REV-9). */
+  const [revisions, setRevisions] = useState<RevisionsController>();
+  /** The hash of the draft as this editor last stored it. Before that, the board's record has it. */
+  const [savedHash, setSavedHash] = useState<string>();
+  /** Set when the stored draft was replaced under this canvas, which must then not be saved. */
+  const abandoned = useRef(false);
   const roleNow = useRef(role);
   roleNow.current = role;
   /** The style last written to the settings, as far as this editor knows. */
@@ -315,6 +330,12 @@ function BoardEditor({
           },
           (error: unknown) => console.error("The sheet tools could not be loaded", error),
         );
+        import("@/features/revisions").then(
+          (module) => {
+            if (!cancelled) setRevisionsModule(module);
+          },
+          (error: unknown) => console.error("The revision tools could not be loaded", error),
+        );
       });
     });
     return () => {
@@ -355,6 +376,7 @@ function BoardEditor({
       saveAuthor: (name) => storage.settings.set("authorName", name),
       saveVariant: (stripVariant) =>
         storage.boards.update(boardId, { stripVariant }).then(onBoardChange),
+      loadRevisions: () => storage.revisions.listByBoard(boardId),
     };
   }, [storage, boardId, onBoardChange]);
   useEffect(() => {
@@ -364,6 +386,51 @@ function BoardEditor({
   const fitSheet = useCallback(() => {
     if (sheets && sheetsModule) sheetsModule.fitSheetAroundContent(sheets);
   }, [sheets, sheetsModule]);
+
+  useEffect(() => {
+    if (!canvas || !storage || !sheets || !revisionsModule) return;
+    const controller = revisionsModule.openRevisions({
+      boardId,
+      storage,
+      canvas,
+      sheets,
+      canWrite: () => roleNow.current === "editor",
+      flush: () => flush.current(),
+      fitSheet,
+      onBoardChange,
+      reloadDraft: () => {
+        abandoned.current = true;
+        onReload();
+      },
+      openBoard: (id) => navigate(`/b/${id}`),
+    });
+    setRevisions(controller);
+    return () => {
+      controller.dispose();
+      setRevisions(undefined);
+    };
+  }, [
+    canvas,
+    storage,
+    sheets,
+    revisionsModule,
+    boardId,
+    flush,
+    fitSheet,
+    onBoardChange,
+    onReload,
+    navigate,
+  ]);
+
+  // The sheet list and the revision list share a place on the screen: one at a time.
+  const toggleSheets = useCallback(() => {
+    revisions?.closePanel();
+    sheets?.togglePanel();
+  }, [sheets, revisions]);
+  const toggleRevisions = useCallback(() => {
+    sheets?.closePanel();
+    revisions?.togglePanel();
+  }, [sheets, revisions]);
 
   // Autosave (ARCHITECTURE §5.3). A layout effect, because its clean-up must take the last
   // snapshot before the canvas underneath unmounts and its scene is gone.
@@ -387,8 +454,11 @@ function BoardEditor({
     const autosaver = createAutosaver({
       debounceMs: AUTOSAVE_DEBOUNCE_MS,
       save: async () => {
+        // The stored draft was replaced by a revision (REV-8): this canvas shows the old one.
+        if (abandoned.current) return;
         const outcome = await saveDraft();
         if (outcome.kind !== "saved") return;
+        setSavedHash(outcome.draftHash);
         setSaveStatus("saved");
         setSaveCount((count) => count + 1);
         // The style can also be changed in Excalidraw's own panel; either way it is remembered.
@@ -494,7 +564,20 @@ function BoardEditor({
           { id: "fit-sheet", label: "Fit a sheet around my content", onSelect: fitSheet },
         );
       }
-      items.push({ id: "sheets", label: "Sheets", onSelect: sheets.togglePanel });
+      items.push({ id: "sheets", label: "Sheets", onSelect: toggleSheets });
+    }
+    if (revisions) {
+      if (!readOnly) {
+        items.push({
+          id: "issue-revision",
+          label: "Issue revision…",
+          onSelect: () => void revisions.startIssue(),
+        });
+      }
+      items.push(
+        { id: "revisions", label: "Revisions", onSelect: toggleRevisions },
+        { id: "export-pdf", label: "Export PDF", onSelect: () => void revisions.exportCurrent() },
+      );
     }
     if (!readOnly) {
       items.push(
@@ -523,6 +606,9 @@ function BoardEditor({
     toggleTheme,
     sheets,
     fitSheet,
+    revisions,
+    toggleSheets,
+    toggleRevisions,
   ]);
 
   return (
@@ -545,7 +631,8 @@ function BoardEditor({
               onRename={startRenaming}
               onToggleStyle={toggleStyle}
               onAddSheet={sheets?.startPlacing}
-              onToggleSheets={sheets?.togglePanel}
+              onToggleSheets={sheets && toggleSheets}
+              onToggleRevisions={revisions && toggleRevisions}
             />
           )
         }
@@ -585,6 +672,15 @@ function BoardEditor({
       ) : null}
       {sheets && sheetsModule ? (
         <sheetsModule.SheetsUi controller={sheets} readOnly={readOnly} />
+      ) : null}
+      {revisions && revisionsModule ? (
+        <revisionsModule.RevisionsUi
+          controller={revisions}
+          boardId={boardId}
+          draftHash={savedHash ?? board?.draftHash}
+          issuedHash={board?.issuedHash}
+          readOnly={readOnly}
+        />
       ) : null}
       {renaming && board !== undefined && DetailsDialog ? (
         <DetailsDialog

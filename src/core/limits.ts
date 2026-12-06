@@ -173,3 +173,9 @@ export const PDF_PREVIEW_MAX_WIDTH_PX = 1100;
 
 /** "Show on canvas" brings a crossing element into view at this share of the view (SHT-6). */
 export const CROSSING_VIEW_FILL = 0.5;
+
+/**
+ * How long issuing a revision waits for the font of a title strip's text before it gives up
+ * (ARCHITECTURE §7.3, step 3). The fonts are bundled, so this only passes on a broken install.
+ */
+export const STRIP_TEXT_WAIT_MS = 5_000;

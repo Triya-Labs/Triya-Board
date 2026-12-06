@@ -8,7 +8,7 @@ import {
   NotLatestRevisionError,
   RestoreBlockedError,
   RevisionNotFoundError,
-} from "./errors";
+} from "./revisionErrors";
 import type { TestStorage } from "./testSupport";
 import {
   failWritesTo,

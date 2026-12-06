@@ -12,6 +12,8 @@ export interface DialogProps {
   readonly onCancel: () => void;
   /** The fields, the text, and the buttons (in a `tb-dialog__actions` row). */
   readonly children: ReactNode;
+  /** Takes the width of the window, for a dialog that shows a document. */
+  readonly wide?: boolean;
 }
 
 /**
@@ -22,7 +24,7 @@ export interface DialogProps {
  * The element marked `data-autofocus` gets the keyboard when the dialog opens; a text field is
  * selected, ready to be typed over.
  */
-export function Dialog({ heading, testId, onSubmit, onCancel, children }: DialogProps) {
+export function Dialog({ heading, testId, onSubmit, onCancel, children, wide }: DialogProps) {
   const headingId = useId();
   const form = useRef<HTMLFormElement>(null);
 
@@ -43,7 +45,7 @@ export function Dialog({ heading, testId, onSubmit, onCancel, children }: Dialog
     <div className="tb-dialog-backdrop">
       <form
         ref={form}
-        className="tb-dialog"
+        className={wide ? "tb-dialog tb-dialog--wide" : "tb-dialog"}
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}

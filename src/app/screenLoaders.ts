@@ -8,3 +8,4 @@
  */
 export const loadHome = () => import("@/features/home");
 export const loadTrash = () => import("@/features/trash");
+export const loadRevisions = () => import("@/features/revisions");

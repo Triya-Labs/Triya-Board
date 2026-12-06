@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -171,6 +172,15 @@ export default defineConfig({
   ],
   resolve: {
     tsconfigPaths: true,
+    // jsPDF can turn HTML and SVG into PDF with these three, which it would fetch on demand.
+    // The app never asks for that, so they are left out of the build instead of being shipped
+    // and precached for nothing.
+    alias: Object.fromEntries(
+      ["html2canvas", "dompurify", "canvg"].map((name) => [
+        name,
+        fileURLToPath(new URL("./src/pdf/notBundled.ts", import.meta.url)),
+      ]),
+    ),
   },
   build: {
     target: "es2022",

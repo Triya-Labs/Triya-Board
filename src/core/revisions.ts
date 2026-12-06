@@ -156,11 +156,7 @@ export function normaliseLabel(label: string): string {
 
 /** A description as it is kept: trimmed, one line, not longer than the limit. */
 export function normaliseDescription(description: string): string {
-  return description
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, REVISION_DESCRIPTION_MAX_LENGTH)
-    .trim();
+  return description.replace(/\s+/g, " ").trim().slice(0, REVISION_DESCRIPTION_MAX_LENGTH).trim();
 }
 
 /**

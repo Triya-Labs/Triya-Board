@@ -64,7 +64,12 @@ describe("createDraftSaver", () => {
     expect((await storage.boards.get(board.id))?.updatedAt).toBe(board.updatedAt);
 
     state.elements = [rectangle("r")];
-    expect(await save()).toEqual({ kind: "saved", appState: { currentItemRoughness: 0 } });
+    expect(await save()).toEqual({
+      kind: "saved",
+      appState: { currentItemRoughness: 0 },
+      // The hash of what is stored now, for the draft banner (REV-9).
+      draftHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
     expect(onWriting).toHaveBeenCalledTimes(1);
     expect((await storage.drafts.get(board.id))?.elements).toEqual([rectangle("r")]);
 

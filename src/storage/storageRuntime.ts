@@ -16,6 +16,7 @@ import { DEFAULT_REVISION_SCHEME, isRevisionScheme, parseCustomLabels } from "@/
 import { DEFAULT_STRIP_VARIANT, isStripVariant } from "@/core/strip";
 import { DEFAULT_STYLE_MODE, isStyleMode, styleAppState } from "@/core/style";
 import { folderSubtree } from "@/core/tree";
+import { blobRecord, storedFile } from "./blobRecords";
 import {
   BoardNotFoundError,
   BuiltInProjectError,
@@ -26,7 +27,6 @@ import type { TriyaDatabase } from "./generations";
 import { CURRENT_GENERATION, GENERATIONS, openCurrentDatabase } from "./generations";
 import type { Migration } from "./migrate";
 import { deleteObsoleteGenerations, MIGRATIONS, resolveGeneration } from "./migrate";
-import { blobRecord, storedFile } from "./blobRecords";
 import { createRevisionsRepository } from "./revisionsRuntime";
 import { createTrashEntryWriter, createTrashRepository } from "./trashRuntime";
 import type {
