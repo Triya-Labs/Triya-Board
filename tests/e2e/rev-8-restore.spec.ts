@@ -21,6 +21,18 @@ import { stripFields } from "./strip.ts";
 const ellipses = async (page: Page) =>
   (await drawnTypes(page)).filter((type) => type === "ellipse").length;
 
+/**
+ * The ellipses on the canvas once a restore shows. A restore puts up a new canvas, and for a
+ * moment there is none to read: that moment is "not yet" (null), not a failure.
+ */
+async function ellipsesShown(page: Page): Promise<number | null> {
+  return page.evaluate(() => {
+    const canvas = window.__triyaCanvas;
+    if (!canvas) return null;
+    return canvas.getElements().filter((element) => element.type === "ellipse").length;
+  });
+}
+
 /** The elements of the open board's stored draft that a person drew, by type. */
 async function storedEllipses(page: Page, boardId: string): Promise<number> {
   const draft = (await storedRows(page, "drafts")).find((row) => row.boardId === boardId);
@@ -51,7 +63,7 @@ test.describe("REV-8: the two ways of going back to a revision", () => {
     await expect(dialog).toHaveCount(0);
 
     // The canvas shows the board as it was at Rev A.
-    await expect.poll(() => ellipses(page)).toBe(0);
+    await expect.poll(() => ellipsesShown(page)).toBe(0);
     await waitForCanvas(page);
     await waitForRevisions(page);
     expect(await drawnTypes(page)).toEqual(["rectangle", "frame"]);
@@ -108,7 +120,7 @@ test.describe("REV-8: the two ways of going back to a revision", () => {
     await openRevisionList(page);
     await revisionAction(page, "A", "restore");
     await press(page, page.getByTestId("restore-dialog").getByTestId("confirm-ok"));
-    await expect.poll(() => ellipses(page)).toBe(0);
+    await expect.poll(() => ellipsesShown(page)).toBe(0);
     await waitForCanvas(page);
 
     // The board stays open here. In a second window the Trash will not restore over it: this
