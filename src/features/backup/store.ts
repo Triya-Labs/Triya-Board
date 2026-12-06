@@ -3,6 +3,9 @@ import type { StorageReading } from "@/core/backup";
 import type { ExportScope, ImportedExport, ImportSummary } from "@/core/dataFormat";
 import { exportFileName, ImportError, summariseImport } from "@/core/dataFormat";
 import { MAX_IMPORT_FILE_BYTES } from "@/core/limits";
+import type { MirrorLink, MirrorState } from "@/core/mirror";
+import { mirrorState } from "@/core/mirror";
+import type { FolderHandle, MirrorRuntimeState } from "@/mirror";
 import type { BackupReport, Storage } from "@/storage";
 import { openStorage, readStorage } from "@/storage";
 import { BOARDS_CHANGED_EVENT } from "@/ui/appEvents";
@@ -41,31 +44,234 @@ interface BackupState {
   readonly reminderSeen: boolean;
   /** Set while an import is being written. */
   readonly importing: boolean;
+  /** The folder mirror (STO-2): linked or not, and how it is doing. */
+  readonly mirror: MirrorState;
+  /** The linked folder, kept here so that a tap can ask for access at once. */
+  readonly mirrorLink?: MirrorLink;
+  /** This window's part in writing the mirror, once the mirror code is loaded. */
+  readonly mirrorRuntime?: MirrorRuntimeState;
 }
 
 export const useBackup = create<BackupState>(() => ({
   reminder: false,
   reminderSeen: false,
   importing: false,
+  mirror: { kind: "off" },
 }));
 
 const set = (changes: Partial<BackupState>) => useBackup.setState(changes);
 
-/** Reads the backup status and the storage estimate again. */
+/** Reads the backup status, the mirror's and the storage estimate again. */
 export async function refreshBackup(storage?: Storage): Promise<void> {
   try {
     const opened = storage ?? (await openStorage());
-    const [report, reading] = await Promise.all([opened.backup.report(), readStorage()]);
+    const [report, reading, link, mirrorStatus] = await Promise.all([
+      opened.backup.report(),
+      readStorage(),
+      opened.settings.get("mirror"),
+      opened.settings.get("mirrorStatus"),
+    ]);
     const { reminderSeen, reminder } = useBackup.getState();
+    const linked = link && mirrorAvailable() ? link : undefined;
     set({
       report,
       reading,
       reminder: reminder || (report.reminderDue && !reminderSeen),
       reminderSeen: reminderSeen || report.reminderDue,
+      mirror: mirrorState(linked, mirrorStatus),
+      mirrorLink: linked,
     });
+    // Every window of the app takes part once a folder is linked; one of them writes.
+    if (linked) void loadMirror(opened).catch(() => undefined);
   } catch (error) {
     console.error("The backup status could not be read", error);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The folder mirror (STO-2)
+// ---------------------------------------------------------------------------------------------
+
+interface DirectoryPickerOptions {
+  readonly id?: string;
+  readonly mode?: "read" | "readwrite";
+  readonly startIn?: string;
+}
+
+type DirectoryPicker = (options?: DirectoryPickerOptions) => Promise<FolderHandle>;
+
+const directoryPicker = (): DirectoryPicker | undefined => {
+  if (typeof window === "undefined") return undefined;
+  const picker = (window as Window & { showDirectoryPicker?: unknown }).showDirectoryPicker;
+  return typeof picker === "function" ? (picker.bind(window) as DirectoryPicker) : undefined;
+};
+
+/** The mirror is offered only where folders can be picked: Chrome and Edge. */
+export const mirrorAvailable = (): boolean => directoryPicker() !== undefined;
+
+let mirrorModule: Promise<typeof import("@/mirror")> | undefined;
+
+/** Loads the mirror's code and starts this window's part in it, once. */
+function loadMirror(storage: Storage): Promise<typeof import("@/mirror")> {
+  if (!mirrorModule) {
+    const loading = import("@/mirror").then((mirror) => {
+      mirror.startMirrorRunner({
+        storage,
+        appVersion: __APP_VERSION__,
+        onState: (state) => set({ mirrorRuntime: state }),
+        onStatusChanged: () => void refreshBackup(storage),
+      });
+      return mirror;
+    });
+    mirrorModule = loading;
+    loading.catch((error: unknown) => {
+      console.error("The mirror could not be started", error);
+      if (mirrorModule === loading) mirrorModule = undefined;
+    });
+  }
+  return mirrorModule;
+}
+
+const isAbort = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  (error as { readonly name?: unknown }).name === "AbortError";
+
+/**
+ * Links a folder for the mirror (STO-2). Call it straight from a tap or click: the folder
+ * picker needs the gesture. The app writes into a "Triya Board" folder inside the one chosen.
+ */
+export function linkMirrorFolder(): void {
+  const picker = directoryPicker();
+  if (!picker) return;
+  const picking = picker({ id: "triya-mirror", mode: "readwrite", startIn: "documents" });
+  void (async () => {
+    let handle: FolderHandle;
+    try {
+      handle = await picking;
+    } catch (error) {
+      if (isAbort(error)) return;
+      console.error("The folder picker failed", error);
+      showNotice(
+        "error",
+        "This browser did not allow access to a folder, so there is no mirror. Everything else works as before.",
+      );
+      return;
+    }
+    try {
+      const storage = await openStorage();
+      const link: MirrorLink = {
+        id: crypto.randomUUID(),
+        handle,
+        folderName: handle.name,
+        linkedAt: Date.now(),
+      };
+      await storage.settings.set("mirror", link);
+      await storage.settings.set("mirrorStatus", {
+        linkId: link.id,
+        lastWriteAt: null,
+        problem: null,
+      });
+      await refreshBackup(storage);
+      (await loadMirror(storage)).kickMirror();
+      showNotice(
+        "info",
+        `Linked “${handle.name}”. A copy of everything is being written to the “Triya Board” folder in it, and kept up to date.`,
+      );
+    } catch (error) {
+      console.error("The folder could not be linked", error);
+      showNotice("error", "The folder could not be linked. Try again.");
+    }
+  })();
+}
+
+/** Stops mirroring. The folder and everything in it are left as they are. */
+export async function unlinkMirrorFolder(): Promise<void> {
+  try {
+    const storage = await openStorage();
+    await storage.settings.set("mirror", null);
+    await storage.settings.set("mirrorStatus", null);
+    // A run that is under way stops between files.
+    if (mirrorModule) (await mirrorModule).kickMirror();
+    await refreshBackup(storage);
+    showNotice("info", "The folder is no longer mirrored. Everything in it was left as it is.");
+  } catch (error) {
+    console.error("The folder could not be unlinked", error);
+    showNotice("error", "The folder could not be unlinked. Try again.");
+  }
+}
+
+/**
+ * Asks the browser for access to the linked folder again, after a restart took it away. Call it
+ * straight from a tap or click: the question needs the gesture.
+ */
+export function resumeMirror(): void {
+  const link = useBackup.getState().mirrorLink;
+  if (!link) return;
+  const handle = link.handle as FolderHandle;
+  const asking =
+    typeof handle.requestPermission === "function"
+      ? handle.requestPermission({ mode: "readwrite" })
+      : Promise.resolve("granted" as const);
+  void (async () => {
+    try {
+      const answer = await asking;
+      if (answer !== "granted") {
+        showNotice("error", "Access to the folder was not given. The mirror stays paused.");
+        return;
+      }
+      const storage = await openStorage();
+      (await loadMirror(storage)).kickMirror();
+    } catch (error) {
+      console.error("Access to the folder could not be asked for", error);
+      showNotice("error", "Access to the folder could not be asked for. Link it again.");
+    }
+  })();
+}
+
+/**
+ * Imports a folder in the open format, such as a mirror (EXP-3, STO-2). Call it straight from a
+ * tap or click: the folder picker needs the gesture.
+ */
+export function readImportFolder(): void {
+  const picker = directoryPicker();
+  if (!picker) return;
+  const picking = picker({ id: "triya-import", mode: "read" });
+  set({ dialog: undefined });
+  void (async () => {
+    let folder: FolderHandle;
+    try {
+      folder = await picking;
+    } catch (error) {
+      if (!isAbort(error)) console.error("The folder picker failed", error);
+      return;
+    }
+    try {
+      const format = await import("@/format");
+      const imported = await format.readExportFolder(
+        folder as unknown as import("@/format").ReadableDirectory,
+      );
+      set({
+        dialog: {
+          kind: "import-preview",
+          fileName: folder.name,
+          imported,
+          summary: summariseImport(imported),
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof ImportError)) console.error("The folder could not be read", error);
+      set({
+        dialog: {
+          kind: "import-error",
+          message:
+            error instanceof ImportError
+              ? error.message
+              : "The folder could not be read. Nothing was imported.",
+        },
+      });
+    }
+  })();
 }
 
 export function openBackupDialog(): void {

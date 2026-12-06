@@ -71,7 +71,8 @@ export interface ExportOutcome {
 /** Lets the page breathe between boards: a large export must not freeze the screen. */
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-async function drawingText(source: ExportSource, scene: SourceScene): Promise<string> {
+/** A drawing as a standard `.excalidraw` file, its pictures embedded (EXP-4). */
+export async function drawingText(source: ExportSource, scene: SourceScene): Promise<string> {
   const files: FileToEmbed[] = (await source.files(scene.fileIds)).map((file) => ({
     id: file.id,
     mimeType: file.mimeType,

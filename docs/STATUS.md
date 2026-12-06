@@ -21,7 +21,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 6 | [PDF export](phases/phase-06-pdf-export.md) | done | [#14](https://github.com/Triya-Labs/Triya-Board/pull/14) | 2026-12-06 |
 | 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | done | [#15](https://github.com/Triya-Labs/Triya-Board/pull/15) | 2026-12-06 |
 | 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | done | [#16](https://github.com/Triya-Labs/Triya-Board/pull/16) | 2026-12-06 |
-| 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | not started | | |
+| 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | in progress | | |
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | not started | | |
 | 11 | [Library](phases/phase-11-library.md) | not started | | |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | not started | | |

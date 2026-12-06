@@ -292,3 +292,21 @@ export const EXPORT_DOWNLOAD_GATHER_BYTES = 16 * 1024 * 1024;
 
 /** The largest zip the app will try to import (EXP-3). It is read into memory whole. */
 export const MAX_IMPORT_FILE_BYTES = 1024 * 1024 * 1024;
+
+/**
+ * The folder mirror (STO-2, ARCHITECTURE §10.3). A change is written to the mirror this long after
+ * the last save that came in, so a burst of saves is one write.
+ */
+export const MIRROR_DEBOUNCE_MS = 2_000;
+/**
+ * The window that runs the mirror also looks for changes this often, in case a change was made
+ * where it could not hear of it (another window whose message was lost).
+ */
+export const MIRROR_SAFETY_INTERVAL_MS = 60_000;
+/** While the mirror is written, its bookkeeping file is saved at least this often. */
+export const MIRROR_MANIFEST_SAVE_MS = 2_000;
+/**
+ * Changes no older than this, with a mirror linked and working, are shown as "being mirrored"
+ * rather than "not backed up": the mirror is on its way.
+ */
+export const MIRROR_CATCH_UP_MS = 2 * 60_000;
