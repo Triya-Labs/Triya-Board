@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { boardPath } from "./canvas.ts";
+import { boardPath, dragPointer } from "./canvas.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import { skipAuthorPrompt } from "./strip.ts";
@@ -290,11 +290,7 @@ export async function dragInDrawing(
 ): Promise<void> {
   const start = await onScreen(page, from);
   const end = await onScreen(page, to);
-  await page.mouse.move(start.x + nudge.x, start.y + nudge.y);
-  await page.mouse.down();
-  await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2, { steps: 5 });
-  await page.mouse.move(end.x, end.y, { steps: 5 });
-  await page.mouse.up();
+  await dragPointer(page, { x: start.x + nudge.x, y: start.y + nudge.y }, end, 5);
 }
 
 /** Clicks a place in the drawing. */

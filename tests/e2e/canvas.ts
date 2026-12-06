@@ -147,6 +147,32 @@ export async function selectTool(page: Page, tool: ToolName): Promise<void> {
 }
 
 /**
+ * Drags the pointer from one place on the screen to another, in steps, as a hand does.
+ *
+ * Excalidraw takes pointer moves once per screen frame, and of the moves that reach it within
+ * one frame it uses the first. Playwright can send all of a drag's moves within one frame of a
+ * busy browser; when that frame is drawn just before the pointer is let go, the drag ends one
+ * step after its start. A hand is still moving in the frame in which it lets go. So the last
+ * move is sent in a frame of its own, and the pointer is let go on that.
+ */
+export async function dragPointer(
+  page: Page,
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  steps = 4,
+): Promise<void> {
+  const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  const near = { x: mid.x + (end.x - mid.x) * 0.9, y: mid.y + (end.y - mid.y) * 0.9 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(mid.x, mid.y, { steps });
+  await page.mouse.move(near.x, near.y, { steps });
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  await page.mouse.move(end.x, end.y);
+  await page.mouse.up();
+}
+
+/**
  * Drags on the real canvas with pointer events, from one point to another. Coordinates are
  * fractions of the canvas size, so the same test works on every viewport.
  */
@@ -161,13 +187,7 @@ export async function dragOnCanvas(
     x: box.x + box.width * p.x,
     y: box.y + box.height * p.y,
   });
-  const start = at(from);
-  const end = at(to);
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2, { steps: 4 });
-  await page.mouse.move(end.x, end.y, { steps: 4 });
-  await page.mouse.up();
+  await dragPointer(page, at(from), at(to));
 }
 
 /**
