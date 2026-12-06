@@ -179,3 +179,19 @@ export const CROSSING_VIEW_FILL = 0.5;
  * (ARCHITECTURE §7.3, step 3). The fonts are bundled, so this only passes on a broken install.
  */
 export const STRIP_TEXT_WAIT_MS = 5_000;
+
+/**
+ * How far the width of a line of text as the font's own tables give it may be from the width
+ * the canvas measures, in scene units, for the PDF to draw the line as text glyph by glyph
+ * (ARCHITECTURE §8.1). They agree to a thousandth when the canvas drew with the bundled font;
+ * a line that is further off was drawn in some other way, and is put into the PDF as a picture
+ * with its text laid under it.
+ */
+export const PDF_TEXT_WIDTH_TOLERANCE = 0.05;
+
+/**
+ * The picture of a single element that cannot be matched as vector shapes reaches this many
+ * scene units beyond the element's own box, for what is drawn outside it: the width of a
+ * stroke, an arrowhead, the wobble of a hand-drawn line.
+ */
+export const PDF_RASTER_ELEMENT_MARGIN = 24;

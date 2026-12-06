@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { BoardRecord, StoredElement, StoredFile } from "@/core/model";
 import type { SceneElement } from "@/core/sheets";
 import type { CanvasApi } from "@/excalidraw";
-import { recordingRasteriser, shape, sheet } from "@/pdf/testSupport";
+import { buildPdf } from "@/pdf/document";
+import { fakeCanvas, shape, sheet, text } from "@/pdf/testSupport";
 import type { TestStorage } from "@/storage/testSupport";
 import { openTestStorage } from "@/storage/testSupport";
 import type { FileToSave, RevisionsControllerOptions } from "./controller";
@@ -25,14 +26,8 @@ const DRAWING: readonly SceneElement[] = [
 /** What a title strip's revision field would be: enough to tell the frozen board apart. */
 const stripField = (label: string) =>
   ({
-    id: "s1:strip:field:revision",
-    type: "text",
-    x: 900,
-    y: 700,
-    width: 20,
-    height: 10,
+    ...text("s1:strip:field:revision", 900, 700, label, { fontSize: 10 }),
     frameId: "s1",
-    text: label,
     customData: { triya: { v: 1, kind: "titleStrip", sheetId: "s1", part: "field:revision" } },
   }) as SceneElement;
 
@@ -56,7 +51,8 @@ async function start(options: Options = {}) {
     selected: [] as string[],
     shown: [] as string[],
   };
-  const { rasterise, requests } = recordingRasteriser();
+  // The canvas as the PDF engine sees it, stood in for: there is no browser here.
+  const printing = fakeCanvas();
   const canvas = {
     getElements: () => canvasState.elements,
     snapshotScene: () => ({
@@ -72,7 +68,7 @@ async function start(options: Options = {}) {
         blob: new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }),
         mimeType: "image/png",
       })),
-    renderSheetImage: rasterise,
+    printTools: () => printing.tools,
     selectElements: (ids: readonly string[]) => {
       canvasState.selected = [...ids];
     },
@@ -92,6 +88,11 @@ async function start(options: Options = {}) {
     strips: [] as string[][],
   };
   const host: RevisionsControllerOptions = {
+    // The real engine, with the stand-in for the one part that needs a browser.
+    loadEngine: async () => ({
+      ...(await import("@/pdf/document")),
+      buildPdf: (request) => buildPdf(request, printing.options),
+    }),
     boardId: board.id,
     storage,
     canvas,
@@ -129,7 +130,7 @@ async function start(options: Options = {}) {
   const controller = createRevisionsController(host);
   // The list is read when the controller starts.
   await expect.poll(() => controller.getState().revisions).toBeDefined();
-  return { ...test, board, controller, canvasState, calls, requests };
+  return { ...test, board, controller, canvasState, calls, printing };
 }
 
 type Started = Awaited<ReturnType<typeof start>>;
@@ -218,7 +219,7 @@ describe("the preview (REV-2, ARCHITECTURE §7.3)", () => {
       kind: "issue",
       problem: "Give the revision a date.",
     });
-    expect(started.requests).toEqual([]);
+    expect(started.printing.vectorised).toEqual([]);
   });
 
   it("refuses a label the board already has, whatever its case", async () => {
@@ -258,10 +259,9 @@ describe("the preview (REV-2, ARCHITECTURE §7.3)", () => {
     // One page for the one sheet, with what is on the sheet and not the scratch beside it.
     expect(prepared.pdf.fileName).toBe("Rev B Inlet manifold.pdf");
     expect(prepared.pages).toMatchObject([{ sheetId: "s1", number: 1, paper: "A4 landscape" }]);
-    expect(started.requests).toHaveLength(1);
-    expect(started.requests[0]?.elements.map((element) => element.id)).toEqual([
-      "on-sheet",
-      "s1:strip:field:revision",
+    expect(prepared.pdf.pages[0]?.drawn).toEqual([
+      { elementId: "on-sheet", type: "rectangle", emitter: "vector" },
+      { elementId: "s1:strip:field:revision", type: "text", emitter: "text" },
     ]);
     const facts = await pdfFacts(prepared.pdf.bytes);
     expect(facts).toMatchObject({ pages: 1, title: "Rev B Inlet manifold" });
@@ -328,7 +328,7 @@ describe("confirming (REV-1, REV-4)", () => {
       seq: 1,
       date: "2026-12-06",
       description: "For review",
-      pdfEngine: "raster-1",
+      pdfEngine: "vector-1",
       pdfFileName: "Rev A Inlet manifold.pdf",
     });
     const board = await started.storage.boards.get(started.board.id);

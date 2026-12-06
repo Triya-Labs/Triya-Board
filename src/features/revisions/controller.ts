@@ -324,7 +324,7 @@ export function createRevisionsController(
           elements,
           identity: { title: board.title, number: board.number, revision: details.label },
           draft: false,
-          rasterise: canvas.renderSheetImage,
+          tools: canvas.printTools(),
         });
         update({
           dialog: {
@@ -435,7 +435,7 @@ export function createRevisionsController(
             },
             // Not issued, or changed since: the pages say so (REV-9).
             draft: true,
-            rasterise: canvas.renderSheetImage,
+            tools: canvas.printTools(),
           });
           options.saveFile({ bytes: pdf.bytes, fileName: pdf.fileName });
         } catch (error) {

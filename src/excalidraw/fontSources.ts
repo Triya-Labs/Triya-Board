@@ -54,3 +54,8 @@ export function keepOwnOriginSources(source: string, origin: string): string {
   const kept = entries.filter((entry) => isOwnOrigin(entry, origin));
   return kept.length > 0 ? kept.join(", ") : source;
 }
+
+/** A font face made through the guard: it remembers the source it was declared with. */
+export interface DeclaredFontFace {
+  readonly ownSource: string | undefined;
+}

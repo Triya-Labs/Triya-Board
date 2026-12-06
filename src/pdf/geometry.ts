@@ -47,8 +47,8 @@ export function crossingOnPage(
 }
 
 /**
- * The size in pixels of the picture of a sheet: 300 dots per inch on paper, and never more
- * pixels than the largest canvas a tablet draws. The shape of the paper is kept.
+ * The size in pixels of a picture that is this large on paper, in points: 300 dots per inch,
+ * and never more pixels than the largest canvas a tablet draws. The shape is kept.
  */
 export function rasterPixelSize(
   paper: Size,

@@ -4,10 +4,13 @@ import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model"
 import type { SceneElement } from "@/core/sheets";
 import type { StyleMode } from "@/core/style";
 import { styleAppState } from "@/core/style";
+import type { PrintTools } from "@/pdf";
 import type { SceneTools } from "./applyElements";
 import { mergeScene } from "./applyElements";
 import type { CanvasFile } from "./files";
 import { canvasFileToStoredFile } from "./files";
+import type { PrintRuntime } from "./printTools";
+import { createPrintTools } from "./printTools";
 import type { MeasuredText, TextMeasurer } from "./textMeasurer";
 import type { AppState, BinaryFiles, NonDeletedExcalidrawElement } from "./types";
 
@@ -110,6 +113,11 @@ export interface CanvasApi {
   renderSheetImage(request: SheetPicture): Promise<SheetPictureResult>;
   /** Selects these elements, and nothing else. Ids that are not on the canvas are ignored. */
   selectElements(ids: readonly string[]): void;
+  /**
+   * Everything the PDF engine asks the canvas for (ARCHITECTURE §8.1): pictures and vector
+   * drawings of elements as they print, the canvas's fonts, and the pictures on the board.
+   */
+  printTools(): PrintTools;
 }
 
 /** What `renderSheetImage` is asked for. */
@@ -123,10 +131,17 @@ export interface SheetPicture {
   readonly height: number;
   /** JPEG quality, 0 to 1. */
   readonly quality: number;
+  /** The kind of picture. JPEG unless said otherwise. */
+  readonly format?: "jpeg" | "png";
+  /**
+   * False leaves out the white paper, so the picture is see-through where nothing is drawn.
+   * Only a PNG can be.
+   */
+  readonly background?: boolean;
 }
 
 export interface SheetPictureResult {
-  /** JPEG bytes. */
+  /** JPEG or PNG bytes, as asked for. */
   readonly bytes: Uint8Array;
   readonly width: number;
   readonly height: number;
@@ -140,6 +155,8 @@ export interface CanvasTools extends SceneTools {
   readonly text: TextMeasurer;
   /** Draws elements inside a frame onto a new canvas of the asked size, light on white. */
   readonly drawSheet: (request: SheetPicture, files: BinaryFiles) => Promise<HTMLCanvasElement>;
+  /** What the print tools are made of. */
+  readonly print: PrintRuntime;
 }
 
 const NO_TOOLS: CanvasTools = {
@@ -158,6 +175,18 @@ const NO_TOOLS: CanvasTools = {
   },
   drawSheet: () => {
     throw new Error("The canvas was created without scene tools");
+  },
+  print: {
+    exportSvg: () => {
+      throw new Error("The canvas was created without scene tools");
+    },
+    sampleText: () => {
+      throw new Error("The canvas was created without scene tools");
+    },
+    fonts: { forEach: () => undefined, load: () => Promise.resolve() },
+    measure: () => 0,
+    read: () => Promise.reject(new Error("The canvas was created without scene tools")),
+    origin: "",
   },
 };
 
@@ -179,7 +208,8 @@ export function createCanvasApi(
   isGone: () => boolean = () => false,
   tools: CanvasTools = NO_TOOLS,
 ): CanvasApi {
-  return {
+  let print: PrintTools | undefined;
+  const canvas: CanvasApi = {
     getElements: () => api.getSceneElements(),
     getAppState: () => api.getAppState(),
     getFiles: () => api.getFiles(),
@@ -264,7 +294,11 @@ export function createCanvasApi(
       if (isGone()) throw new Error("The canvas has left the screen");
       const drawn = await tools.drawSheet(request, api.getFiles());
       const blob = await new Promise<Blob | null>((resolve) => {
-        drawn.toBlob(resolve, "image/jpeg", request.quality);
+        drawn.toBlob(
+          resolve,
+          request.format === "png" ? "image/png" : "image/jpeg",
+          request.quality,
+        );
       });
       const { width, height } = drawn;
       // The picture is tens of megabytes of pixels; give them back at once.
@@ -272,6 +306,17 @@ export function createCanvasApi(
       drawn.height = 0;
       if (!blob) throw new Error("The sheet could not be drawn as a picture");
       return { bytes: new Uint8Array(await blob.arrayBuffer()), width, height };
+    },
+
+    printTools() {
+      print ??= createPrintTools(tools.print, {
+        renderSheetImage: (request) => canvas.renderSheetImage(request),
+        file(fileId) {
+          const file = isGone() ? undefined : api.getFiles()[fileId];
+          return file?.dataURL ? { mimeType: file.mimeType, dataURL: file.dataURL } : undefined;
+        },
+      });
+      return print;
     },
 
     selectElements(ids) {
@@ -296,4 +341,5 @@ export function createCanvasApi(
       });
     },
   };
+  return canvas;
 }

@@ -6,6 +6,9 @@ import type { ExcalidrawElement } from "./types";
 
 type Listener = (...args: unknown[]) => void;
 
+/** For tests that never print: the parts the print tools are made of, all absent. */
+const NO_PRINTING = {} as CanvasTools["print"];
+
 function fakeExcalidrawApi() {
   const changeListeners = new Set<Listener>();
   const pointerUpListeners = new Set<Listener>();
@@ -162,6 +165,7 @@ describe("createCanvasApi", () => {
       drawSheet: () => {
         throw new Error("not used here");
       },
+      print: NO_PRINTING,
     };
     const busyFlags = {
       isResizing: false,
@@ -357,5 +361,29 @@ describe("createCanvasApi", () => {
     const canvas = createCanvasApi(fake.api);
     canvas.selectElements(["a", "not-there"]);
     expect(updateScene).toHaveBeenCalledWith({ appState: { selectedElementIds: { a: true } } });
+  });
+
+  describe("what the PDF engine asks for", () => {
+    it("hands out the pictures the canvas holds, and nothing once it is gone", () => {
+      const fake = fakeExcalidrawApi();
+      const files = fake.api.getFiles() as unknown as Record<string, unknown>;
+      files.f1 = { id: "f1", mimeType: "image/png", dataURL: "data:image/png;base64,AAAA" };
+      files.loading = { id: "loading", mimeType: "image/png" };
+      let gone = false;
+      const print = createCanvasApi(fake.api, () => gone).printTools();
+      expect(print.image("f1")).toEqual({
+        mimeType: "image/png",
+        dataURL: "data:image/png;base64,AAAA",
+      });
+      expect(print.image("loading")).toBeUndefined();
+      expect(print.image("unknown")).toBeUndefined();
+      gone = true;
+      expect(print.image("f1")).toBeUndefined();
+    });
+
+    it("gives the same tools every time, so what they have learnt is kept", () => {
+      const canvas = createCanvasApi(fakeExcalidrawApi().api);
+      expect(canvas.printTools()).toBe(canvas.printTools());
+    });
   });
 });

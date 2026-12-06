@@ -22,6 +22,7 @@
   "include": [
     "scripts",
     "tests",
+    "src/pdf/text/fontkit.d.ts",
     "config",
     "vite.config.ts",
     "bench/vite.config.ts",
