@@ -78,12 +78,13 @@ export function closeBackupDialog(): void {
 
 /** "Later": the reminder goes, and comes back in a day if there is still no backup. */
 export async function putReminderOff(): Promise<void> {
-  set({ reminder: false });
+  // Stored first, then hidden: a reload straight after "Later" must not bring it back.
   try {
     await (await openStorage()).backup.dismissReminder();
   } catch (error) {
     console.error("The reminder could not be put off", error);
   }
+  set({ reminder: false });
 }
 
 const offset = () => new Date().getTimezoneOffset();
