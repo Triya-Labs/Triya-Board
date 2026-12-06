@@ -40,6 +40,14 @@
   background: #ef8f00;
 }
 
+.tb-backup-status[data-mirror="paused"] .tb-backup-status__dot {
+  background: #ef8f00;
+}
+
+.tb-backup-status[data-mirror="problem"] .tb-backup-status__dot {
+  background: #c62828;
+}
+
 .tb-backup-status[data-state="loading"] .tb-backup-status__dot {
   background: var(--tb-border);
 }
@@ -203,4 +211,29 @@
   background: var(--tb-bg);
   box-shadow: var(--tb-shadow);
   color: var(--tb-text);
+}
+
+.tb-backup__mirror {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+}
+
+.tb-backup__mirror p {
+  margin: 0;
+}
+
+.tb-backup__mirror-heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tb-backup__mirror-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }

@@ -2,9 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 9 — Folder mirror. Each phase runs in its own session, started once the previous
-phase's PR has merged. Gates M1 and M2 are open for Shubham's hands-on check and do not hold
-Phase 9 up.
+**Next:** Phase 10 — Annotation tools. Each phase runs in its own session, started once the
+previous phase's PR has merged. Gates M1, M2 and M3 are open for Shubham's hands-on check and do
+not hold Phase 10 up.
 
 ## Phases
 
@@ -21,7 +21,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 6 | [PDF export](phases/phase-06-pdf-export.md) | done | [#14](https://github.com/Triya-Labs/Triya-Board/pull/14) | 2026-12-06 |
 | 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | done | [#15](https://github.com/Triya-Labs/Triya-Board/pull/15) | 2026-12-06 |
 | 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | done | [#16](https://github.com/Triya-Labs/Triya-Board/pull/16) | 2026-12-06 |
-| 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | not started | | |
+| 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | done | [#18](https://github.com/Triya-Labs/Triya-Board/pull/18) | 2026-12-06 |
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | not started | | |
 | 11 | [Library](phases/phase-11-library.md) | not started | | |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | not started | | |
@@ -38,7 +38,7 @@ checked it.
 | --- | --- | --- | --- | --- |
 | M1 | 2 | waiting | [#5](https://github.com/Triya-Labs/Triya-Board/issues/5) | |
 | M2 | 6 | waiting | [#13](https://github.com/Triya-Labs/Triya-Board/issues/13) | |
-| M3 | 9 | not reached | | |
+| M3 | 9 | waiting | [#17](https://github.com/Triya-Labs/Triya-Board/issues/17) | |
 | M4 | 12 | not reached | | |
 
 ## Deploys
@@ -153,3 +153,15 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   (to a letter or two in portrait), showing "Sheet" as its icon only, and showing the backup
   status as a dot over a short storage bar. The bar needs a layout of its own for portrait. Phase
   12 owns the tablet layout. (Phase 5, Phase 8)
+- The folder mirror never reads the folder: a file someone deletes or changes there by hand is
+  put right only when its board next changes. Unlinking and linking the folder again does not
+  help either, because the bookkeeping file stays in the folder; deleting `.triya-mirror.json`
+  makes the next run write everything again. (Phase 9)
+- The mirror has been tried only on the browser's private file system, with the permission
+  answers played by the tests. The real folder picker, a browser restart and folders that a cloud
+  drive syncs are checked at gate M3. (Phase 9)
+- On Windows and macOS a board renamed by a change of capital letters only keeps its folder's old
+  spelling in the mirror; the file inside gets the new name. (Phase 9)
+- The mirror is written by one window of the app. When that window is a background tab, Chrome
+  slows its timers, so a change can take a little longer than the usual two seconds to reach the
+  folder. (Phase 9)

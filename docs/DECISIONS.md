@@ -897,3 +897,63 @@ Phase 8, STO-5. ARCHITECTURE §5.6 describes the result.
 - **The refusal is a dialog whose first button is "Empty Trash"**, which opens the Trash, then
   "Back up everything" and "Close". Emptying the Trash is the one step that frees space without
   losing anything the person still has in the app.
+
+### D-037 · 2026-12-06 · The folder mirror
+
+Phase 9, STO-2 and STO-3. ARCHITECTURE §10.3 describes the result.
+
+- **The mirror writes the same plan as the zip.** A run plans an export of everything
+  (`planExport`) and turns it into the list of files the folder should hold (`core/mirror.ts`).
+  The unit and end-to-end tests compare a first full mirror with a zip of everything, file for
+  file, so the two cannot drift.
+- **A bookkeeping file in the folder, `.triya-mirror.json`, says what was written.** Each file has
+  a key that stays while its subject lives (`draft:<board>`, `pdf:<revision>`, `project:<id>`), a
+  stamp that changes when its content may have (the board's last change and draft hash for a
+  draft, nothing ever for a revision, a hash of the text for `project.json`), and the SHA-256 of
+  what was written. A run makes only the files whose key, stamp or place changed, and writes one
+  only when its hash differs. It never lists or reads the folder, except a file it moves into
+  `_Trash`.
+- **Kept in the folder, not in the app's database**, so that linking the same folder again (after
+  a new browser profile, say) carries on from what is there, and the folder describes itself.
+- **Every step is recorded only once it has succeeded, and the bookkeeping is saved even when a
+  step fails.** Files are written with `createWritable`, which puts the new content in place only
+  when it is closed. A file that could not be removed, or one made for a write that failed, is
+  listed as stale and removed by a later run. A run that fails half-way therefore leaves the
+  bookkeeping true, and the next run repairs the folder.
+- **Deleting moves, emptying removes.** Files of a board, folder or project in the app's Trash go
+  to `Triya Board/_Trash/` under the path they had (a withdrawn revision on its own); a folder
+  already taken there gets ` (2)`. When the app's Trash no longer holds them, they are removed.
+  Restoring writes them back in place. Folders the mirror made are removed only when empty, so a
+  file someone put there keeps its folder.
+- **A change of case only** (`pump` to `Pump`) removes the old file before writing the new one:
+  on Windows and macOS they are the same file. The folder keeps its old spelling there.
+- **One window writes.** Every window of the app asks for the Web Lock `triya-mirror` and keeps
+  it until it closes; the holder runs the job. Changes are announced on a `BroadcastChannel`
+  (`triya-changes`) by the storage layer after every write that changes work, emptying the Trash
+  included, so the writing window hears of changes made in any window. It runs 2 s after the last
+  one, and every minute looks at the backup status in case it missed one.
+- **Nothing of it runs while a pointer is down.** A run waits for pointers to be let go before it
+  starts, and between files. Its code is loaded only once a folder is linked, after the canvas is
+  up. The start-up check with a mirror linked measured 1.01 against the same board without one.
+- **The status comes from the window that writes.** The link (`settings.mirror`: the directory
+  handle, the folder's name and a link id) and the writer's findings (`settings.mirrorStatus`:
+  last write, problem) are kept apart, so an unlink in one window cannot be undone by a run in
+  another. Permission is asked with `queryPermission` before every run: "prompt" is shown as
+  "Mirror paused — click to resume" and a click asks with `requestPermission`; "denied", a folder
+  that is gone and a failed write are shown as "Mirror problem", with the reason in the dialog.
+- **A finished run is a backup.** It records a full backup from the moment it started, so the
+  status says "Mirrored" and the reminder stays away while the mirror works. Changes less than two
+  minutes old show as "Mirroring…".
+- **Import from a folder** reads the folder into memory, as a zip is, and goes through the same
+  checks and preview. It takes the `Triya Board` folder, the folder that holds it, or any folder
+  with a `triya.json`, and leaves `_Trash` and the bookkeeping out.
+
+### D-038 · 2026-12-06 · An edit rewrites its project's project.json too
+
+Phase 9. The phase's "Done when" said an edit should change only the board's draft file and the
+bookkeeping. But `project.json` records each board's `updatedAt` (DATA-FORMAT.md, version 1,
+final), and an edit changes it, so the mirror must rewrite `project.json` to stay equal to a zip of
+everything, which is the first "Done when" item. The format ranks above the phase file
+(CLAUDE.md), so the phase file now says: the board's draft, its project's `project.json` and the
+bookkeeping, and no other board's files. The tests check exactly that list.
+

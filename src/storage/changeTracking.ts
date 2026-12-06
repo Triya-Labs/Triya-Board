@@ -1,3 +1,4 @@
+import { announceStoredChange } from "./changeSignal";
 import type { Storage } from "./types";
 
 /**
@@ -7,17 +8,29 @@ import type { Storage } from "./types";
  * Not noted: opening a board, settings, binaries on their own, emptying the Trash and expired
  * items going for good (none of them is in an export), and the blank board of the very first
  * launch, which is nobody's work yet.
+ *
+ * Every one of these writes, and emptying the Trash too, is also announced to the folder mirror
+ * (`changeSignal`), which keeps a copy of the Trash and must hear when it is emptied.
  */
 export function trackChanges(storage: Storage, note: () => Promise<void>): Storage {
   const noting =
     <A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
     async (...args: A): Promise<R> => {
       const result = await write(...args);
+      announceStoredChange();
       // The write is done whatever happens to the note; a lost note is found again from the
       // records themselves.
       await note().catch((error: unknown) => {
         console.error("A change could not be noted for the backup status", error);
       });
+      return result;
+    };
+
+  const announcing =
+    <A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      const result = await write(...args);
+      announceStoredChange();
       return result;
     };
 
@@ -54,6 +67,8 @@ export function trackChanges(storage: Storage, note: () => Promise<void>): Stora
     },
     trash: {
       ...trash,
+      empty: announcing(trash.empty),
+      purgeExpired: announcing(trash.purgeExpired),
       trashBoard: noting(trash.trashBoard),
       trashFolder: noting(trash.trashFolder),
       trashProject: noting(trash.trashProject),

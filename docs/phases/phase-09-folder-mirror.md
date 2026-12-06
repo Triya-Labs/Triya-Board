@@ -51,7 +51,8 @@ the Origin Private File System (`navigator.storage.getDirectory()`), which imple
 handle interface. The real picker is checked by hand at gate M3.
 
 - [ ] Unit/E2E (OPFS): a first full mirror equals the zip export of the same data, file for file.
-- [ ] E2E (OPFS): edit a board → only that board's draft file and manifest change.
+- [ ] E2E (OPFS): edit a board → only that board's draft file, its project's `project.json`
+      (which records the board's `updatedAt`, D-038) and the manifest change.
 - [ ] E2E (OPFS): issue a revision → its two files appear; a later edit does not touch them.
 - [ ] E2E (OPFS): rename and move a board → the mirror reflects it with no orphaned copies.
 - [ ] E2E (OPFS): delete a board → its folder is under `_Trash`; empty the app's Trash → it is gone.

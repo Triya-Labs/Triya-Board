@@ -1,4 +1,5 @@
 import type { BackupRecord } from "./backup";
+import type { MirrorLink, MirrorStatusRecord } from "./mirror";
 
 /**
  * The records Triya Board keeps in browser storage (ARCHITECTURE §5.2). These types describe
@@ -263,6 +264,10 @@ export interface SettingsMap {
   readonly lastInsertMode: "reference" | "background";
   /** When work was last backed up, and since when it has changes that are not (STO-3). */
   readonly backup: BackupRecord;
+  /** The folder the mirror writes to, or null once it was unlinked (STO-2). */
+  readonly mirror: MirrorLink | null;
+  /** What the window that writes the mirror last found: when it wrote, what went wrong. */
+  readonly mirrorStatus: MirrorStatusRecord | null;
 }
 
 export interface SettingRecord {

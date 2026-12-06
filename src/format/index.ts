@@ -4,8 +4,12 @@
  */
 import type { ImportedExport } from "@/core/dataFormat";
 import { readExport } from "@/core/dataFormat";
+import type { ReadableDirectory } from "./readFolder";
+import { readFolder } from "./readFolder";
 import { readZip } from "./readZip";
 
+export type { DirectoryHandleLike, DirectoryWriter } from "./directoryWriter";
+export { createDirectoryWriter } from "./directoryWriter";
 export type {
   ExportOptions,
   ExportOutcome,
@@ -14,6 +18,8 @@ export type {
   SourceScene,
 } from "./exportTree";
 export { storageSource, writeExport } from "./exportTree";
+export type { ReadableDirectory } from "./readFolder";
+export { readFolder } from "./readFolder";
 export { readZip } from "./readZip";
 export type { ByteSink, TreeWriter } from "./writer";
 export { createMemoryWriter, createZipWriter } from "./writer";
@@ -24,4 +30,12 @@ export { createMemoryWriter, createZipWriter } from "./writer";
  */
 export function readExportZip(bytes: Uint8Array): ImportedExport {
   return readExport(readZip(bytes));
+}
+
+/**
+ * Reads a folder in the open format, such as a mirror folder (STO-2), and checks all of it as an
+ * import of a zip is checked (EXP-3).
+ */
+export async function readExportFolder(folder: ReadableDirectory): Promise<ImportedExport> {
+  return readExport(await readFolder(folder));
 }

@@ -33,6 +33,25 @@ npm run e2e        end-to-end tests in Chromium and iPad WebKit, plus the start-
 
 `npm run e2e` needs the Playwright browsers once: `npx playwright install chromium webkit`.
 
+## Your data: backups, the folder mirror and restoring
+
+Everything you make lives in your browser's storage on this device. The backup status, always on
+screen, says whether it is backed up.
+
+- **Back up everything** (in the backup dialog) writes a zip of every project, board, revision and
+  PDF in an open format: real folders, standard `.excalidraw` files and the PDFs as they were
+  issued. See [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md).
+- **The folder mirror** (Chrome and Edge): link a folder once and the app keeps a copy of
+  everything in a `Triya Board` folder inside it, written a moment after each change. The copy has
+  the same layout as the zip. Boards you delete go to `Triya Board/_Trash` and leave it when the
+  app's Trash is emptied; nothing outside `Triya Board` is ever touched. The mirror is one-way: the
+  app never reads it back or syncs from it.
+- **Restoring.** In the backup dialog, "Import a zip…" takes a backup zip, and "Import a folder…"
+  (Chrome and Edge) takes a mirror folder: pick the `Triya Board` folder or the folder it is in.
+  Anywhere else, zip the `Triya Board` folder and import the zip. An import always adds copies; it
+  never merges with or overwrites what is on the device. `_Trash` and the mirror's bookkeeping file
+  `.triya-mirror.json` are left out.
+
 ## Build and self-host
 
 Triya Board is a static site. There is no server and no database.

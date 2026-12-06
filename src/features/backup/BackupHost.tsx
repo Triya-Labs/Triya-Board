@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { ageInWords, describeBackup, formatBytes } from "@/core/backup";
 import { STORAGE_STATUS_REFRESH_MS } from "@/core/limits";
+import type { MirrorState } from "@/core/mirror";
+import { describeMirrorProblem } from "@/core/mirror";
 import type { Storage } from "@/storage";
 import { Dialog } from "@/ui/Dialog";
 import { isInstalled, isIpad } from "@/ui/device";
@@ -9,10 +11,15 @@ import { closeStorageFull, useStorageFull } from "@/ui/storageFullStore";
 import {
   closeBackupDialog,
   confirmImport,
+  linkMirrorFolder,
+  mirrorAvailable,
   putReminderOff,
   readImportFile,
+  readImportFolder,
   refreshBackup,
+  resumeMirror,
   startExport,
+  unlinkMirrorFolder,
   useBackup,
 } from "./store";
 
@@ -53,6 +60,8 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
   const importing = useBackup((state) => state.importing);
   const report = useBackup((state) => state.report);
   const reading = useBackup((state) => state.reading);
+  const mirror = useBackup((state) => state.mirror);
+  const mirrorProgress = useBackup((state) => state.mirrorRuntime?.progress ?? null);
   const storageFull = useStorageFull((state) => state.message);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -80,6 +89,7 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
   const pickZip = () => picker.current?.click();
   const now = Date.now();
   const ipad = isIpad();
+  const canMirror = mirrorAvailable();
 
   return (
     <>
@@ -138,6 +148,7 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
               </p>
             ) : null}
           </div>
+          {canMirror ? <MirrorSection mirror={mirror} progress={mirrorProgress} /> : null}
           <div className="tb-dialog__actions tb-backup__actions">
             <button
               type="button"
@@ -155,6 +166,16 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
             >
               Import a zip…
             </button>
+            {canMirror ? (
+              <button
+                type="button"
+                className="tb-button"
+                data-testid="import-folder"
+                onClick={readImportFolder}
+              >
+                Import a folder…
+              </button>
+            ) : null}
             {board ? (
               <button
                 type="button"
@@ -229,7 +250,7 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
 
       {dialog?.kind === "import-error" ? (
         <Dialog
-          heading="This zip cannot be imported"
+          heading="This cannot be imported"
           testId="import-error"
           onSubmit={closeBackupDialog}
           onCancel={closeBackupDialog}
@@ -296,6 +317,91 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The folder mirror in the backup dialog (STO-2): link a folder, see when it was last written
+ * and what went wrong, resume, link again, unlink. Only where folders can be picked.
+ */
+function MirrorSection({
+  mirror,
+  progress,
+}: {
+  readonly mirror: MirrorState;
+  readonly progress: { readonly done: number; readonly total: number } | null;
+}) {
+  const lastWritten = (time: number | null) =>
+    time === null ? "Nothing has been written yet." : `Last written ${formatDate(time)}.`;
+  const unlink = (
+    <button
+      type="button"
+      className="tb-button tb-button--quiet"
+      data-testid="mirror-unlink"
+      onClick={() => void unlinkMirrorFolder()}
+    >
+      Unlink
+    </button>
+  );
+  return (
+    <section className="tb-backup__mirror" data-testid="mirror-section" data-mirror={mirror.kind}>
+      <h3 className="tb-backup__mirror-heading">Folder mirror</h3>
+      {mirror.kind === "off" ? (
+        <>
+          <p className="tb-backup__note">
+            Keep an up-to-date copy of everything in a folder on this computer, such as one your
+            cloud drive syncs. It is written in the same open format as a backup, after every
+            change. Triya Board never reads it back.
+          </p>
+          <div className="tb-backup__mirror-actions">
+            <button
+              type="button"
+              className="tb-button"
+              data-testid="mirror-link"
+              onClick={linkMirrorFolder}
+            >
+              Link a folder…
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p data-testid="mirror-text">
+            Mirroring to the “Triya Board” folder in “{mirror.folderName}”.{" "}
+            {progress
+              ? `Writing everything: ${progress.done} of ${progress.total} files.`
+              : lastWritten(mirror.lastWriteAt)}
+          </p>
+          {mirror.kind === "current" ? null : (
+            <p className="tb-backup__warning" data-testid="mirror-problem">
+              {describeMirrorProblem(mirror.kind === "paused" ? "paused" : mirror.problem)}
+            </p>
+          )}
+          <div className="tb-backup__mirror-actions">
+            {unlink}
+            {mirror.kind === "paused" ? (
+              <button
+                type="button"
+                className="tb-button tb-button--primary"
+                data-testid="mirror-resume"
+                onClick={resumeMirror}
+              >
+                Resume
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="tb-button"
+                data-testid="mirror-relink"
+                onClick={linkMirrorFolder}
+              >
+                {mirror.kind === "problem" ? "Link a folder again…" : "Choose another folder…"}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

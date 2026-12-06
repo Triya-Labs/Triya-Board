@@ -3,9 +3,11 @@ import type { Browser, BrowserContextOptions } from "@playwright/test";
 import { BENCH_SCENE_KEY } from "../../bench/sceneKey.ts";
 import { APP_URL, BENCH_URL } from "../../playwright.config.ts";
 import { MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW, PDF_BUILD_MAX_MS } from "../../src/core/limits.ts";
+import { backupStatus } from "./backup.ts";
 import { boardPath, dropFiles, waitForCanvas } from "./canvas.ts";
 import { EGRESS_MESSAGE, expect, test, watchEgress } from "./fixtures.ts";
 import { startAtHome, storedRows } from "./home.ts";
+import { linkMirror, withMirrorFolder } from "./mirror.ts";
 import { sheetBoard } from "./sheetBoard.ts";
 import { authorDialog, skipAuthorPrompt, waitForStoredStrips } from "./strip.ts";
 
@@ -280,6 +282,103 @@ test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more 
   });
 
   expect(ratio, summary).toBeLessThanOrEqual(MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW);
+});
+
+/**
+ * The same board with a folder mirror linked (Phase 9, STO-2). The mirror's code is fetched and
+ * its first run starts only after the board is on the canvas, and nothing of it runs while a
+ * pointer is down (tests/e2e/sto-2-mirror.spec.ts). Here the cost at start-up is measured: two
+ * browser contexts hold the same stored board, one with a mirror linked, and their reloads
+ * alternate. A linked folder cannot be carried into a fresh context, so these are warm reloads,
+ * compared with each other rather than with plain Excalidraw.
+ */
+test("PERF-1: with a folder mirror linked, the same board is on the canvas no more than 10 % later than without", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const board = sheetBoard(SHAPES);
+
+  const seed = async (mirror: boolean) => {
+    const context = await browser.newContext();
+    const guard = await watchEgress(context, new URL(APP_URL).origin);
+    if (mirror) await withMirrorFolder(context);
+    const page = await context.newPage();
+    await startAtHome(page);
+    await dropFiles(page, page.getByTestId("home"), [
+      {
+        name: "Three sheets.excalidraw",
+        mimeType: "application/json",
+        bytes: Buffer.from(board.json),
+      },
+    ]);
+    await waitForCanvas(page);
+    await expect(authorDialog(page)).toBeVisible();
+    await skipAuthorPrompt(page);
+    await waitForStoredStrips(page);
+    const count = await page.evaluate(() => window.__triyaCanvas?.getElements().length ?? 0);
+    if (mirror) await linkMirror(page);
+    await context.addInitScript((elements) => {
+      const look = () => {
+        if ((window.__triyaCanvas?.getElements().length ?? 0) >= elements) {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              window.__drawingShownAt = performance.now();
+            }),
+          );
+          return;
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, count);
+    const reload = async () => {
+      await page.reload();
+      await page.waitForFunction(() => window.__drawingShownAt !== undefined);
+      return page.evaluate(() => window.__drawingShownAt ?? Number.NaN);
+    };
+    return { context, guard, page, reload };
+  };
+
+  const plain = await seed(false);
+  const mirrored = await seed(true);
+  try {
+    await plain.reload();
+    await mirrored.reload();
+    const without: number[] = [];
+    const withMirror: number[] = [];
+    for (let run = 0; run < MEASURED_RUNS; run += 1) {
+      if (run % 2 === 0) {
+        without.push(await plain.reload());
+        withMirror.push(await mirrored.reload());
+      } else {
+        withMirror.push(await mirrored.reload());
+        without.push(await plain.reload());
+      }
+    }
+    // The mirror was at work in its context all along.
+    await expect(backupStatus(mirrored.page)).toHaveAttribute("data-mirror", "current");
+    await expect(backupStatus(mirrored.page)).toHaveAttribute("data-mirror-role", "runner");
+
+    const ratio = median(withMirror) / median(without);
+    const round = (values: number[]) => values.map((value) => Math.round(value));
+    const summary = [
+      `Board with ${SHEETS} sheets and ${SHAPES} shapes, warm reloads`,
+      `Without a mirror: median ${median(without).toFixed(0)} ms  ${JSON.stringify(round(without))}`,
+      `Mirror linked:    median ${median(withMirror).toFixed(0)} ms  ${JSON.stringify(round(withMirror))}`,
+      `Ratio: ${ratio.toFixed(3)} (limit ${MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW})`,
+    ].join("\n");
+    console.log(summary);
+    await testInfo.attach("startup-timings-with-mirror.txt", {
+      body: summary,
+      contentType: "text/plain",
+    });
+    expect(ratio, summary).toBeLessThanOrEqual(MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW);
+    expect(plain.guard.violations, EGRESS_MESSAGE).toEqual([]);
+    expect(mirrored.guard.violations, EGRESS_MESSAGE).toEqual([]);
+  } finally {
+    await plain.context.close();
+    await mirrored.context.close();
+  }
 });
 
 /**
