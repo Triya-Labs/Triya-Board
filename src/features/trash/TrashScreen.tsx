@@ -6,6 +6,7 @@ import type { TrashRecord } from "@/core/model";
 import { daysLeft, isUnderstoodKind, kindName } from "@/core/trash";
 import type { Storage } from "@/storage";
 import { openStorage, RestoreBlockedError } from "@/storage";
+import { isBoardBeingEdited } from "@/storage/boardInUse";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { showNotice } from "@/ui/noticeStore";
 import { StorageProblem } from "@/ui/StorageProblem";
@@ -72,6 +73,16 @@ export function TrashScreen() {
   const restore = async (entry: TrashRecord) => {
     setBusy(true);
     try {
+      // A replaced draft goes back onto its board (REV-8). A window that is editing the board
+      // would save what it shows over it a moment later, so that window is closed first.
+      if (entry.kind === "draft" && (await isBoardBeingEdited(entry.targetId))) {
+        showNotice(
+          "error",
+          `“${entry.label}” cannot be restored while its board is open in another window. Close the board there, then restore.`,
+        );
+        setBusy(false);
+        return;
+      }
       const result = await storage.trash.restore(entry.id);
       showNotice(
         "info",

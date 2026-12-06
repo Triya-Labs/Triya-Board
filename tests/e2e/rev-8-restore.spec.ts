@@ -96,6 +96,40 @@ test.describe("REV-8: the two ways of going back to a revision", () => {
     expect(await ellipses(page)).toBe(2);
   });
 
+  test("a replaced draft is not put back while its board is open for editing", async ({
+    page,
+    context,
+  }) => {
+    await openEditor(page);
+    await boardWithSheet(page);
+    const boardId = boardPath(page).replace("/b/", "");
+    await issueRevision(page);
+    await changeDrawing(page);
+    await openRevisionList(page);
+    await revisionAction(page, "A", "restore");
+    await press(page, page.getByTestId("restore-dialog").getByTestId("confirm-ok"));
+    await expect.poll(() => ellipses(page)).toBe(0);
+    await waitForCanvas(page);
+
+    // The board stays open here. In a second window the Trash will not restore over it: this
+    // window would save what it shows over the restored draft a moment later.
+    const other = await context.newPage();
+    await other.goto("/trash");
+    const entry = trashEntry(other, "Draft of Untitled sketch");
+    await press(other, entry.getByTestId("trash-restore"));
+    await expect(other.getByTestId("notice").last()).toContainText(
+      "cannot be restored while its board is open in another window",
+    );
+    await expect(entry).toBeVisible();
+    expect(await storedEllipses(other, boardId)).toBe(0);
+
+    // With the board closed, it is restored.
+    await leaveBoard(page);
+    await press(other, entry.getByTestId("trash-restore"));
+    await expect.poll(() => storedEllipses(other, boardId)).toBe(1);
+    await other.close();
+  });
+
   test('"Open as a new board" makes a board with the revision\'s drawing and no revisions', async ({
     page,
   }) => {

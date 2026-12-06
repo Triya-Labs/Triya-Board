@@ -234,9 +234,9 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 | `folders` | `id` | `projectId`, `parentId` (null at root), name, sort key, `trashedAt` |
 | `boards` | `id` | `projectId`, `folderId`, title, number, strip variant, `searchText`, `draftHash`, `issuedHash`, `lastOpenedAt`, timestamps, `trashedAt` |
 | `drafts` | `boardId` | the live draft: elements, persisted app-state subset, referenced file ids |
-| `revisions` | `id` | `boardId`, `seq`, label, date, description, `sceneBlob`, `pdfBlob`, file ids, `pdfEngine`, `trashedAt` |
+| `revisions` | `id` | `boardId`, `seq`, label, date (`YYYY-MM-DD`), description, `sceneBlob`, `pdfBlob`, file ids, `pdfEngine`, `pdfFileName`, `contentHash` (the draft hash of the frozen board), `issuedAt`, `trashedAt` |
 | `blobs` | `hash` (SHA-256 hex) | the bytes as an `ArrayBuffer` (D-021), mime type, byte size |
-| `trash` | `id` | one row per deletion: kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, label, original location (`origin`), the records that went with it (`members`), `trashedAt`, `expiresAt` |
+| `trash` | `id` | one row per deletion: kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, label, original location (`origin`), the records that went with it (`members`), `trashedAt`, `expiresAt`; a `draft` entry also holds the replaced draft itself (`draft`, D-029) |
 | `library` | `id` | personal library items |
 | `settings` | `key` | author name (`authorName`: no row means never asked, `null` means asked and none given), last sheet size, last style, last insert mode, theme, folded tree nodes, mirror handle, backup bookkeeping |
 
@@ -508,6 +508,13 @@ Issue revision
 
 The whole board is frozen, scratch space included (REV-1). Cancel at step 5 changes nothing.
 
+Step 3 does not touch the canvas: `sceneForIssue()` of the sheets feature reconciles a copy with
+the new label and date. After step 6 the canvas is told the board's revisions and its strips come
+to say the same through the ordinary strip rule. Before step 6 the editor's autosave is flushed,
+and if the canvas has changed since the PDF was made, nothing is stored and the preview is made
+again. Details: D-029. The flow, the revision list and the read-only screen are
+`src/features/revisions`, loaded on demand.
+
 ### 7.4 After issue (REV-5 … REV-9)
 
 - Content is immutable. Only `description` can be edited.
@@ -517,7 +524,11 @@ The whole board is frozen, scratch space included (REV-1). Cancel at step 5 chan
 - "Restore into this board": the current draft goes to the Trash, the revision's scene becomes the
   draft, the sequence continues. "Open as new board": a new board with a fresh history.
 - A draft that differs from the last issue shows "Draft – changes since Rev X", and any PDF exported
-  in that state carries a DRAFT mark.
+  in that state carries a DRAFT mark. So does the PDF of a board that was never issued. A board
+  with no changes since its latest revision exports that revision's stored PDF.
+- Withdrawing sets the board's `issuedHash` to the `contentHash` of the revision before, or to
+  null. A withdrawn revision can come back from the Trash only while its label is free and no
+  later revision exists.
 
 ### 7.5 Trash (TRASH-1, TRASH-2)
 
@@ -573,7 +584,8 @@ shift text in the PDF. **[assumption]** upstream TTFs match the library's WOFF2 
 
 The PRD builds revisions before PDF export. Phase 5 therefore ships the PDF *document assembly*
 (pages, sizes, order, properties, file name, DRAFT mark) with every sheet rendered through the
-raster emitter. Phase 6 adds the vector and text emitters. Each stored revision records which
+raster emitter: in this phase one JPEG of the whole sheet at 300 DPI, at most 4096 × 4096 pixels
+(D-029), recorded as engine `raster-1`. Phase 6 adds the vector and text emitters. Each stored revision records which
 engine produced its PDF in `revisions.pdfEngine`.
 
 ### 8.4 Casual export (OUT-4)
