@@ -957,3 +957,42 @@ everything, which is the first "Done when" item. The format ranks above the phas
 (CLAUDE.md), so the phase file now says: the board's draft, its project's `project.json` and the
 bookkeeping, and no other board's files. The tests check exactly that list.
 
+
+### D-039 · 2026-12-06 · How the annotation tools are driven and numbered
+
+Phase 10 (ANN-1, ANN-2, ANN-3). ARCHITECTURE §6.5 has the details.
+
+- **Real tools, not the fallback.** Excalidraw 0.18.1 can be driven from outside well enough:
+  a custom tool (`setActiveTool({ type: "custom" })`) reports each press with the pointer's id
+  and place, the feature follows that pointer on `window` and draws its own rubber band, and the
+  elements are made on release. The phase file's fallback ("insert at the view centre, then
+  adjust") was not needed. Nothing of the library is patched.
+- **The label opens at once by Excalidraw's own Enter.** There is no public call to start editing
+  text, so `editText` selects the arrow or note and, a frame later, sends Enter on the document,
+  which Excalidraw answers by opening the element's text for typing. If the selection has changed
+  in between, nothing is sent.
+- **One undo step for a tool and its typing.** The new elements are applied with
+  `CaptureUpdateAction.EVENTUALLY`, so they join the undo step Excalidraw records when the typing
+  is submitted. Applied as their own step, a dimension would need two undos, the first leaving an
+  empty arrow.
+- **An empty label is kept.** Excalidraw's `restoreElements` marks text with nothing in it as
+  deleted. The label exists before anything is typed into it, so `mergeScene` keeps an empty text
+  the app asked for.
+- **Shortcuts Shift+D, Shift+L, Shift+C, Shift+B.** Single letters are all Excalidraw's; these
+  four Shift combinations are free in 0.18.1. They are ignored while text is typed.
+- **Where the strip is.** At the canvas's top right under Excalidraw's menu, out of the way of its
+  toolbar and of the bottom bar that fills an upright iPad (Phase 8). It is hidden while the
+  library sidebar is open, which takes that place.
+- **Numbers.** A new balloon takes the highest number plus one, so a deleted balloon leaves its
+  gap until "Renumber balloons" (the phase file's rule: 1, 3 → 4). A balloon whose text is not
+  its number is `role: "manual"` and is never renumbered; the rule sets and clears that mark, so
+  it is right after an undo too. A copy needs no `onDuplicate`: of two balloons with the same
+  automatic number, the later in z-order gets the next number, which is also what a paste gives.
+- **Cloud geometry.** Scallops are 40 units long (a whole number per edge) and bulge 12 units,
+  drawn with 8 points each. The rectangle a cloud stands for is read back from its points, so a
+  cloud stretched by Excalidraw's handles is redrawn with scallops of the same size, and one that
+  matches its rectangle is left alone (the rule is idempotent). The geometry is in
+  `src/core/revisionCloud.ts` with only type imports, so the fidelity corpus draws the same
+  clouds.
+- **Grid and snap** are kept per device (settings `gridMode`, `snapMode`), like the theme, not per
+  board.

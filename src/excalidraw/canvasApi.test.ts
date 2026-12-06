@@ -291,9 +291,22 @@ describe("createCanvasApi", () => {
       const onScroll = vi.fn();
       const stopDown = canvas.onPointerDown(onDown);
       const stopScroll = canvas.onScrollChange(onScroll);
-      for (const notify of down) notify({}, {}, {});
+      for (const notify of down) {
+        notify(
+          { type: "custom", customType: "triya-balloon" },
+          {},
+          { pointerId: 3, pointerType: "pen", clientX: 10, clientY: 20 },
+        );
+      }
       for (const notify of scroll) notify(1, 2, { value: 1 });
-      expect(onDown).toHaveBeenCalledWith();
+      // Which tool was active and where the pointer went down, for the annotation tools.
+      expect(onDown).toHaveBeenCalledWith({
+        tool: "custom:triya-balloon",
+        pointerId: 3,
+        pointerType: "pen",
+        clientX: 10,
+        clientY: 20,
+      });
       expect(onScroll).toHaveBeenCalledWith();
       stopDown();
       stopScroll();

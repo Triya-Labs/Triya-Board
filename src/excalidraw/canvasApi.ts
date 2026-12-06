@@ -68,10 +68,29 @@ export interface CanvasApi {
   /** Sets the style new shapes are drawn in (CAN-2). Existing shapes are not touched. */
   setStyle(mode: StyleMode): void;
   /**
-   * Calls `listener` at each pointer-down on the canvas. Returns a function that stops
-   * listening.
+   * Calls `listener` at each pointer-down on the canvas that Excalidraw takes as the start of
+   * something (not a pan, not a second finger), with where it was and which tool was active.
+   * Returns a function that stops listening.
    */
-  onPointerDown(listener: () => void): () => void;
+  onPointerDown(listener: (pointer: CanvasPointerDown) => void): () => void;
+  /**
+   * The tool that is active: one of Excalidraw's by name, or `custom:<name>` for one of the
+   * app's own. `locked` says whether the tool stays on after it has been used once.
+   */
+  getActiveTool(): ActiveTool;
+  /**
+   * Makes one of the app's own tools active, or goes back to selecting. While an app tool is
+   * active Excalidraw draws nothing itself; the app follows the pointer (ARCHITECTURE §6.5).
+   */
+  setActiveTool(tool: { readonly custom: string } | "selection"): void;
+  /**
+   * Opens a text element, or the label of an arrow or a shape, for typing, as a double-click
+   * would. What the user types then joins the step that made the element, if it was applied
+   * with `undoable: "with-next"`.
+   */
+  editText(elementId: string): void;
+  /** Turns the grid and snapping to objects on or off (ANN-2). */
+  setDrawingAids(aids: Partial<DrawingAids>): void;
   /**
    * Calls `listener` when the view is scrolled or zoomed. It fires for every frame of a pan, so
    * the listener must do next to nothing. Returns a function that stops listening.
@@ -91,9 +110,15 @@ export interface CanvasApi {
    *
    * `undoable` says whose change it is: the user's own action, which undo takes back in one
    * step, or the app keeping its elements in order, which never enters the undo history
-   * (ARCHITECTURE §6.4).
+   * (ARCHITECTURE §6.4). `"with-next"` is the user's own action that the next step in the undo
+   * history takes in, such as an annotation whose label is about to be typed: one undo then
+   * takes back both. Until then, nothing may be applied with `undoable: false`, which would let
+   * the change slip out of the history.
    */
-  applyElements(wanted: readonly SceneElement[], options: { readonly undoable: boolean }): void;
+  applyElements(
+    wanted: readonly SceneElement[],
+    options: { readonly undoable: boolean | "with-next" },
+  ): void;
   /**
    * Scrolls and zooms so that these elements fill the given share of the view. Ids that are not
    * on the canvas are ignored.
@@ -123,6 +148,30 @@ export interface CanvasApi {
    * drawings of elements as they print, the canvas's fonts, and the pictures on the board.
    */
   printTools(): PrintTools;
+}
+
+/** A pointer that went down on the canvas. */
+export interface CanvasPointerDown {
+  /** As `getActiveTool().type` gives it. */
+  readonly tool: string;
+  readonly pointerId: number;
+  /** "mouse", "pen" or "touch". */
+  readonly pointerType: string;
+  /** Where, in the browser window's pixels. */
+  readonly clientX: number;
+  readonly clientY: number;
+}
+
+export interface ActiveTool {
+  /** Excalidraw's name for one of its tools, or `custom:<name>` for one of the app's own. */
+  readonly type: string;
+  readonly locked: boolean;
+}
+
+/** The grid and snapping to objects (ANN-2). */
+export interface DrawingAids {
+  readonly grid: boolean;
+  readonly snap: boolean;
 }
 
 /** A picture handed to the canvas. Its id is the SHA-256 of its bytes (ARCHITECTURE §5.2). */
@@ -162,8 +211,15 @@ export interface SheetPictureResult {
 
 /** What the canvas API needs from the Excalidraw runtime to change a scene. */
 export interface CanvasTools extends SceneTools {
-  /** Excalidraw's `CaptureUpdateAction` values for "one undo step" and "not in the history". */
-  readonly capture: { readonly undoable: unknown; readonly never: unknown };
+  /**
+   * Excalidraw's `CaptureUpdateAction` values for "one undo step", "not in the history" and
+   * "with the next step".
+   */
+  readonly capture: {
+    readonly undoable: unknown;
+    readonly never: unknown;
+    readonly later?: unknown;
+  };
   /** Measures text in the clean font. */
   readonly text: TextMeasurer;
   /** Draws elements inside a frame onto a new canvas of the asked size, light on white. */
@@ -202,6 +258,11 @@ const NO_TOOLS: CanvasTools = {
     origin: "",
   },
 };
+
+/** The name `getActiveTool` gives a tool. */
+function toolName(tool: { readonly type: string; readonly customType?: string | null }): string {
+  return tool.type === "custom" ? `custom:${tool.customType ?? ""}` : tool.type;
+}
 
 /** An order-sensitive hash over the elements' change counters. Cheap: one pass, no allocation. */
 function hashElements(elements: readonly NonDeletedExcalidrawElement[]): number {
@@ -276,7 +337,53 @@ export function createCanvasApi(
       api.updateScene({ appState: styleAppState(mode) as unknown as Pick<AppState, never> });
     },
 
-    onPointerDown: (listener) => api.onPointerDown(() => listener()),
+    onPointerDown: (listener) =>
+      api.onPointerDown((tool, _state, event) => {
+        listener({
+          tool: toolName(tool),
+          pointerId: event.pointerId,
+          pointerType: event.pointerType,
+          clientX: event.clientX,
+          clientY: event.clientY,
+        });
+      }),
+
+    getActiveTool() {
+      const tool = api.getAppState().activeTool;
+      return { type: toolName(tool), locked: tool.locked };
+    },
+
+    setActiveTool(tool) {
+      if (isGone()) return;
+      api.setActiveTool(
+        tool === "selection" ? { type: "selection" } : { type: "custom", customType: tool.custom },
+      );
+    },
+
+    editText(elementId) {
+      if (isGone()) return;
+      const element = api.getSceneElements().find((candidate) => candidate.id === elementId);
+      if (!element) return;
+      api.updateScene({
+        appState: { selectedElementIds: { [elementId]: true } } as unknown as Pick<AppState, never>,
+      });
+      // Excalidraw has no call that opens text for typing. Enter on a selected text, or on a
+      // selected arrow or shape with a label, does: its own keyboard handler takes it once the
+      // selection has been drawn.
+      requestAnimationFrame(() => {
+        if (isGone()) return;
+        if (!api.getAppState().selectedElementIds[elementId]) return;
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+    },
+
+    setDrawingAids(aids) {
+      if (isGone()) return;
+      const appState: Record<string, boolean> = {};
+      if (aids.grid !== undefined) appState.gridModeEnabled = aids.grid;
+      if (aids.snap !== undefined) appState.objectsSnapModeEnabled = aids.snap;
+      api.updateScene({ appState: appState as unknown as Pick<AppState, never> });
+    },
     onScrollChange: (listener) => api.onScrollChange(() => listener()),
 
     isBusy() {
@@ -305,7 +412,12 @@ export function createCanvasApi(
       type SceneUpdate = Parameters<ExcalidrawImperativeAPI["updateScene"]>[0];
       api.updateScene({
         elements: merged,
-        captureUpdate: undoable ? tools.capture.undoable : tools.capture.never,
+        captureUpdate:
+          undoable === "with-next"
+            ? tools.capture.later
+            : undoable
+              ? tools.capture.undoable
+              : tools.capture.never,
       } as SceneUpdate);
     },
 

@@ -7,6 +7,9 @@
  * Lengths are scene units: 96 to the inch at sheet scale 1.
  */
 
+import { REVCLOUD_BULGE_SHARE, REVCLOUD_SCALLOP_UNITS } from "../../src/core/limits.ts";
+import { cloudOutline } from "../../src/core/revisionCloud.ts";
+
 const mm = (value: number) => (value * 96) / 25.4;
 
 export type PaperName = "A4" | "A3" | "A2" | "Letter" | "Tabloid";
@@ -1066,6 +1069,120 @@ function pdfBackgroundScene() {
   );
 }
 
+/**
+ * The four annotation tools (ANN-1) on a small drawing, as the tools make them: in the clean style
+ * and the clean font, or afterwards restyled to the hand-drawn look and font, as any shape can be.
+ */
+function annotationsScene(style: "clean" | "hand-drawn") {
+  const name = `annotations-${style}`;
+  const s = new Shapes(name);
+  const roughness = style === "clean" ? CLEAN : HAND;
+  const fontFamily = style === "clean" ? FONTS.nunito : FONTS.excalifont;
+  const tag = (kind: string, more: Record<string, unknown> = {}) => ({
+    customData: { triya: { v: 1, kind, ...more } },
+  });
+  const look = { roughness, roundness: null, strokeWidth: 1 };
+
+  // What is annotated: a vessel and a pump.
+  s.add("rectangle", { x: 120, y: 200, width: 220, height: 300, roughness: CLEAN });
+  s.add("ellipse", { x: 560, y: 360, width: 140, height: 140, roughness: CLEAN });
+  s.add("line", {
+    x: 340,
+    y: 430,
+    points: [
+      [0, 0],
+      [220, 0],
+    ],
+    roughness: CLEAN,
+  });
+
+  // Dimension lines: heads at both ends and the typed value bound as a label.
+  const dimension = (x: number, y: number, dx: number, dy: number, value: string) =>
+    s.add("arrow", {
+      x,
+      y,
+      points: [
+        [0, 0],
+        [dx, dy],
+      ],
+      startArrowhead: "arrow",
+      endArrowhead: "arrow",
+      ...look,
+      ...tag("dimension", { role: "line" }),
+      label: { text: value, fontFamily, fontSize: 16, ...tag("dimension", { role: "label" }) },
+    });
+  dimension(120, 150, 220, 0, "1200");
+  dimension(80, 200, 0, 300, "1 800");
+  dimension(560, 540, 140, 0, "\u00d8 450");
+
+  // Leaders: the head at the target, the note at the tail, grouped.
+  const leader = (index: number, x: number, y: number, dx: number, dy: number, note: string) => {
+    const group = `${name}-leader-${index}`;
+    s.add("arrow", {
+      x,
+      y,
+      points: [
+        [0, 0],
+        [dx, dy],
+      ],
+      startArrowhead: "arrow",
+      endArrowhead: null,
+      groupIds: [group],
+      ...look,
+      ...tag("leader", { role: "arrow" }),
+    });
+    s.add("text", {
+      x: x + dx + 6,
+      y: y + dy - 10,
+      text: note,
+      fontFamily,
+      fontSize: 16,
+      groupIds: [group],
+      ...tag("leader", { role: "note" }),
+    });
+  };
+  leader(1, 330, 260, 120, -90, "Nozzle N1, DN 80");
+  leader(2, 690, 380, 110, -80, "Weld all round\nafter test");
+
+  // A revision cloud round the pump.
+  const cloud = cloudOutline(
+    { x: 520, y: 330, width: 240, height: 250 },
+    REVCLOUD_SCALLOP_UNITS,
+    REVCLOUD_SCALLOP_UNITS * REVCLOUD_BULGE_SHARE,
+  );
+  s.add("line", {
+    x: cloud.x,
+    y: cloud.y,
+    points: cloud.points.map(([x, y]) => [x, y]),
+    ...look,
+    strokeWidth: 2,
+    strokeColor: COLOURS[1],
+    ...tag("revcloud"),
+  });
+
+  // Numbered balloons.
+  [1, 2, 3].forEach((n, index) => {
+    s.add("ellipse", {
+      x: 900 + index * 70,
+      y: 200 + index * 60,
+      width: 40,
+      height: 40,
+      ...look,
+      ...tag("balloon", { n }),
+      label: { text: String(n), fontFamily, fontSize: 16, ...tag("balloon", { role: "number" }) },
+    });
+  });
+
+  return define(
+    name,
+    style === "clean"
+      ? "The annotation tools as they draw: dimension lines, leaders with notes, a revision cloud and numbered balloons"
+      : "The same annotations restyled to the hand-drawn look and font",
+    [sheet("A4", "landscape")],
+    s,
+  );
+}
+
 function define(
   name: string,
   covers: string,
@@ -1102,4 +1219,6 @@ export const SCENES: readonly SceneDefinition[] = [
   stripScene("minimal-with-revisions"),
   pdfReferenceScene(),
   pdfBackgroundScene(),
+  annotationsScene("clean"),
+  annotationsScene("hand-drawn"),
 ];

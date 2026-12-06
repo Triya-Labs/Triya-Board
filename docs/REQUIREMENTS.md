@@ -101,9 +101,9 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| ANN-1 | Dimension line, leader, revision cloud, numbered balloon | 10 | planned | |
-| ANN-2 | Grid and snap | 10 | planned | |
-| ANN-3 | Custom features are ordinary shapes with metadata | 3, 4, 7, 10 | planned | Framework and sheets (Phase 3): `src/core/triyaMeta.test.ts`, `src/smart/reconcile.test.ts` (idempotent, leaves other elements alone), `src/smart/runner.test.ts`, `tests/e2e/sht-1-place.spec.ts` (nothing of the reconciler in the undo history), `tests/e2e/exp-4-plain-excalidraw.spec.ts` |
+| ANN-1 | Dimension line, leader, revision cloud, numbered balloon | 10 | done | `src/smart/annotations.test.ts` (cloud: closed, constant scallop size, count in proportion, stable, regenerated on a stretch; balloon numbering: sequence, gap, renumber, manual override, paste; dimension, leader), `tests/e2e/ann-1-annotations.spec.ts` (dimension "1200" bound and moving with its arrow; leader grouped and moving together; cloud at double width keeps its scallop size; balloons 1, 2, 3 → 1, 3, 4 → Renumber 1, 2, 3; typed-over number kept; copies; one undo step each; shortcuts and tool lock; touch; 44 px buttons), golden scenes `annotations-clean` and `annotations-hand-drawn` (dimension and leader text found as text) |
+| ANN-2 | Grid and snap | 10 | done | `tests/e2e/ann-1-annotations.spec.ts` ("ANN-2: grid and snap": toggles on Excalidraw's grid and snapping, kept per device across a reload; a cloud drawn on the grid lands on it) |
+| ANN-3 | Custom features are ordinary shapes with metadata | 3, 4, 7, 10 | done | Framework and sheets (Phase 3): `src/core/triyaMeta.test.ts`, `src/smart/reconcile.test.ts` (idempotent, leaves other elements alone), `src/smart/runner.test.ts`, `tests/e2e/sht-1-place.spec.ts` (nothing of the reconciler in the undo history), `tests/e2e/exp-4-plain-excalidraw.spec.ts`. Annotations (Phase 10): `src/smart/annotations.test.ts` (reconcile idempotent with all four kinds, 300 random boards), `tests/e2e/ann-3-plain-excalidraw.spec.ts` (all four open in bare Excalidraw as arrows, a line, ellipses and text, nothing locked, metadata kept, no errors) |
 | LIB-1 | Bundled generic starter library | 11 | planned | |
 | LIB-2 | Personal library; import/export; Excalidraw libraries importable | 11 | planned | |
 

@@ -310,3 +310,27 @@ export const MIRROR_MANIFEST_SAVE_MS = 2_000;
  * rather than "not backed up": the mirror is on its way.
  */
 export const MIRROR_CATCH_UP_MS = 2 * 60_000;
+
+/**
+ * Annotation tools (ANN-1, ARCHITECTURE §6.5). Lengths are scene units: 96 to the inch on paper
+ * at sheet scale 1.
+ *
+ * A revision cloud's scallops are about this long along its edge, whatever the size of the cloud;
+ * each edge gets a whole number of them.
+ */
+export const REVCLOUD_SCALLOP_UNITS = 40;
+/** How far a scallop bulges out from the cloud's rectangle, as a share of the scallop length. */
+export const REVCLOUD_BULGE_SHARE = 0.3;
+/** How close a cloud must come to the shape its scallops call for to be left alone, in units. */
+export const REVCLOUD_TOLERANCE_UNITS = 0.01;
+/** The size of the text on a dimension, a leader and a balloon: 12 pt on paper at scale 1. */
+export const ANNOTATION_TEXT_SIZE = 16;
+/** The smallest diameter of a numbered balloon. It grows when its number needs more room. */
+export const BALLOON_DIAMETER_UNITS = 40;
+/** The gap between a leader's tail and its note. */
+export const LEADER_TEXT_GAP_UNITS = 6;
+/**
+ * A drag with an annotation tool shorter than this on the screen, in CSS pixels, is a tap: the
+ * dimension, leader and cloud tools make nothing of it.
+ */
+export const ANNOTATION_MIN_DRAG_PX = 8;

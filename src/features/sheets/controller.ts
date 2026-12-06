@@ -333,7 +333,10 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
       measure: canvas.measureText,
     };
   };
-  const context = (): ReconcileContext => ({ strip: stripContext() });
+  const context = (): ReconcileContext => ({
+    strip: stripContext(),
+    measure: canvas.measureText,
+  });
 
   /**
    * Asks for the author's name the first time a strip that would show it is on the board

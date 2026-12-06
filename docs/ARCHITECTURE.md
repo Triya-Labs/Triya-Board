@@ -163,6 +163,13 @@ The adapter exports:
   that are the same are passed through untouched, changed ones get a new version, new ones are
   completed by Excalidraw's own `restoreElements`, and ones that are no longer wanted are marked
   deleted, which is how Excalidraw removes an element.
+- For the annotation tools (§6.5): `setActiveTool({ custom })` and `getActiveTool()` (a custom
+  tool reads `custom:<name>`), `onPointerDown(listener)`, which hands over the tool, pointer id,
+  pointer type and place of every press on the canvas, `editText(id)`, which opens an arrow's
+  label or a text element for typing as Enter would, `selectElements(ids)` and
+  `setDrawingAids({ grid, snap })`. `applyElements` also takes `undoable: "with-next"`
+  (`CaptureUpdateAction.EVENTUALLY`): the change joins the next undo step, so a new dimension and
+  the value typed into it are undone together.
 - `<BoardCanvas canvasLayer>`: a slot for a layer of the app's own that is drawn over the
   drawing and under Excalidraw's toolbars. It is rendered as a child of `<Excalidraw>`, takes no
   pointer input, and gets the same colour filter as the drawing in dark mode. The sheet overlay
@@ -342,6 +349,8 @@ type TriyaMeta =
   | { v: 1; kind: "titleStrip"; sheetId: string; part: string }   // part = "frame" | "field:revision" | …
   | { v: 1; kind: "stamp"; sheetId: string; part: string }
   | { v: 1; kind: "dimension" | "leader" | "revcloud" | "balloon"; role?: string; n?: number };
+// Annotation roles (§6.5): dimension "line" | "label"; leader "arrow" | "note";
+// balloon: the circle carries n, its text role "number", or "manual" once typed over.
 ```
 
 The types and the reader that checks them (`readTriyaMeta`) are in `src/core/triyaMeta.ts`, so that
@@ -463,13 +472,15 @@ reconcile(elements, context) → { elements, changed }
 It is a list of rules (`SMART_RULES` in `src/smart/reconcile.ts`), each a pure function from
 elements to elements, run in order: the sheet rule (names, paper shape, order), the background
 rule (§9), the strip rule (§6.3), which works from the sheets the first has just put in order, and
-the stamp rule (§6.3). Later phases add rules for balloon numbers and revision-cloud scallops.
+the stamp rule (§6.3), then the annotation rules (§6.5): revision-cloud scallops, balloon
+numbers and leader notes.
 
 What a rule cannot read off the canvas comes in through the context. `context.strip` holds the
 board's strip variant, the field values, the revision rows and a `measure` function (the
 adapter's `measureText`, §4.2). It is absent until the board's project and the author's name have
 been read, and the strip rule then leaves the strips that are there exactly as they are; the same
-when `measure` cannot answer yet. The sheets feature builds the context, runs the reconciler
+when `measure` cannot answer yet. `context.measure` is the same function on its own, for the
+balloon rule, which sizes the circle of a copied balloon for its new number. The sheets feature builds the context, runs the reconciler
 again when the board's record, the author or the variant changes, and when text becomes
 measurable.
 
@@ -495,13 +506,41 @@ reconciler has nothing to add.
 | Tool | Built from |
 | --- | --- |
 | Dimension line | native arrow, arrowheads at both ends, bound text label holding the typed value |
-| Leader | native arrow with one arrowhead, grouped with a text element at the tail |
+| Leader | native arrow with its arrowhead at the target, grouped with a text element at the tail |
 | Revision cloud | closed `line` element whose points are regenerated from its bounds on resize |
-| Numbered balloon | ellipse with bound text; number assigned by the reconciler |
+| Numbered balloon | ellipse with bound text; number assigned when it is placed |
 
-Tools are entered through `setActiveTool({ type: "custom", customType })` and pointer subscriptions,
-from a Triya Board tool strip. Grid and snap use the library's `gridModeEnabled` and
-`objectsSnapModeEnabled`.
+The generators are pure functions in `src/smart/annotations.ts` (the cloud's geometry in
+`src/core/revisionCloud.ts`); every element is in the clean style and the clean font, in the
+board's current stroke colour, and on the sheet it is drawn on. The feature is
+`src/features/annotations/`, loaded after the canvas is up like backup.
+
+- **The strip.** Four tools, a grid and a snap toggle and "Renumber balloons", 44 px each, at the
+  canvas's top right under Excalidraw's own menu, hidden while the library sidebar is open.
+  Shortcuts Shift+D, Shift+L, Shift+C and Shift+B, which Excalidraw 0.18.1 leaves free; the same
+  key again leaves the tool.
+- **Driving a tool.** A tool is entered with `setActiveTool({ type: "custom", customType })`.
+  Excalidraw then only reports the press (`onPointerDown`); the feature follows that pointer on
+  `window` (move, up, cancel), draws the rubber band on its own layer over the canvas, and makes
+  the elements on release, a task later, once Excalidraw has finished the gesture. A second
+  pointer (a pinch) cancels the gesture and is left to Excalidraw. A drag shorter than 8 px does
+  nothing, except for a balloon, which is placed by a tap. Excalidraw itself puts the tool back to
+  selection after one use unless its tool lock is on. With the grid on, both ends snap to it.
+- **Typing at once.** A dimension or leader is applied with `undoable: "with-next"`, and then
+  `editText` opens its label or note. What is typed is submitted as an undo step of Excalidraw's,
+  and the creation joins it: one undo removes both. A cloud or balloon is one undoable step.
+- **Rules.** The revision-cloud rule reads the rectangle a cloud stands for off its points (their
+  box less the bulge) and makes its scallops again when they no longer match, so a stretched cloud
+  keeps scallops of 40 units. The balloon rule marks a balloon whose text is not its number as
+  `role: "manual"` (and back when the number is typed again), and gives a copy of an automatic
+  balloon the next number: of two balloons with the same automatic number, the later in z-order
+  is the copy. The leader rule keeps a note beside its arrow's tail. None of them needs
+  `onDuplicate`: a copy is recognised by what the board holds.
+- **Numbers.** A new balloon takes the highest number on the board plus one; "Renumber balloons"
+  numbers the automatic ones 1, 2, 3 … in the order of their numbers and leaves manual ones alone.
+- **Grid and snap** (ANN-2) are Excalidraw's `gridModeEnabled` and `objectsSnapModeEnabled`,
+  switched from the strip and kept per device in the settings `gridMode` and `snapMode`; a change
+  made with Excalidraw's own shortcuts is kept too.
 
 ## 7. Documents and revisions
 
