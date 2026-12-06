@@ -150,6 +150,20 @@ Rules:
 - Fixture files are in `tests/fixtures/`, each listed in its README with how it was made.
 - Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 
+### The annotation tools (ANN-1, ANN-2)
+
+`tests/e2e/annotations.ts` draws with the tools: `pickTool()`, `drawWithTool()` (a mouse drag),
+`placeBalloon()` (a click, with `toolIsOn` when the tool lock keeps the tool on), `typeLabel()`
+(waits for Excalidraw's text editor to have the focus, types, presses Escape) and `touchDrag()`,
+which sends a finger's pointer events (`pointerType: "touch"`) to the canvas. A pointer made up
+by a script cannot be captured, so `touchDrag()` lets `setPointerCapture` fail quietly for the
+length of the gesture. `annotations()`, `balloons()` and `balloonNumbers()` read what was drawn;
+`balloonNumbers()` reads `originalText`, since a typed-over number wraps in its circle.
+Excalidraw places an arrow's label when it draws, so the label's stored `x` and `y` do not follow
+a moved arrow: `inkAround()` checks where it is drawn instead, by the dark pixels of the canvas.
+Excalidraw records a selection change as an undo step of its own, so the undo test undoes right
+after each annotation is made, before anything else is selected.
+
 ### The folder mirror (STO-2)
 
 A folder cannot be picked in an automated test. `tests/e2e/mirror.ts` replaces
@@ -189,7 +203,7 @@ PDF page offline.
 browser (`channel: "chromium"`), not in the headless shell the end-to-end tests use: the shell
 sets text on whole pixels, which desktop Chrome does not, and the limits were frozen on
 fractional text (D-031). The corpus is
-20 scenes (two for PDF page insert since Phase 7) in `tests/golden/corpus`, listed with what each covers in
+22 scenes (two for PDF page insert since Phase 7, two for the annotation tools since Phase 10) in `tests/golden/corpus`, listed with what each covers in
 [tests/golden/README.md](../tests/golden/README.md). For each scene:
 
 1. Open the scene as a board and generate the PDF with the app's engine, wired to the canvas
@@ -280,6 +294,10 @@ zip export and drops every `.excalidraw` in it, draft and frozen revision, on th
 loads with no error, its picture's file is there, and the picture is drawn (dark pixels in its
 box on the canvas; plain Excalidraw leaves an image's `status` at `pending`, so that is not
 checked).
+`ann-3-plain-excalidraw.spec.ts` (Phase 10) draws all four annotations with the tools and drops
+the stored board on the bench page: arrows with their heads, the dimension's label bound to its
+arrow, the leader's note in its group, the cloud as one closed line, balloons as ellipses with
+their numbers bound inside, nothing locked, the metadata untouched and no error.
 
 ### Performance (PERF-1)
 

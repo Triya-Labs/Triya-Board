@@ -262,6 +262,10 @@ export interface SettingsMap {
   readonly authorName: string | null;
   /** How the PDF insert dialog put pages on the board last time, offered again (IN-4). */
   readonly lastInsertMode: "reference" | "background";
+  /** Whether the canvas shows its grid and new shapes snap to it, on every board (ANN-2). */
+  readonly gridMode: boolean;
+  /** Whether shapes snap to other shapes while they are drawn and moved (ANN-2). */
+  readonly snapMode: boolean;
   /** When work was last backed up, and since when it has changes that are not (STO-3). */
   readonly backup: BackupRecord;
   /** The folder the mirror writes to, or null once it was unlinked (STO-2). */

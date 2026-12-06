@@ -26,6 +26,8 @@ The PNG in the `images` scene is the app's own icon, `public/icons/icon-192.png`
 
 | Scene | Covers |
 | --- | --- |
+| `annotations-clean` | The annotation tools as they draw: dimension lines, leaders with notes, a revision cloud and numbered balloons |
+| `annotations-hand-drawn` | The same annotations restyled to the hand-drawn look and font |
 | `arrows` | Arrows with every arrowhead, curved arrows, and arrows with a label |
 | `elbow-arrows` | Elbow arrows in both styles |
 | `fills-clean` | Every fill style in the clean style, and a filled closed line |

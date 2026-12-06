@@ -10,7 +10,10 @@ export type {
 } from "./BoardCanvas";
 export { BoardCanvas } from "./BoardCanvas";
 export type {
+  ActiveTool,
   CanvasApi,
+  CanvasPointerDown,
+  DrawingAids,
   NewCanvasFile,
   SceneSnapshot,
   SheetPicture,

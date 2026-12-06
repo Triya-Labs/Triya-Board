@@ -291,9 +291,22 @@ describe("createCanvasApi", () => {
       const onScroll = vi.fn();
       const stopDown = canvas.onPointerDown(onDown);
       const stopScroll = canvas.onScrollChange(onScroll);
-      for (const notify of down) notify({}, {}, {});
+      for (const notify of down) {
+        notify(
+          { type: "custom", customType: "triya-balloon" },
+          {},
+          { pointerId: 3, pointerType: "pen", clientX: 10, clientY: 20 },
+        );
+      }
       for (const notify of scroll) notify(1, 2, { value: 1 });
-      expect(onDown).toHaveBeenCalledWith();
+      // Which tool was active and where the pointer went down, for the annotation tools.
+      expect(onDown).toHaveBeenCalledWith({
+        tool: "custom:triya-balloon",
+        pointerId: 3,
+        pointerType: "pen",
+        clientX: 10,
+        clientY: 20,
+      });
       expect(onScroll).toHaveBeenCalledWith();
       stopDown();
       stopScroll();
@@ -361,6 +374,80 @@ describe("createCanvasApi", () => {
     const canvas = createCanvasApi(fake.api);
     canvas.selectElements(["a", "not-there"]);
     expect(updateScene).toHaveBeenCalledWith({ appState: { selectedElementIds: { a: true } } });
+  });
+
+  describe("opening text for typing", () => {
+    /** A canvas whose selection follows updateScene, with frames and Enter presses counted. */
+    function editing() {
+      const fake = fakeExcalidrawApi();
+      const state = fake.appState as Record<string, unknown>;
+      Object.assign(state, { selectedElementIds: {}, editingTextElement: null });
+      Object.assign(fake.api, {
+        updateScene: ({ appState }: { appState: Record<string, unknown> }) =>
+          Object.assign(state, appState),
+      });
+      const presses: string[] = [];
+      vi.useFakeTimers();
+      vi.stubGlobal("requestAnimationFrame", (run: () => void) => setTimeout(run, 16));
+      vi.stubGlobal(
+        "KeyboardEvent",
+        class {
+          constructor(
+            readonly type: string,
+            readonly init: { key: string },
+          ) {}
+        },
+      );
+      vi.stubGlobal("document", {
+        dispatchEvent: (event: { init: { key: string } }) => presses.push(event.init.key),
+      });
+      const done = () => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      };
+      return {
+        canvas: createCanvasApi(fake.api),
+        state,
+        presses,
+        done,
+        changeListeners: fake.changeListeners,
+      };
+    }
+
+    it("selects the element and presses Enter once its selection is drawn", () => {
+      const { canvas, state, presses, done, changeListeners } = editing();
+      canvas.editText("a");
+      expect(state.selectedElementIds).toEqual({ a: true });
+      expect(presses).toEqual([]);
+      vi.advanceTimersByTime(16);
+      expect(presses).toEqual(["Enter"]);
+      // Excalidraw took it, and the typing was over quickly: nothing more is sent.
+      state.editingTextElement = { id: "a" };
+      for (const notify of changeListeners) notify([], state, {});
+      state.editingTextElement = null;
+      vi.advanceTimersByTime(1000);
+      expect(presses).toEqual(["Enter"]);
+      expect(changeListeners.size).toBe(0);
+      done();
+    });
+
+    it("presses again a few times when the text did not open, and gives up after that", () => {
+      const { canvas, presses, done, changeListeners } = editing();
+      canvas.editText("a");
+      vi.advanceTimersByTime(5000);
+      expect(presses).toEqual(["Enter", "Enter", "Enter", "Enter"]);
+      expect(changeListeners.size).toBe(0);
+      done();
+    });
+
+    it("sends nothing once something else is selected", () => {
+      const { canvas, state, presses, done } = editing();
+      canvas.editText("a");
+      state.selectedElementIds = { b: true };
+      vi.advanceTimersByTime(5000);
+      expect(presses).toEqual([]);
+      done();
+    });
   });
 
   describe("what the PDF engine asks for", () => {

@@ -35,6 +35,23 @@ function changedFields(
 }
 
 /**
+ * Excalidraw's repair deletes a text element with no text, which is right for a file that is
+ * opened. A new label that is about to be typed (an annotation's, ANN-1) starts out empty, as
+ * Excalidraw's own new text does, and is kept.
+ */
+function keepEmptyText(
+  element: ExcalidrawElement,
+  wantedById: ReadonlyMap<string, SceneElement>,
+): ExcalidrawElement {
+  if (element.type !== "text" || !element.isDeleted) return element;
+  const wanted = wantedById.get(element.id) as
+    | (SceneElement & { readonly text?: unknown })
+    | undefined;
+  if (!wanted || wanted.isDeleted === true || wanted.text !== "") return element;
+  return { ...element, isDeleted: false };
+}
+
+/**
  * Works out the scene Excalidraw must be given so that it shows `wanted`.
  *
  * `current` is everything the canvas holds, deleted elements included: Excalidraw keeps those
@@ -78,7 +95,7 @@ export function mergeScene(
   const added = wanted.filter((element) => !known.has(element.id));
   if (added.length > 0) {
     changed = true;
-    merged.push(...tools.complete(added));
+    merged.push(...tools.complete(added).map((element) => keepEmptyText(element, wantedById)));
   }
   return changed ? merged : undefined;
 }

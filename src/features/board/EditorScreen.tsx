@@ -53,6 +53,8 @@ type RevisionsModule = typeof import("@/features/revisions");
 type RevisionsController = import("@/features/revisions").RevisionsController;
 /** Backup status, storage meter, export and import, downloaded with the sheet tools. */
 type BackupModule = typeof import("@/features/backup");
+/** The annotation tools, downloaded with the sheet tools (ANN-1). */
+type AnnotationsModule = typeof import("@/features/annotations");
 /** PDF page insert, downloaded when it is first asked for (IN-1). */
 type InsertModule = typeof import("@/pdf-insert");
 
@@ -276,6 +278,7 @@ function BoardEditor({
   /** Revisions of this board: issuing, the revision list and PDF export (REV-1 … REV-9). */
   const [revisions, setRevisions] = useState<RevisionsController>();
   const [backupModule, setBackupModule] = useState<BackupModule>();
+  const [annotations, setAnnotations] = useState<AnnotationsModule>();
   /** The PDF insert dialog, while it is open. */
   const [insertDialog, setInsertDialog] = useState<InsertModule>();
   /** The hash of the draft as this editor last stored it. Before that, the board's record has it. */
@@ -348,6 +351,12 @@ function BoardEditor({
             if (!cancelled) setBackupModule(module);
           },
           (error: unknown) => console.error("The backup tools could not be loaded", error),
+        );
+        import("@/features/annotations").then(
+          (module) => {
+            if (!cancelled) setAnnotations(module);
+          },
+          (error: unknown) => console.error("The annotation tools could not be loaded", error),
         );
       });
     });
@@ -691,6 +700,13 @@ function BoardEditor({
             {takingOver ? "Taking over…" : "Take over editing here"}
           </button>
         </div>
+      ) : null}
+      {annotations && canvas ? (
+        <annotations.AnnotationsUi
+          canvas={canvas}
+          readOnly={readOnly}
+          settings={storage?.settings}
+        />
       ) : null}
       {sheets && sheetsModule ? (
         <sheetsModule.SheetsUi controller={sheets} readOnly={readOnly} />

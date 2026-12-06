@@ -1,0 +1,66 @@
+/*
+ * The annotation tool strip (ANN-1, ANN-2): a column of Triya Board's own tools on the right
+ * edge of the canvas, under the library button. The sheet and revision panels open over it.
+ */
+.tb-annotations {
+  position: absolute;
+  top: 72px;
+  right: 12px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  box-shadow: var(--tb-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+}
+
+.tb-annotations__rule {
+  height: 1px;
+  margin: 2px 4px;
+  background: var(--tb-border);
+}
+
+.tb-annotations button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--tb-target);
+  height: var(--tb-target);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--tb-radius) - 2px);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-annotations button[aria-pressed="true"] {
+  background: var(--tb-accent);
+  color: var(--tb-accent-text);
+}
+
+.tb-annotations button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The preview of an annotation being drawn: over the canvas, never in the way of the pointer. */
+.tb-annotation-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The canvas is drawn through this filter in dark mode, so the preview is too. */
+.tb-annotation-preview--dark {
+  filter: invert(93%) hue-rotate(180deg);
+}

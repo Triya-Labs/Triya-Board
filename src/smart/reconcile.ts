@@ -1,5 +1,6 @@
 import type { StripVariant } from "@/core/model";
 import type { Rect, SceneElement } from "@/core/sheets";
+import { balloonRule, leaderRule, revisionCloudRule } from "./annotationRules";
 import { backgroundRule } from "./backgroundRule";
 import { sheetRule } from "./sheetRule";
 import { stampRule } from "./stampRule";
@@ -38,6 +39,11 @@ export interface ReconcileContext {
    * strip parts that belong to no sheet are removed all the same.
    */
   readonly strip?: StripContext | undefined;
+  /**
+   * Measures text in the clean font, for a balloon that takes a new number. Without it, or while
+   * it cannot answer, balloons keep the numbers they have.
+   */
+  readonly measure?: MeasureText | undefined;
 }
 
 /**
@@ -58,9 +64,18 @@ export interface SmartRule {
 
 /**
  * The rules, in the order they run: the sheets are put in shape first, because a page picture,
- * a strip and a stamp are laid out on their sheet. Annotation rules join in later phases.
+ * a strip and a stamp are laid out on their sheet. The annotations (Phase 10) depend on nothing
+ * else and come last.
  */
-export const SMART_RULES: readonly SmartRule[] = [sheetRule, backgroundRule, stripRule, stampRule];
+export const SMART_RULES: readonly SmartRule[] = [
+  sheetRule,
+  backgroundRule,
+  stripRule,
+  stampRule,
+  revisionCloudRule,
+  balloonRule,
+  leaderRule,
+];
 
 export interface ReconcileResult<T extends SceneElement> {
   /** The scene as it should be. Unchanged elements are the same objects as in the input. */

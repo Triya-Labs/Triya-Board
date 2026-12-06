@@ -174,7 +174,11 @@ const CANVAS_TOOLS: CanvasTools = {
   // The same repair Excalidraw gives a file it loads: every missing field gets its default.
   complete: (elements) =>
     restoreElements(elements as unknown as Parameters<typeof restoreElements>[0], null),
-  capture: { undoable: CaptureUpdateAction.IMMEDIATELY, never: CaptureUpdateAction.NEVER },
+  capture: {
+    undoable: CaptureUpdateAction.IMMEDIATELY,
+    never: CaptureUpdateAction.NEVER,
+    later: CaptureUpdateAction.EVENTUALLY,
+  },
   text: createTextMeasurer({
     fontName: CLEAN_FONT_NAME,
     layOut: layOutCleanText,

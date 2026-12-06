@@ -2,9 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 10 — Annotation tools. Each phase runs in its own session, started once the
+**Next:** Phase 11 — Library. Each phase runs in its own session, started once the
 previous phase's PR has merged. Gates M1, M2 and M3 are open for Shubham's hands-on check and do
-not hold Phase 10 up.
+not hold Phase 11 up.
 
 ## Phases
 
@@ -22,7 +22,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | done | [#15](https://github.com/Triya-Labs/Triya-Board/pull/15) | 2026-12-06 |
 | 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | done | [#16](https://github.com/Triya-Labs/Triya-Board/pull/16) | 2026-12-06 |
 | 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | done | [#18](https://github.com/Triya-Labs/Triya-Board/pull/18) | 2026-12-06 |
-| 10 | [Annotation tools](phases/phase-10-annotations.md) | not started | | |
+| 10 | [Annotation tools](phases/phase-10-annotations.md) | done | [#19](https://github.com/Triya-Labs/Triya-Board/pull/19) | 2026-12-06 |
 | 11 | [Library](phases/phase-11-library.md) | not started | | |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | not started | | |
 
@@ -98,7 +98,7 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
 - The app shell is at 84.7 kB of its 85 kB size budget. Everything new on the home screen or the
   editor needs to be loaded on demand; what the editor itself gains (a menu entry, a button) has
-  about 0.3 kB left. (Phase 4, Phase 5, Phase 6, Phase 7, Phase 8)
+  about 0.2 kB left. (Phase 4, Phase 5, Phase 6, Phase 7, Phase 8, Phase 10: 84.8 kB)
 - Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
   (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
   made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)
@@ -165,3 +165,11 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - The mirror is written by one window of the app. When that window is a background tab, Chrome
   slows its timers, so a change can take a little longer than the usual two seconds to reach the
   folder. (Phase 9)
+- A dimension's label is placed by Excalidraw when it draws the arrow, so the label's stored `x`
+  and `y` stay where it was made when the arrow is moved. It is drawn in the right place, on the
+  canvas and in the PDF, and plain Excalidraw places it the same way. (Phase 10)
+- A balloon whose number is typed over with something long (`7A`, `12B`) wraps it inside the
+  circle, which is sized for the number it was given. Making the circle larger by hand fixes it.
+  (Phase 10)
+- A new balloon takes the highest number on the board plus one, not the lowest free one, so after
+  a deletion the gap stays until "Renumber balloons" closes it (the phase file's rule). (Phase 10)
