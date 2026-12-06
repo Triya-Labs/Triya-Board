@@ -968,8 +968,12 @@ function stripScene(strip: NonNullable<SceneDefinition["strip"]>) {
  */
 const PDF_PAGE = "golden-pdf-page-png";
 const PDF_PAGE_IMAGE: SceneImage = { id: PDF_PAGE, mimeType: "image/png", source: "pdf-page" };
-/** The page is A4 landscape, at 96 scene units to the inch. */
-const PDF_PAGE_SIZE = { width: mm(297), height: mm(210) };
+/**
+ * The page is Letter landscape, at 96 scene units to the inch. pdf.js puts the edges of a
+ * picture on whole pixels, so the pictures of a page are placed with their edges on whole
+ * pixels of the suite's pictures (1.5 px a scene unit): even numbers of scene units.
+ */
+const PDF_PAGE_SIZE = { width: 1056, height: 816 };
 
 /** Mark-up, in red, over a page: a cloud of sorts, an arrow and a note. */
 function markUp(s: Shapes, at: { x: number; y: number }, scale: number): void {
@@ -1009,7 +1013,7 @@ function pdfReferenceScene() {
   const s = new Shapes(name);
   // Two pictures of the page side by side, as "Reference image" inserts them (IN-2): ordinary
   // pictures, the second smaller, the same file twice.
-  const scale = 0.42;
+  const scale = 0.5;
   s.add(
     "image",
     image(PDF_PAGE, {
@@ -1024,15 +1028,15 @@ function pdfReferenceScene() {
     image(PDF_PAGE, {
       x: 60 + PDF_PAGE_SIZE.width * scale + 30,
       y: 80,
-      width: PDF_PAGE_SIZE.width * scale * 0.6,
-      height: PDF_PAGE_SIZE.height * scale * 0.6,
+      width: PDF_PAGE_SIZE.width * scale * 0.5,
+      height: PDF_PAGE_SIZE.height * scale * 0.5,
     }),
   );
   markUp(s, { x: 120, y: 520 }, 1);
   return define(
     name,
     "Pages of a PDF inserted as reference images, with mark-up beside them",
-    [sheet("A3", "landscape")],
+    [sheet("Tabloid", "landscape")],
     s,
     [PDF_PAGE_IMAGE],
   );
@@ -1056,7 +1060,7 @@ function pdfBackgroundScene() {
   return define(
     name,
     "A PDF page as a sheet background, with mark-up drawn on it and the stamp",
-    [sheet("A4", "landscape", { fromPdf: { background: PDF_PAGE } })],
+    [sheet("Letter", "landscape", { fromPdf: { background: PDF_PAGE } })],
     s,
     [PDF_PAGE_IMAGE],
   );

@@ -197,6 +197,15 @@ The limits, frozen in Phase 6 (`tests/golden/thresholds.ts`; how they were set: 
 
 Changing a limit or removing a scene needs a DECISIONS.md entry that names the specific case.
 
+**pdf.js puts pictures on whole pixels.** When it draws an upright picture it rounds the
+picture's edges to whole pixels of its canvas; the canvas's own picture does not. A large picture
+whose edges fall between pixels is then drawn up to half a pixel taller or wider, and a long line
+in it differs along its whole length. That is a difference in the reader, not in the PDF. So the
+scenes with page-sized pictures (`pdf-reference-images`, `pdf-sheet-background`) use paper that
+is a whole number of pixels at 2 px per point (Tabloid, Letter: A4 is 1190.6 px tall) and put
+their pictures' edges on whole pixels. Shubham chose this on 2026-12-06 (D-033), with the check's
+code and limits unchanged. A new scene with a large picture must do the same.
+
 **The suite is tested too.** `tests/golden/defects.spec.ts` compares the PDF of one scene with
 the canvas's picture of a board that differs from it in one thing, fifteen times over: a shape,
 an arrow or a thin dashed line that is missing, a shape moved by 3 pt, in another colour, without

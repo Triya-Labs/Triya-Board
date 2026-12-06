@@ -89,10 +89,12 @@ function textsOf(skeletons: readonly Skeleton[]): { fontFamily: number; text: st
 
 /**
  * The PDF whose page the PDF insert scenes show: a small process sketch with a title block, made
- * here with jsPDF, A4 landscape. Strong lines and large text, as a drawing someone would mark up.
+ * here with jsPDF, Letter landscape. Strong lines and large text, as a drawing someone would mark
+ * up. Letter, because its size in pixels is whole at the suite's 2 px per point: pdf.js puts
+ * the edges of a picture on whole pixels, which the canvas does not (TESTING.md, "PDF fidelity").
  */
 function corpusPdf(): string {
-  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+  const doc = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
   const width = doc.internal.pageSize.getWidth();
   const height = doc.internal.pageSize.getHeight();
   doc.setDrawColor(20, 20, 20);

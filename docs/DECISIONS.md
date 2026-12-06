@@ -817,5 +817,13 @@ Phase 7, IN-1 … IN-7 and TTL-4. ARCHITECTURE §6.3 and §9 describe the result
 - **Pictures are PNG** whatever the page holds, so text stays crisp and identical pages give
   identical files (IN-5 dedupe by SHA-256). The encoded size is reported after an insert, so
   someone inserting a 40-page scan sees what it cost; storage limits are Phase 8.
+- **The two new fidelity scenes use Letter and Tabloid paper.** pdf.js rounds the edges of every
+  upright picture to whole pixels, and an A4 page is 1190.6 px tall in the suite, so an A4 page
+  picture was drawn 0.3 px taller than on the canvas and one line of it failed the frozen region
+  limit by 3 %. The PDF itself is right. Shubham chose on 2026-12-06 to give these scenes paper
+  that is whole pixels and pictures placed on whole pixels, leaving the check and every limit as
+  they were; all 35 checks then pass, the two new scenes far inside the limits. (An attempt to
+  stretch pdf.js's picture to the canvas's whole-pixel height changed nothing here and broke two
+  other scenes; it was undone.)
 - **Revisit** if milestone M3 shows iPads that cannot hold a 4096 × 4096 canvas, or if
   real-world PDFs show the default stamp place to be a poor first guess.

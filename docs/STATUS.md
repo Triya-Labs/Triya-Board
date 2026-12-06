@@ -134,3 +134,7 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   is the PRD's design (non-goal, IN-7); cropping a region gives the full 300 DPI. (Phase 7)
 - The 16.7-megapixel picture limit for inserted pages is the classic iPad Safari canvas ceiling,
   assumed and not yet tried on a real iPad. Checked at gate M3. (Phase 7)
+- The fidelity suite reads PDFs with pdf.js, which puts the edges of a picture on whole pixels. A
+  page-sized picture on paper that is not a whole number of pixels (A4 at the suite's 2 px per
+  point) then differs by a fraction of a pixel along long lines. The PDF insert scenes use Letter
+  and Tabloid for this reason (D-033, TESTING.md). (Phase 7)
