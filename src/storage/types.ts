@@ -1,3 +1,5 @@
+import type { BackupRecord, BackupStatus } from "@/core/backup";
+import type { ImportedExport } from "@/core/dataFormat";
 import type {
   BlobRecord,
   BoardRecord,
@@ -30,6 +32,8 @@ export interface Storage {
   readonly blobs: BlobsRepository;
   readonly trash: TrashRepository;
   readonly settings: SettingsRepository;
+  readonly backup: BackupRepository;
+  readonly imports: ImportsRepository;
   /** Closes the database. For tests. */
   close(): void;
 }
@@ -362,4 +366,47 @@ export interface TrashRepository {
 export interface SettingsRepository {
   get<K extends keyof SettingsMap>(key: K): Promise<SettingsMap[K] | undefined>;
   set<K extends keyof SettingsMap>(key: K, value: SettingsMap[K]): Promise<void>;
+}
+
+/** The backup status as it is now (STO-3). */
+export interface BackupReport {
+  readonly status: BackupStatus;
+  readonly record: BackupRecord;
+  /** Changes have gone about a week without a backup, and the reminder was not put off today. */
+  readonly reminderDue: boolean;
+}
+
+/**
+ * Backup bookkeeping (STO-3, ARCHITECTURE §10.4). Every change to what an export holds is
+ * noted by the storage layer itself; a full export records a backup.
+ */
+export interface BackupRepository {
+  report(): Promise<BackupReport>;
+  /**
+   * Records a full backup whose reading began at `startedAt`. Changes made after that are still
+   * changes. A partial export is not a backup and is not recorded.
+   */
+  recordFullBackup(startedAt: number): Promise<BackupReport>;
+  /** Puts the reminder off for a day. */
+  dismissReminder(): Promise<void>;
+}
+
+/** What an import created. */
+export interface ImportResult {
+  /** The projects created, by id; the built-in Unfiled project when content went there. */
+  readonly projectIds: readonly string[];
+  /** The names they were given, a suffix added where a project of the same name exists. */
+  readonly projectNames: readonly string[];
+  readonly boards: number;
+  readonly revisions: number;
+}
+
+export interface ImportsRepository {
+  /**
+   * Imports an export that has been read and checked (EXP-3). Everything becomes a copy with new
+   * ids; nothing is merged into what is there. A project whose name is taken gets " (2)", " (3)",
+   * …; what the export had in Unfiled goes into Unfiled. All of it is written in one transaction,
+   * or none of it.
+   */
+  importExport(imported: ImportedExport): Promise<ImportResult>;
 }

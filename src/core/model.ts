@@ -1,3 +1,5 @@
+import type { BackupRecord } from "./backup";
+
 /**
  * The records Triya Board keeps in browser storage (ARCHITECTURE §5.2). These types describe
  * format generation 1. A change that rewrites existing records needs a new generation (§5.5);
@@ -259,6 +261,8 @@ export interface SettingsMap {
   readonly authorName: string | null;
   /** How the PDF insert dialog put pages on the board last time, offered again (IN-4). */
   readonly lastInsertMode: "reference" | "background";
+  /** When work was last backed up, and since when it has changes that are not (STO-3). */
+  readonly backup: BackupRecord;
 }
 
 export interface SettingRecord {

@@ -113,9 +113,9 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | --- | --- | --- | --- | --- |
 | STO-1 | Browser storage is the single source of truth | 1 | done | `tests/e2e/sto-1-persistence.spec.ts`, `src/storage/storageRuntime.test.ts`, `src/features/board/draftSaver.test.ts`, `src/core/autosave.test.ts`, `src/core/draftContent.test.ts` |
 | STO-2 | Optional linked folder with one-way mirror (Chrome, Edge) | 9 | planned | |
-| STO-3 | Backup status always visible; reminder; firmer on iPad | 8, 9 | planned | |
+| STO-3 | Backup status always visible; reminder; firmer on iPad | 8, 9 | planned | Phase 8 (zip backups): `tests/e2e/sto-3-backup.spec.ts` (never → changes → backed up → changes; reminder after seven days with a mocked clock, daily after "Later", install guidance on `webkit-ipad`), `src/core/backup.test.ts`, `src/storage/backupRuntime.test.ts`. The mirror's part of the status: Phase 9 |
 | STO-4 | Personal library in mirrors and backups | 11 | planned | |
-| STO-5 | Storage meter; warning and critical levels | 8 | planned | |
+| STO-5 | Storage meter; warning and critical levels | 8 | done | `tests/e2e/sto-5-storage.spec.ts` (mocked estimate: warning at 70 %; at 90 % PDF insert and issue refused with "Empty Trash" first while drawing, export and backup work; no quota never blocks), `src/core/backup.test.ts` (levels, wording), `src/storage/backupRuntime.test.ts` (`storageGate`) |
 | STO-6 | One editor per board; read-only second window; take over | 1 | done | `tests/e2e/sto-6-one-editor.spec.ts`, `src/storage/boardLock.test.ts` |
 | STO-7 | Format upgrade keeps old data until the new copy is verified | 1, 12 | planned | Phase 1: the framework, proven with a synthetic upgrade, `src/storage/migrate.test.ts`. Rehearsal on real data: Phase 12 |
 
@@ -123,10 +123,10 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| EXP-1 | Zip and mirror share one open format | 8, 9 | planned | |
-| EXP-2 | Export at any level | 8 | planned | |
-| EXP-3 | Import always copies, never merges | 8 | planned | |
-| EXP-4 | Boards open sensibly in plain Excalidraw | 3, 4, 8, 10 | planned | Sheets (Phase 3): `tests/e2e/exp-4-plain-excalidraw.spec.ts` (named frames, all content, metadata kept, no errors in the bench page) |
+| EXP-1 | Zip and mirror share one open format | 8, 9 | planned | Phase 8 (the format and the zip): `src/format/dataFormatDoc.test.ts` (the writer's tree and every JSON file match DATA-FORMAT.md), `src/core/dataFormat.test.ts` (naming, plans, version check). The mirror: Phase 9 |
+| EXP-2 | Export at any level | 8 | done | `tests/e2e/exp-2-export.spec.ts` (board, folder, project and everything each give exactly their subtree; save picker), `src/core/dataFormat.test.ts` (plans per scope), `src/format/streaming.test.ts` (300 MB export under a fixed memory ceiling) |
+| EXP-3 | Import always copies, never merges | 8 | done | `tests/e2e/exp-3-import.spec.ts` (summary, then a copy beside the original; foreign and newer zips refused, nothing changes), `src/format/roundTrip.test.ts` (round trip with new ids and byte-identical PDFs, two imports give two copies, newer version, partial and damaged zips, a failed write leaves nothing) |
+| EXP-4 | Boards open sensibly in plain Excalidraw | 3, 4, 8, 10 | planned | Sheets (Phase 3): `tests/e2e/exp-4-plain-excalidraw.spec.ts` (named frames, all content, metadata kept, no errors in the bench page). Exports (Phase 8): the same spec loads every `.excalidraw` of an export, draft and frozen revision, in the bench page and checks its picture is drawn. Annotations: Phase 10 |
 | EXP-5 | Plain `.excalidraw` opens as a new board in Unfiled | 2 | done | `tests/e2e/exp-5-open-file.spec.ts`, `src/core/drawingFile.test.ts`, `src/storage/organise.test.ts` (`importScene`) |
 | EXP-6 | Paste from excalidraw.com | 2 | done | `tests/e2e/exp-6-clipboard.spec.ts`. A paste from the real site is checked at gate M1 |
 

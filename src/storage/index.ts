@@ -27,7 +27,7 @@ export {
   RevisionNotFoundError,
 } from "./revisionErrors";
 export type { GateAnswer, GatedWrite } from "./storageGate";
-export { storageGate } from "./storageGate";
+export { readStorage, storageGate } from "./storageGate";
 export type * from "./types";
 
 let opening: Promise<Storage> | undefined;

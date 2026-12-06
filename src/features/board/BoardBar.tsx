@@ -1,4 +1,5 @@
 import "./BoardBar.css";
+import type { ReactNode } from "react";
 import { Link } from "wouter";
 import type { StyleMode } from "@/core/style";
 
@@ -21,6 +22,8 @@ export interface BoardBarProps {
   readonly onToggleSheets: (() => void) | undefined;
   /** Shows or hides the revision list (REV-5). Undefined until the revision tools are loaded. */
   readonly onToggleRevisions: (() => void) | undefined;
+  /** The backup status and storage meter (STO-3, STO-5), once the backup tools are loaded. */
+  readonly backupStatus?: ReactNode;
 }
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
@@ -46,6 +49,7 @@ export function BoardBar({
   onAddSheet,
   onToggleSheets,
   onToggleRevisions,
+  backupStatus,
 }: BoardBarProps) {
   const handDrawn = styleMode === "hand-drawn";
   return (
@@ -146,6 +150,7 @@ export function BoardBar({
       >
         Revisions
       </button>
+      {backupStatus}
     </div>
   );
 }

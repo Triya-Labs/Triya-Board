@@ -51,6 +51,8 @@ type SheetsModule = typeof import("@/features/sheets");
 /** Revisions and PDF export, downloaded with them. */
 type RevisionsModule = typeof import("@/features/revisions");
 type RevisionsController = import("@/features/revisions").RevisionsController;
+/** Backup status, storage meter, export and import, downloaded with the sheet tools. */
+type BackupModule = typeof import("@/features/backup");
 /** PDF page insert, downloaded when it is first asked for (IN-1). */
 type InsertModule = typeof import("@/pdf-insert");
 
@@ -273,6 +275,7 @@ function BoardEditor({
   const [revisionsModule, setRevisionsModule] = useState<RevisionsModule>();
   /** Revisions of this board: issuing, the revision list and PDF export (REV-1 … REV-9). */
   const [revisions, setRevisions] = useState<RevisionsController>();
+  const [backupModule, setBackupModule] = useState<BackupModule>();
   /** The PDF insert dialog, while it is open. */
   const [insertDialog, setInsertDialog] = useState<InsertModule>();
   /** The hash of the draft as this editor last stored it. Before that, the board's record has it. */
@@ -339,6 +342,12 @@ function BoardEditor({
             if (!cancelled) setRevisionsModule(module);
           },
           (error: unknown) => console.error("The revision tools could not be loaded", error),
+        );
+        import("@/features/backup").then(
+          (module) => {
+            if (!cancelled) setBackupModule(module);
+          },
+          (error: unknown) => console.error("The backup tools could not be loaded", error),
         );
       });
     });
@@ -645,6 +654,7 @@ function BoardEditor({
               onAddSheet={sheets?.startPlacing}
               onToggleSheets={sheets && toggleSheets}
               onToggleRevisions={revisions && toggleRevisions}
+              backupStatus={backupModule ? <backupModule.BackupStatus compact /> : undefined}
             />
           )
         }
@@ -692,6 +702,17 @@ function BoardEditor({
           draftHash={savedHash ?? board?.draftHash}
           issuedHash={board?.issuedHash}
           readOnly={readOnly}
+        />
+      ) : null}
+      {backupModule ? (
+        <backupModule.BackupHost
+          storage={storage}
+          refreshKey={saveCount}
+          board={
+            board
+              ? { id: board.id, name: `${number ? `${number} ` : ""}${title ?? board.title}` }
+              : undefined
+          }
         />
       ) : null}
       {insertDialog && canvas && sheets && storage && !readOnly ? (
