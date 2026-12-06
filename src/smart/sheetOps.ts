@@ -1,6 +1,7 @@
-import type { Rect, SceneElement } from "@/core/sheets";
+import { nearestPaper } from "@/core/pdfInsert";
+import type { Rect, SceneElement, Size } from "@/core/sheets";
 import { elementsToAdopt, findSheets, paperSize, sheetScale } from "@/core/sheets";
-import type { SheetMeta, SheetOrientation, SheetSize } from "@/core/triyaMeta";
+import type { SheetBackgroundMeta, SheetMeta, SheetOrientation, SheetSize } from "@/core/triyaMeta";
 import { withTriyaMeta } from "@/core/triyaMeta";
 import type { ReconcileContext } from "./reconcile";
 import { reconcile } from "./reconcile";
@@ -65,6 +66,75 @@ export function addSheet(
   return reconcile(next, context).elements;
 }
 
+/** A sheet made from a PDF page (IN-3). */
+export interface NewPdfSheet {
+  /** The id the new frame gets. */
+  readonly id: string;
+  /** The id the picture of the page gets. */
+  readonly backgroundId: string;
+  /** The picture's file on the canvas. */
+  readonly fileId: string;
+  /** The page, or the region of it, in points: the sheet's paper, to the point. */
+  readonly paper: Size;
+  /** Where the frame goes, at sheet scale 1. */
+  readonly rect: Rect;
+}
+
+/**
+ * Adds a sheet for each PDF page, in the given order, at the end of the sheet list (IN-3). Each
+ * has the page's exact size, the page's picture behind it, locked, and a stamp in place of the
+ * title strip (TTL-4), which the reconciler adds.
+ */
+export function addPdfSheets(
+  elements: readonly SceneElement[],
+  sheets: readonly NewPdfSheet[],
+  context: ReconcileContext = {},
+): readonly SceneElement[] {
+  let order = findSheets(elements).reduce((max, found) => Math.max(max, found.meta.order), 0);
+  const added: SceneElement[] = [];
+  for (const sheet of sheets) {
+    order += 1;
+    const named = nearestPaper(sheet.paper);
+    const meta: SheetMeta = {
+      v: 1,
+      kind: "sheet",
+      size: named.size,
+      orientation: named.orientation,
+      order,
+      paper: { widthPt: sheet.paper.width, heightPt: sheet.paper.height },
+      source: "pdf",
+    };
+    const background: SheetBackgroundMeta = { v: 1, kind: "sheetBackground", sheetId: sheet.id };
+    const picture: SceneElement & Readonly<Record<string, unknown>> = {
+      id: sheet.backgroundId,
+      type: "image",
+      ...sheet.rect,
+      angle: 0,
+      fileId: sheet.fileId,
+      status: "saved",
+      scale: [1, 1],
+      crop: null,
+      locked: true,
+      frameId: sheet.id,
+      groupIds: [],
+      customData: withTriyaMeta(undefined, background),
+    };
+    const frame: SceneElement = {
+      id: sheet.id,
+      type: "frame",
+      ...sheet.rect,
+      angle: 0,
+      name: null,
+      frameId: null,
+      groupIds: [],
+      customData: withTriyaMeta(undefined, meta),
+    };
+    // The page lies under everything drawn on it later; the frame goes after its child.
+    added.push(picture, frame);
+  }
+  return reconcile([...elements, ...added], context).elements;
+}
+
 /** Writes the sheet list in the given order. Ids that are not sheets are ignored. */
 export function reorderSheets(
   elements: readonly SceneElement[],
@@ -116,6 +186,8 @@ export function changeSheetPaper(
 ): readonly SceneElement[] {
   const sheet = findSheets(elements).find((found) => found.element.id === sheetId);
   if (!sheet) return elements;
+  // A sheet made from a PDF page has the page's size: another paper would stretch the page.
+  if (sheet.meta.source === "pdf") return elements;
   if (sheet.meta.size === size && sheet.meta.orientation === orientation) return elements;
   const scale = sheetScale(sheet.element.width, sheet.meta);
   const paper = paperSize(size, orientation);

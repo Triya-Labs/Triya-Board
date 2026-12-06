@@ -232,3 +232,35 @@ export const PDF_TEXT_MAX_SPACING_EM = 0.08;
  * stroke, an arrowhead, the wobble of a hand-drawn line.
  */
 export const PDF_RASTER_ELEMENT_MARGIN = 24;
+
+/**
+ * PDF page insert (IN-5, IN-6, IN-7, ARCHITECTURE §9). A page, or a region of one, is drawn
+ * as a picture at this many dots per inch of the source page …
+ */
+export const INSERT_DPI = 300;
+/**
+ * … but never as a picture of more than this many pixels: 4096 × 4096, the largest canvas an
+ * iPad is sure to draw (it returns a blank picture, without an error, for a larger one). A3
+ * lands at about 294 DPI, A2 at 208, A1 at 147, A0 at 104.
+ */
+export const INSERT_MAX_PIXELS = 4096 * 4096;
+/**
+ * A whole page this large or larger (A2: 420 × 594 mm, by area, with 1 % to spare for pages
+ * that are a little smaller than they say) is inserted with the warning that small text may be
+ * soft (IN-7).
+ */
+export const INSERT_SOFT_PAGE_MIN_AREA_MM2 = 420 * 594 * 0.99;
+/** Reference images fill this share of the visible canvas, along its tighter side (IN-2). */
+export const INSERT_REFERENCE_VIEW_FILL = 0.65;
+/** The space between pages laid out in a row, as a share of the tallest page's height. */
+export const INSERT_ROW_GAP_SHARE = 0.05;
+/** How wide the insert dialog draws a page's thumbnail, in CSS pixels. */
+export const INSERT_THUMBNAIL_WIDTH_PX = 150;
+
+/**
+ * The stamp on a sheet made from a PDF page (TTL-4, ARCHITECTURE §6.3). Sizes are on the printed
+ * sheet, like the title strip's, and are multiplied by the sheet scale on the canvas.
+ */
+export const STAMP_INSET_MM = 5;
+export const STAMP_HEIGHT_MM = 11;
+export const STAMP_CELL_MM = { number: 30, revision: 12, date: 22, mark: 24 } as const;

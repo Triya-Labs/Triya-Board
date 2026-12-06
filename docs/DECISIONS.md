@@ -783,3 +783,47 @@ Phase 6, OUT-4 and REV-2.
   height and its pages spilled out of it, so the row with "Issue" sat in the middle of a long
   document instead of at the bottom. No test looked at where the row was; the new preview test
   checks that a page comes to rest under the bar.
+
+### D-033 · 2026-12-06 · PDF page insert and the stamp
+
+Phase 7, IN-1 … IN-7 and TTL-4. ARCHITECTURE §6.3 and §9 describe the result.
+
+- **pdf.js gets everything it may ask for from the app.** A PDF made elsewhere can name fonts it
+  does not carry, use Chinese, Japanese or Korean character maps, or hold JPEG 2000 or JBIG2
+  images. pdf.js would otherwise fetch those from where it was installed or skip them. The build
+  copies its character maps, standard fonts and image decoders into `public/pdfjs/`, about 2.9 MB,
+  and the service worker precaches them so an insert works offline. The alternative, leaving them
+  out, draws some real-world PDFs with wrong or missing text.
+- **"A2 or larger" is by area.** A page warns when its area is at least that of A2 (with 1 %
+  tolerance), in either orientation. ANSI D warns; ANSI C, Tabloid and A3 do not. A crop never
+  warns: it is drawn at the full 300 DPI for its own area, within the same pixel budget.
+- **The reference row fills 65 % of the view** along its tighter side, the middle of IN-2's
+  60–70 %. Pages keep their relative sizes; a gap of 5 % of the tallest page separates them.
+- **A sheet made from a page is exactly the page.** Its frame stores the page's size in points;
+  `size` and `orientation` name the nearest paper (for labels only), and a page of no named size
+  is labelled in millimetres ("500 × 300 mm"). Changing the paper of such a sheet is not offered:
+  the picture would no longer fit it. This reverses a Phase 3 behaviour where "Paper…" on a sheet
+  of custom size replaced it with a named size; that still holds for other sheets.
+- **The background is held on its sheet by a rule** (the background rule), not only by `locked`:
+  moving, resizing or reordering sheets brings it along, and a background whose sheet is deleted
+  becomes an ordinary picture, like any other content of a removed sheet.
+- **The stamp is a group of unlocked parts with one anchor.** Excalidraw drags a group as a
+  unit, so the parts stay together; the outline's position is the stamp's position and the rule
+  lays out the rest from it. Unlocked means a single part can be moved, edited or deleted, and
+  the rule puts it back. Default place is the bottom-right corner, 5 mm in. A page's own title
+  block often sits there; the stamp is small (11 mm high) and meant to be dragged to a clear spot.
+- **The author is not asked for on a board whose only sheets are PDF pages**: the stamp does not
+  show the author. The question comes with the first sheet that has a strip.
+- **Pictures are PNG** whatever the page holds, so text stays crisp and identical pages give
+  identical files (IN-5 dedupe by SHA-256). The encoded size is reported after an insert, so
+  someone inserting a 40-page scan sees what it cost; storage limits are Phase 8.
+- **The two new fidelity scenes use Letter and Tabloid paper.** pdf.js rounds the edges of every
+  upright picture to whole pixels, and an A4 page is 1190.6 px tall in the suite, so an A4 page
+  picture was drawn 0.3 px taller than on the canvas and one line of it failed the frozen region
+  limit by 3 %. The PDF itself is right. Shubham chose on 2026-12-06 to give these scenes paper
+  that is whole pixels and pictures placed on whole pixels, leaving the check and every limit as
+  they were; all 35 checks then pass, the two new scenes far inside the limits. (An attempt to
+  stretch pdf.js's picture to the canvas's whole-pixel height changed nothing here and broke two
+  other scenes; it was undone.)
+- **Revisit** if milestone M3 shows iPads that cannot hold a 4096 × 4096 canvas, or if
+  real-world PDFs show the default stamp place to be a poor first guess.

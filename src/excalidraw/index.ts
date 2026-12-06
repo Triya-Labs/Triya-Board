@@ -9,7 +9,13 @@ export type {
   InitialScene,
 } from "./BoardCanvas";
 export { BoardCanvas } from "./BoardCanvas";
-export type { CanvasApi, SceneSnapshot, SheetPicture, SheetPictureResult } from "./canvasApi";
+export type {
+  CanvasApi,
+  NewCanvasFile,
+  SceneSnapshot,
+  SheetPicture,
+  SheetPictureResult,
+} from "./canvasApi";
 export { CANVAS_LAYER_CLASS } from "./canvasLayer";
 export { preloadBoardCanvas } from "./loader";
 export type * from "./types";

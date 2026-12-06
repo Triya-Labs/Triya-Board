@@ -155,14 +155,20 @@ describe("changeSheetPaper (SHT-1)", () => {
   });
 
   it("drops a custom paper when a named size is chosen", () => {
+    const meta = { ...sheetMeta(1), paper: { widthPt: 720, heightPt: 360 } };
+    const scene = reconcile([sheetElement("a", meta)]).elements;
+    const next = changeSheetPaper(scene, "a", "A4", "portrait");
+    expect(readSheetMeta(next[0] as SceneElement)).toEqual(sheetMeta(1, "A4", "portrait"));
+  });
+
+  it("leaves a sheet made from a PDF page at the page's size (IN-3)", () => {
     const meta = {
       ...sheetMeta(1),
       paper: { widthPt: 720, heightPt: 360 },
       source: "pdf" as const,
     };
     const scene = reconcile([sheetElement("a", meta)]).elements;
-    const next = changeSheetPaper(scene, "a", "A4", "portrait");
-    expect(readSheetMeta(next[0] as SceneElement)).toEqual(sheetMeta(1, "A4", "portrait"));
+    expect(changeSheetPaper(scene, "a", "A4", "portrait")).toBe(scene);
   });
 
   it("does nothing when the paper is the same, or the id is not a sheet", () => {

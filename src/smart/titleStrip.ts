@@ -152,10 +152,23 @@ export function stripRoomMm(variant: StripVariant): number {
 // Fitting text into a cell
 // ---------------------------------------------------------------------------------------------
 
-/** Thrown inside the generator when the font is not there yet. Never leaves this module. */
+/** Thrown inside a generator when the font is not there yet. Never leaves the smart layer. */
 const NOT_MEASURABLE = Symbol("not measurable");
 
-function sizeOf(measure: MeasureText, text: string, fontSize: number): TextSize {
+/**
+ * Runs a generator that measures text, and gives undefined when the font for the text is not
+ * there yet.
+ */
+export function unlessUnmeasurable<T>(generate: () => T): T | undefined {
+  try {
+    return generate();
+  } catch (error) {
+    if (error === NOT_MEASURABLE) return undefined;
+    throw error;
+  }
+}
+
+export function sizeOf(measure: MeasureText, text: string, fontSize: number): TextSize {
   const size = measure(text, fontSize);
   if (!size) throw NOT_MEASURABLE;
   return size;
@@ -227,20 +240,37 @@ export function fitText(
 // Elements
 // ---------------------------------------------------------------------------------------------
 
-interface Builder {
-  readonly sheet: StripSheet;
+/** What a part needs to know about its sheet. */
+export type PartSheet = Pick<StripSheet, "id" | "scale">;
+
+/** What the parts of a title strip or a stamp are made with. */
+export interface Builder<S extends PartSheet = StripSheet> {
+  /** Which of the two the parts belong to. */
+  readonly kind: "titleStrip" | "stamp";
+  readonly sheet: S;
   readonly measure: MeasureText;
   /** Millimetres on paper as scene units on this sheet. */
   readonly mm: (value: number) => number;
   readonly elements: StripElement[];
 }
 
+/** The id of a stamp part (TTL-4), made the same way as a strip part's. */
+export function stampElementId(sheetId: string, part: string): string {
+  return `${sheetId}:stamp:${part}`;
+}
+
+/** The group all parts of one sheet's stamp are in: it is dragged as one. */
+export function stampGroupId(sheetId: string): string {
+  return `${sheetId}:stamp`;
+}
+
 /** What every part carries. Only fields Excalidraw keeps exactly as given are set. */
-function part(builder: Builder, name: string, type: string): StripElement {
-  const { sheet } = builder;
-  const meta: SheetPartMeta = { v: 1, kind: "titleStrip", sheetId: sheet.id, part: name };
+function part(builder: Builder<PartSheet>, name: string, type: string): StripElement {
+  const { sheet, kind } = builder;
+  const meta: SheetPartMeta = { v: 1, kind, sheetId: sheet.id, part: name };
+  const stamp = kind === "stamp";
   return {
-    id: stripElementId(sheet.id, name),
+    id: stamp ? stampElementId(sheet.id, name) : stripElementId(sheet.id, name),
     type,
     x: 0,
     y: 0,
@@ -248,8 +278,10 @@ function part(builder: Builder, name: string, type: string): StripElement {
     height: 0,
     angle: 0,
     frameId: sheet.id,
-    groupIds: [stripGroupId(sheet.id)],
-    locked: true,
+    groupIds: [stamp ? stampGroupId(sheet.id) : stripGroupId(sheet.id)],
+    // A strip is fixed to its sheet. A stamp is not locked, because it can be dragged to a
+    // clear place (TTL-4); what is written on it is put back all the same.
+    locked: !stamp,
     strokeColor: STROKE,
     backgroundColor: "transparent",
     fillStyle: "solid",
@@ -263,13 +295,13 @@ function part(builder: Builder, name: string, type: string): StripElement {
   };
 }
 
-function addBox(builder: Builder, name: string, rect: Rect): void {
+export function addBox(builder: Builder<PartSheet>, name: string, rect: Rect): void {
   // White, so that the strip reads whatever lies under it. PDFs are light on white.
   builder.elements.push({ ...part(builder, name, "rectangle"), ...rect, backgroundColor: PAPER });
 }
 
-function addLine(
-  builder: Builder,
+export function addLine(
+  builder: Builder<PartSheet>,
   name: string,
   x: number,
   y: number,
@@ -293,8 +325,8 @@ function addLine(
  * Adds a text part with its top-left corner at the given place, fitted into `maxWidth`, and
  * returns its height. Nothing is added for text that is blank.
  */
-function addText(
-  builder: Builder,
+export function addText(
+  builder: Builder<PartSheet>,
   name: string,
   text: string,
   at: { x: number; y: number },
@@ -486,7 +518,13 @@ export function titleStripElements(
 ): StripElement[] | undefined {
   if (variant === "none") return [];
   const mm = (value: number) => mmToUnits(value) * sheet.scale;
-  const builder: Builder = { sheet, measure: options.measure, mm, elements: [] };
+  const builder: Builder = {
+    kind: "titleStrip",
+    sheet,
+    measure: options.measure,
+    mm,
+    elements: [],
+  };
   const inset = mm(TITLE_STRIP_INSET_MM);
   const height = mm(TITLE_STRIP_HEIGHT_MM);
   const strip: Rect = {
@@ -495,14 +533,11 @@ export function titleStripElements(
     width: sheet.rect.width - 2 * inset,
     height,
   };
-  try {
+  return unlessUnmeasurable(() => {
     addStrip(builder, fields, strip);
     if (variant === "minimal-with-revisions" && sheet.number === 1) {
       addRevisionTable(builder, options.revisions ?? [], strip);
     }
-  } catch (error) {
-    if (error === NOT_MEASURABLE) return undefined;
-    throw error;
-  }
-  return builder.elements;
+    return builder.elements;
+  });
 }

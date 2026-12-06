@@ -59,3 +59,21 @@ export function drawPhoto(): string {
   context.stroke();
   return canvas.toDataURL("image/jpeg", 0.85);
 }
+
+/**
+ * A page of a PDF as the insert dialog makes it a picture: opened with the app's pdf.js reader
+ * and drawn by the app's own insert code, at the sharpness its policy gives an A4 page (IN-5).
+ */
+export async function drawPdfPage(base64: string): Promise<string> {
+  const { openPdf } = await import("../../src/pdf/reader.ts");
+  const { drawPagePicture } = await import("../../src/pdf-insert/pagePicture.ts");
+  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  const pdf = await openPdf(bytes.buffer, { foreign: true });
+  try {
+    const page = await pdf.pageSize(1);
+    const picture = await drawPagePicture(pdf, { pageNumber: 1, page });
+    return picture.file.dataURL;
+  } finally {
+    await pdf.close();
+  }
+}

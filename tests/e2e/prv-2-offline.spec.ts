@@ -11,6 +11,7 @@ import {
   waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { imagesOnCanvas, insertFromPdf, PAGE, pictureFacts, samplePdf } from "./pdfInsert.ts";
 import { exportCurrentPdf, pageOperations, readPdf, waitForRevisions } from "./revisions.ts";
 import { openSheetList, placeSheet } from "./sheets.ts";
 
@@ -110,6 +111,31 @@ test.describe("PRV-2: installable and fully usable offline after first load", ()
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   });
 
+  test("after one online visit PDF pages are inserted with the network off (IN-1)", async ({
+    page,
+    context,
+  }) => {
+    await openEditor(page);
+    await waitForServiceWorker(page);
+
+    await context.setOffline(true);
+    await page.reload();
+    await waitForCanvas(page);
+
+    // The insert dialog, pdf.js, its worker and the standard font the sample PDF names without
+    // carrying it were never asked for while online.
+    await insertFromPdf(page, samplePdf([PAGE.A4, PAGE.A4]), {
+      pageCount: 2,
+      pages: [1, 2],
+      mode: "background",
+    });
+    await expect.poll(async () => (await imagesOnCanvas(page)).length).toBe(2);
+    const [first] = await imagesOnCanvas(page);
+    if (!first) throw new Error("no image");
+    expect((await pictureFacts(page, first.fileId)).red).toBeGreaterThan(0.02);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  });
+
   test("a deep link opened offline still reaches the app", async ({ page, context }) => {
     await openEditor(page);
     await waitForServiceWorker(page);
@@ -191,6 +217,15 @@ test.describe("PRV-2: installable and fully usable offline after first load", ()
     expect(precached.filter((path) => path.startsWith("/assets/")).length).toBeGreaterThan(
       loaded.length,
     );
+    // What pdf.js needs for PDFs made elsewhere: standard fonts, character maps, decoders.
+    for (const file of [
+      "/pdfjs/standard_fonts/FoxitSerif.pfb",
+      "/pdfjs/standard_fonts/LiberationSans-Regular.ttf",
+      "/pdfjs/cmaps/UniJIS-UCS2-H.bcmap",
+      "/pdfjs/wasm/openjpeg.wasm",
+    ]) {
+      expect(precached, `${file} is precached`).toContain(file);
+    }
     // All font families Excalidraw can draw with, not only the one in use.
     for (const family of [
       "Excalifont",

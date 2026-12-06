@@ -97,6 +97,7 @@ describe("the page of a casual export (OUT-4)", () => {
       orientation: "landscape",
       printingIds: ["a", "b"],
       crossingIds: [],
+      fromPdf: false,
     });
     expect(sheets[0]?.scale).toBeCloseTo(made?.page.scale ?? 0);
     // The content is given back untouched.

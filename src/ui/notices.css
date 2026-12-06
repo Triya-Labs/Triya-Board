@@ -27,3 +27,7 @@
 .tb-notice[data-kind="error"] {
   border-left-color: #c62828;
 }
+
+.tb-notice > .tb-button {
+  flex-shrink: 0;
+}

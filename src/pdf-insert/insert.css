@@ -1,0 +1,180 @@
+/* The PDF insert dialog (IN-1 … IN-7). Every control is a full-size target for a finger. */
+
+.tb-insert__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 16px;
+  border: 2px dashed var(--tb-border);
+  border-radius: var(--tb-radius);
+  text-align: center;
+}
+
+.tb-insert__drop--over {
+  border-color: var(--tb-accent);
+  background: var(--tb-surface);
+}
+
+.tb-insert__pages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.tb-insert__pages-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-insert__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  max-height: min(52vh, 560px);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.tb-insert__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tb-insert__thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tb-target);
+  padding: 8px;
+  border: 2px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-surface);
+  color: var(--tb-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tb-insert__thumb[aria-pressed="true"] {
+  border-color: var(--tb-accent);
+  box-shadow: 0 0 0 2px var(--tb-accent);
+}
+
+.tb-insert__thumb:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 2px;
+}
+
+.tb-insert__thumb-canvas {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  /* PDF pages are paper: white, whatever the screen's theme. */
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+
+.tb-insert__thumb-label {
+  font-size: 0.875rem;
+}
+
+.tb-insert__crop-button {
+  align-self: stretch;
+}
+
+.tb-insert__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tb-insert__modes legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--tb-text-muted);
+  font-size: 0.875rem;
+}
+
+.tb-insert__mode-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.tb-insert__mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.tb-insert__mode[aria-pressed="true"] {
+  border-color: var(--tb-accent);
+  box-shadow: 0 0 0 2px var(--tb-accent);
+}
+
+.tb-insert__mode-label {
+  font-weight: 600;
+}
+
+.tb-insert__mode-hint {
+  color: var(--tb-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.tb-insert__crop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.tb-insert__crop-scroll {
+  max-height: min(60vh, 760px);
+  overflow: auto;
+  background: var(--tb-surface);
+  border-radius: var(--tb-radius);
+  padding: 8px;
+}
+
+.tb-insert__crop-surface {
+  position: relative;
+  /* As large as the dialog allows, and never taller than the room for it: fitted in both. */
+  width: min(100%, calc(min(60vh, 760px) - 16px) * var(--tb-page-ratio, 0.707));
+  margin: 0 auto;
+  /* A region is drawn by finger or pencil here, not scrolled or zoomed. */
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tb-insert__crop-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+
+.tb-insert__region {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--tb-accent);
+  background: rgb(47 111 237 / 15%);
+  pointer-events: none;
+}

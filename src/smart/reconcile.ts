@@ -1,6 +1,8 @@
 import type { StripVariant } from "@/core/model";
 import type { Rect, SceneElement } from "@/core/sheets";
+import { backgroundRule } from "./backgroundRule";
 import { sheetRule } from "./sheetRule";
+import { stampRule } from "./stampRule";
 import { stripRule } from "./stripRule";
 import type { MeasureText, StripFields, StripRevision } from "./titleStrip";
 
@@ -55,10 +57,10 @@ export interface SmartRule {
 }
 
 /**
- * The rules, in the order they run: the sheets are put in shape first, because a strip is laid
- * out on its sheet. Stamp and annotation rules join in later phases.
+ * The rules, in the order they run: the sheets are put in shape first, because a page picture,
+ * a strip and a stamp are laid out on their sheet. Annotation rules join in later phases.
  */
-export const SMART_RULES: readonly SmartRule[] = [sheetRule, stripRule];
+export const SMART_RULES: readonly SmartRule[] = [sheetRule, backgroundRule, stripRule, stampRule];
 
 export interface ReconcileResult<T extends SceneElement> {
   /** The scene as it should be. Unchanged elements are the same objects as in the input. */

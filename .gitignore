@@ -3,6 +3,8 @@ dist/
 bench/dist/
 # Copied from @excalidraw/excalidraw by scripts/copy-excalidraw-assets.ts
 public/excalidraw-assets/
+# Copied from pdfjs-dist by the same script
+public/pdfjs/
 # Test output
 test-results/
 playwright-report/

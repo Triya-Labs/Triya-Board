@@ -14,6 +14,7 @@ import type {
   SceneElement,
   SheetChoice,
   SheetInfo,
+  Size,
 } from "@/core/sheets";
 import {
   boundsOfElements,
@@ -29,6 +30,7 @@ import {
   paperSize,
   parseSheetChoice,
   placeSheetRect,
+  ptToUnits,
   rectOf,
   smallestPrintedTextPt,
 } from "@/core/sheets";
@@ -39,8 +41,15 @@ import {
   stripDate,
 } from "@/core/strip";
 import type { CanvasApi } from "@/excalidraw";
-import type { ReconcileContext, ReconcileRunner, StripContext, StripRevision } from "@/smart";
+import type {
+  NewPdfSheet,
+  ReconcileContext,
+  ReconcileRunner,
+  StripContext,
+  StripRevision,
+} from "@/smart";
 import {
+  addPdfSheets,
   addSheet,
   changeSheetPaper,
   moveSheet,
@@ -212,8 +221,23 @@ export interface SheetsController {
    */
   fit(): FitProposal;
   placeFit(plan: FitPlan): void;
+  /**
+   * Adds a sheet for each PDF page, in order, at the end of the sheet list and side by side in
+   * the middle of the view, each with the page's picture behind it (IN-3). The pictures must be
+   * on the canvas already. One step in the undo history. Returns the new sheets' ids, none when
+   * this window may not change the board.
+   */
+  addPdfPages(pages: readonly PdfPage[]): readonly string[];
 
   dispose(): void;
+}
+
+/** A PDF page that becomes a sheet (IN-3). */
+export interface PdfPage {
+  /** The page's picture on the canvas. */
+  readonly fileId: string;
+  /** The page, or the region of it, in points. */
+  readonly paper: Size;
 }
 
 /** How far around a crossing element the dimming reaches, in scene units: about a thick stroke. */
@@ -318,7 +342,9 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
   const askAuthorOnce = () => {
     const { strip } = state;
     if (!strip.ready || strip.author !== undefined || strip.variant === "none") return;
-    if (state.sheets.length === 0 || state.dialog !== undefined || !canWrite()) return;
+    // A sheet made from a PDF page has a stamp, which does not say who drew it (TTL-4).
+    const showsAuthor = state.sheets.some((sheet) => !sheet.fromPdf);
+    if (!showsAuthor || state.dialog !== undefined || !canWrite()) return;
     update({ dialog: { kind: "author", first: true } });
   };
 
@@ -586,6 +612,23 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
     placeFit(plan) {
       update({ dialog: undefined });
       addAndShow({ size: plan.size, orientation: plan.orientation }, plan.rect);
+    },
+
+    addPdfPages(pages) {
+      if (pages.length === 0) return [];
+      const taken = findSheets(canvas.getElements()).map((sheet) => rectOf(sheet.element));
+      const centre = viewCentre();
+      const added: NewPdfSheet[] = pages.map((page) => {
+        const size = { width: ptToUnits(page.paper.width), height: ptToUnits(page.paper.height) };
+        // Each goes to the right of the one before: a row, clear of the sheets already there.
+        const rect = placeSheetRect(centre, size, taken);
+        taken.push(rect);
+        return { id: newId(), backgroundId: newId(), fileId: page.fileId, paper: page.paper, rect };
+      });
+      if (!act((elements, known) => addPdfSheets(elements, added, known))) return [];
+      const ids = added.map((sheet) => sheet.id);
+      canvas.showElements(ids, SHEET_VIEW_FILL);
+      return ids;
     },
 
     dispose() {

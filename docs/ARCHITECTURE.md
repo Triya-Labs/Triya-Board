@@ -420,9 +420,22 @@ with a field missing, reads as "not ours": the element is then an ordinary shape
   part that was moved, unlocked, retyped or deleted is put back, a part that is no longer called
   for is removed, and a part whose sheet is gone or that is not where its metadata says (a pasted
   copy) is removed. A part that is right is not touched.
-- A PDF-background sheet carries a compact stamp instead (TTL-4, Phase 7): number, revision, date,
-  "MARKED-UP". The stamp can be dragged as a unit but its content is restored if edited. Such a
-  sheet gets no strip, and still counts in "X of Y".
+- **The stamp** (TTL-4). A sheet made from a PDF page (`source: "pdf"`, §9) carries a compact
+  stamp instead of the strip, which would cover the page's own title block: cells for number,
+  revision and date (label and value, as on the strip) and a last cell reading "MARKED-UP",
+  11 mm high, sized on paper like the strip. Number is left out when blank. Parts are tagged
+  `{ kind: "stamp", sheetId, part }`, ids `<sheetId>:stamp:<part>`, group `<sheetId>:stamp`,
+  frame the sheet. Unlike the strip the parts are **not locked**, so the group can be dragged.
+  The generator is `stampElements()` in `src/smart/stamp.ts`; it shares the box, line and text
+  builders with the strip (`src/smart/titleStrip.ts`).
+- **Kept in order by the stamp rule** (`src/smart/stampRule.ts`). The stamp is where its outline
+  (`frame` part) is; a new one goes to the bottom-right corner, 5 mm in. An outline dragged partly
+  or wholly off the sheet is moved back just far enough to lie on it. Every other part is laid out
+  from the outline, so a part moved alone, retyped or deleted is put back. A stamp whose sheet is
+  gone or is no longer a PDF sheet is removed. Such a sheet gets no strip, still counts in
+  "X of Y", and issues like any other sheet: the stamp shows the issued revision and date, since
+  it reads the same `context.strip.fields` as the strip.
+- Both rules share the loop that keeps generated parts (`settleParts()` in `src/smart/parts.ts`).
 
 ### 6.4 The reconciler
 
@@ -434,9 +447,9 @@ reconcile(elements, context) → { elements, changed }
 ```
 
 It is a list of rules (`SMART_RULES` in `src/smart/reconcile.ts`), each a pure function from
-elements to elements, run in order: the sheet rule (names, paper shape, order), then the strip
-rule (§6.3), which works from the sheets the first has just put in order. Later phases add rules
-for the stamp, balloon numbers and revision-cloud scallops.
+elements to elements, run in order: the sheet rule (names, paper shape, order), the background
+rule (§9), the strip rule (§6.3), which works from the sheets the first has just put in order, and
+the stamp rule (§6.3). Later phases add rules for balloon numbers and revision-cloud scallops.
 
 What a rule cannot read off the canvas comes in through the context. `context.strip` holds the
 board's strip variant, the field values, the revision rows and a `measure` function (the
@@ -635,20 +648,50 @@ were set.
 
 ## 9. PDF page insert (IN-1 … IN-7)
 
-- pdf.js and its worker load only when the dialog opens. They are bundled and precached, never
-  fetched from a CDN.
-- The dialog shows thumbnails, multi-select, a mode switch (reference image or sheet background,
-  last mode remembered), and a region tool to crop a page.
-- **Sharpness policy** (`core/limits.ts`): render at **300 DPI**, limited by a pixel budget of
-  **16.7 megapixels** per image (4096 × 4096, the classic iOS canvas ceiling **[assumption]**,
-  verified on a real iPad at milestone M3). A3 lands at about 294 DPI, A2 at 208, A1 at 147,
-  A0 at 104. Whole pages of A2 or larger show the "small text may be soft" warning (IN-7). A cropped
-  region gets the full 300 DPI for its own area (IN-6).
-- **Reference image mode.** Images go in through `addFiles` plus image elements, centred in the
-  view at 60–70 % of the visible area, several pages in a row (IN-2).
-- **Sheet background mode.** For each page: a sheet frame with the page's exact size
-  (`paper.widthPt/heightPt`), a locked image element tagged `sheetBackground`, and the stamp (IN-3).
-- Original vectors and text of the source PDF are not preserved (PRD non-goal).
+Built in Phase 7 (DECISIONS D-033). Code: `src/pdf-insert` (dialog, page pictures, placement),
+`src/core/pdfInsert.ts` (sharpness policy, layout, paper of a page), `src/pdf/reader.ts` (pdf.js).
+
+- **Loading.** The menu entry "Insert PDF pages…" imports `src/pdf-insert`, which imports the
+  reader; pdf.js and its worker load only then (`scripts/check-size.ts` fails the build if pdf.js
+  reaches the shell or the editor's chunks). Everything pdf.js may fetch for a PDF made elsewhere
+  is copied from `pdfjs-dist` into `public/pdfjs/` at build time and precached: the packed
+  character maps (`cmaps/`), the 14 standard fonts (`standard_fonts/`) and the image decoders
+  (`wasm/`: JPEG 2000, JBIG2, colour profiles). A foreign PDF is opened with `useSystemFonts:
+  false`, so nothing is looked up outside the app. Nothing is fetched from a CDN.
+- **The dialog.** Pick a PDF with the file picker or by dropping it on the dialog. Thumbnails are
+  drawn lazily (when a tile scrolls into view, one at a time, 150 px wide). Pages are chosen by
+  tapping; "Select all". A password-protected or damaged file gives a clear message and the
+  picker again. The mode (reference images or sheet backgrounds) is a two-button switch,
+  remembered in `settings.lastInsertMode` when it is changed (IN-4).
+- **Sharpness policy** (`core/limits.ts`, `renderPlan()`): render at **300 DPI**, limited by a
+  pixel budget of **16.7 megapixels** per image (4096 × 4096, the classic iOS canvas ceiling
+  **[assumption]**, verified on a real iPad at milestone M3). A3 lands at about 294 DPI, A2 at
+  208, A1 at 147, A0 at 104. A canvas above the budget is never made. Whole pages of A2 or larger
+  (by area, either orientation) show "small text may be soft" with a suggestion to crop (IN-7).
+  A cropped region gets the full 300 DPI for its own area (IN-6).
+- **Region crop** (IN-6). A crop button on each tile opens the page large; a rectangle is drawn
+  with mouse, finger or pencil (pointer events, `touch-action: none` on the page only). Only the
+  region is drawn, straight at its target size, by shifting pdf.js's viewport.
+- **Pictures.** Each page or region is drawn on its own canvas, encoded as PNG, and the canvas and
+  pdf.js page are freed before the next one. The file id is the SHA-256 of the PNG, so the same
+  page at the same settings is stored once (IN-5). Files go in through the adapter's `addFiles`.
+  The toast after an insert gives the count and the encoded size.
+- **Reference image mode** (IN-2). Ordinary image elements, laid out in a row in page order,
+  centred in the visible area, the row filling 65 % of the view along its tighter side
+  (`referenceLayout()`), as one undoable step, then selected.
+- **Sheet background mode** (IN-3). For each page: a sheet frame with the page's exact size
+  (`paper.widthPt/heightPt`, `source: "pdf"`; `size`/`orientation` name the nearest paper, used
+  only for labels), and a locked image element tagged `{ kind: "sheetBackground", sheetId }`,
+  appended to the sheet order and laid out in a row like placed sheets (`addPdfSheets()` in
+  `src/smart/sheetOps.ts`), one undoable step. The stamp (§6.3) follows from the reconciler. The
+  **background rule** (`src/smart/backgroundRule.ts`) keeps the picture exactly on its sheet,
+  upright and locked, so it moves and grows with the sheet. A PDF sheet's paper cannot be changed
+  ("Paper…" is hidden for it, `changeSheetPaper` leaves it alone): its size is the page's.
+- **PDF output.** The background is an ordinary image element: it is embedded as the stored PNG,
+  at its stored resolution, once per document. Mark-up on top goes through the normal emitters.
+  Two golden scenes cover the modes.
+- Original vectors and text of the source PDF are not preserved (PRD non-goal), and the source PDF
+  is not stored.
 
 ## 10. Open format, export, import, mirror
 

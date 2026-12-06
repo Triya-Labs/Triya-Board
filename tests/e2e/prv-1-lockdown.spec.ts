@@ -21,6 +21,7 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       "Quick sketch",
       "Add a sheet…",
       "Fit a sheet around my content",
+      "Insert PDF pages…",
       "Sheets",
       "Issue revision…",
       "Revisions",

@@ -2,9 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 7 — PDF page insert. Each phase runs in its own session, started once the previous
-phase's PR has merged. Gates M1 and M2 are open for Shubham's hands-on check and do not hold
-Phase 7 up.
+**Next:** Phase 8 — Open format, backup, storage status. Each phase runs in its own session,
+started once the previous phase's PR has merged. Gates M1 and M2 are open for Shubham's hands-on
+check and do not hold Phase 8 up.
 
 ## Phases
 
@@ -19,7 +19,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 4 | [Title strip](phases/phase-04-title-strip.md) | done | [#10](https://github.com/Triya-Labs/Triya-Board/pull/10) | 2026-12-05 |
 | 5 | [Revisions](phases/phase-05-revisions.md) | done | [#11](https://github.com/Triya-Labs/Triya-Board/pull/11) | 2026-12-06 |
 | 6 | [PDF export](phases/phase-06-pdf-export.md) | done | [#14](https://github.com/Triya-Labs/Triya-Board/pull/14) | 2026-12-06 |
-| 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | not started | | |
+| 7 | [PDF page insert](phases/phase-07-pdf-insert.md) | done | [#15](https://github.com/Triya-Labs/Triya-Board/pull/15) | 2026-12-06 |
 | 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | not started | | |
 | 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | not started | | |
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | not started | | |
@@ -96,9 +96,9 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 84.0 kB of its 85 kB size budget. Everything new on the home screen or the
+- The app shell is at 84.3 kB of its 85 kB size budget. Everything new on the home screen or the
   editor needs to be loaded on demand; what the editor itself gains (a menu entry, a button) has
-  about 1 kB left. (Phase 4, Phase 5, Phase 6)
+  well under 1 kB left. (Phase 4, Phase 5, Phase 6, Phase 7)
 - Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
   (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
   made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)
@@ -127,3 +127,14 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - The fidelity suite's ink check (30 %) does not by itself notice text at 26 px instead of 20 on
   GitHub's runner; the text check does (6 pt off against 0.5 pt), and that seeded defect now rests
   on it. Shubham chose this on 2026-12-06 (D-031). (Phase 6)
+- A new stamp goes to the bottom-right corner of its sheet, where many drawings have their own
+  title block, so it often covers part of it until it is dragged to a clear spot. (Phase 7)
+- An inserted page is a picture of the page: its text cannot be searched or selected on the canvas
+  or in an issued PDF, and pages of A2 or larger are drawn at less than 300 DPI (A1 at 147). This
+  is the PRD's design (non-goal, IN-7); cropping a region gives the full 300 DPI. (Phase 7)
+- The 16.7-megapixel picture limit for inserted pages is the classic iPad Safari canvas ceiling,
+  assumed and not yet tried on a real iPad. Checked at gate M3. (Phase 7)
+- The fidelity suite reads PDFs with pdf.js, which puts the edges of a picture on whole pixels. A
+  page-sized picture on paper that is not a whole number of pixels (A4 at the suite's 2 px per
+  point) then differs by a fraction of a pixel along long lines. The PDF insert scenes use Letter
+  and Tabloid for this reason (D-033, TESTING.md). (Phase 7)

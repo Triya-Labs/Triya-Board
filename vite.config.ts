@@ -157,8 +157,12 @@ export default defineConfig({
       },
       workbox: {
         // Precache every build output, including lazy chunks and all Excalidraw fonts, so the
-        // app is fully usable offline after the first load (PRV-2).
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
+        // app is fully usable offline after the first load (PRV-2). The pdf.js files (character
+        // maps, standard fonts, decoders) are there for inserting PDF pages offline (IN-1).
+        globPatterns: [
+          "**/*.{js,css,html,svg,png,ico,woff2,webmanifest}",
+          "pdfjs/**/*.{bcmap,pfb,ttf,wasm}",
+        ],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: "/index.html",
         cleanupOutdatedCaches: true,

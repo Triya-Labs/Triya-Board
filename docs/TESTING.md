@@ -126,6 +126,12 @@ Rules:
   page is made of can be counted (`pageOperations()`: `constructPath` for vector shapes,
   `showText` for text, `paintImageXObject` for pictures). `chooseExportPdf()` presses "Export
   PDF" in the canvas menu, which on a board without sheets opens `casualExportDialog()`.
+- PDF page insert has helpers in `tests/e2e/pdfInsert.ts`. The PDFs it inserts are made in the
+  test with jsPDF (`samplePdf()` with pages of any size, `passwordPdf()`, `damagedPdf()`), never
+  taken from elsewhere. `insertFromPdf()` runs the whole dialog; `pictureFacts()` reads an
+  inserted picture's pixel size and file type, `storedBlobCount()` the pictures in storage,
+  `stampParts()`/`stampTexts()`/`stampFrame()` the stamp. In the crop view, wait for
+  `insert-crop-canvas` to have `data-drawn="true"` before drawing a region on it.
 - The first text typed in a fresh session can keep the width it was measured with before its
   font had loaded (Excalidraw's behaviour; see STATUS, known issues). A test that works out
   where text should be takes the element's stored `x` and `width`, not a width of its own.
@@ -160,7 +166,7 @@ PDF page offline.
 browser (`channel: "chromium"`), not in the headless shell the end-to-end tests use: the shell
 sets text on whole pixels, which desktop Chrome does not, and the limits were frozen on
 fractional text (D-031). The corpus is
-18 scenes in `tests/golden/corpus`, listed with what each covers in
+20 scenes (two for PDF page insert since Phase 7) in `tests/golden/corpus`, listed with what each covers in
 [tests/golden/README.md](../tests/golden/README.md). For each scene:
 
 1. Open the scene as a board and generate the PDF with the app's engine, wired to the canvas
@@ -190,6 +196,15 @@ The limits, frozen in Phase 6 (`tests/golden/thresholds.ts`; how they were set: 
 | difference in the amount drawn where one element is | ≤ 30 % | up to 22 % (hatched fills) |
 
 Changing a limit or removing a scene needs a DECISIONS.md entry that names the specific case.
+
+**pdf.js puts pictures on whole pixels.** When it draws an upright picture it rounds the
+picture's edges to whole pixels of its canvas; the canvas's own picture does not. A large picture
+whose edges fall between pixels is then drawn up to half a pixel taller or wider, and a long line
+in it differs along its whole length. That is a difference in the reader, not in the PDF. So the
+scenes with page-sized pictures (`pdf-reference-images`, `pdf-sheet-background`) use paper that
+is a whole number of pixels at 2 px per point (Tabloid, Letter: A4 is 1190.6 px tall) and put
+their pictures' edges on whole pixels. Shubham chose this on 2026-12-06 (D-033), with the check's
+code and limits unchanged. A new scene with a large picture must do the same.
 
 **The suite is tested too.** `tests/golden/defects.spec.ts` compares the PDF of one scene with
 the canvas's picture of a board that differs from it in one thing, fifteen times over: a shape,
