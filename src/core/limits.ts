@@ -334,3 +334,10 @@ export const LEADER_TEXT_GAP_UNITS = 6;
  * dimension, leader and cloud tools make nothing of it.
  */
 export const ANNOTATION_MIN_DRAG_PX = 8;
+
+/**
+ * How often an annotation's label is asked again to open for typing when Excalidraw did not take
+ * the first Enter (ARCHITECTURE §6.5), and how long to wait in between.
+ */
+export const EDIT_TEXT_RETRIES = 3;
+export const EDIT_TEXT_RETRY_MS = 150;

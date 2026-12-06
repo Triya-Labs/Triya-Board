@@ -1,5 +1,6 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { pickPersistedAppState } from "@/core/appState";
+import { EDIT_TEXT_RETRIES, EDIT_TEXT_RETRY_MS } from "@/core/limits";
 import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model";
 import type { SceneElement } from "@/core/sheets";
 import type { StyleMode } from "@/core/style";
@@ -369,12 +370,25 @@ export function createCanvasApi(
       });
       // Excalidraw has no call that opens text for typing. Enter on a selected text, or on a
       // selected arrow or shape with a label, does: its own keyboard handler takes it once the
-      // selection has been drawn.
-      requestAnimationFrame(() => {
-        if (isGone()) return;
-        if (!api.getAppState().selectedElementIds[elementId]) return;
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      // selection has been drawn. On a busy iPad that Enter has been seen to come too early and
+      // do nothing, so it is sent again after a pause, a few times at most, until the text has
+      // opened once (and may have been closed again by the user since) or the element is no
+      // longer the one selected.
+      let opened = false;
+      const stopWatching = api.onChange((_elements, state) => {
+        if (state.editingTextElement) opened = true;
       });
+      const press = (retriesLeft: number) => {
+        const state = isGone() ? undefined : api.getAppState();
+        if (!state || opened || state.editingTextElement || !state.selectedElementIds[elementId]) {
+          stopWatching();
+          return;
+        }
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        if (retriesLeft > 0) setTimeout(() => press(retriesLeft - 1), EDIT_TEXT_RETRY_MS);
+        else stopWatching();
+      };
+      requestAnimationFrame(() => press(EDIT_TEXT_RETRIES));
     },
 
     setDrawingAids(aids) {

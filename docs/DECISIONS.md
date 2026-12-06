@@ -970,7 +970,8 @@ Phase 10 (ANN-1, ANN-2, ANN-3). ARCHITECTURE §6.5 has the details.
 - **The label opens at once by Excalidraw's own Enter.** There is no public call to start editing
   text, so `editText` selects the arrow or note and, a frame later, sends Enter on the document,
   which Excalidraw answers by opening the element's text for typing. If the selection has changed
-  in between, nothing is sent.
+  in between, nothing is sent. On GitHub's iPad run the first Enter once did nothing, so until the
+  text has opened it is sent again every 150 ms, three times at most (`EDIT_TEXT_RETRIES`).
 - **One undo step for a tool and its typing.** The new elements are applied with
   `CaptureUpdateAction.EVENTUALLY`, so they join the undo step Excalidraw records when the typing
   is submitted. Applied as their own step, a dimension would need two undos, the first leaving an
