@@ -63,6 +63,15 @@ Rules:
   enough: an action of several steps can have its first step saved while the last is still
   waiting out the autosave's delay. A test that needs something particular in storage can also
   wait for exactly that, as `waitForStoredSheets()` does.
+- A drag on the canvas goes through `dragPointer()` (`drawShape()`, `dragOnCanvas()` and
+  `dragInDrawing()` use it), never through bare `page.mouse` moves followed by `mouse.up()`.
+  Excalidraw takes pointer moves once per screen frame and, of the moves that reach it within one
+  frame, uses the first. Playwright can send a whole drag within one frame of a busy browser, and
+  when that frame is drawn just before the release the drag ends one step after its start.
+  `dragPointer()` sends the last move in a frame of its own and lets go on that.
+- A helper that reads the canvas throws while there is no canvas, and `expect.poll` does not
+  retry a throw. Where the canvas is being replaced (after "Restore into this board"), poll with
+  a read that answers "not yet" instead.
 - `openEditor()` and `waitForCanvas()` also wait for the sheet tools, which are fetched after the
   canvas has painted. The canvas menu has all its entries from then on.
 - Sheets are driven through the helpers in `tests/e2e/sheets.ts`. Places on the canvas are given
