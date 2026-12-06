@@ -52,6 +52,13 @@ A mirror folder may also contain `.triya-mirror.json` (the mirror job's bookkeep
 (mirror copies of boards that are in the app's Trash). Importers ignore both, and an export never
 gives a project either name.
 
+`_Trash/` keeps the paths the files had: a deleted board is at
+`_Trash/<Project>/<Folder>/<Board>/…`, a withdrawn revision at
+`_Trash/<Project>/…/<Board>/revisions/Rev <label>/…`. When that place is taken by an earlier
+deletion, the board's folder gets ` (2)`, ` (3)`, … Files leave `_Trash/` when the app's Trash is
+emptied or the item expires. `.triya-mirror.json` lists every file the mirror wrote, with its
+SHA-256; it is for the app, and its layout may change without a new `formatVersion`.
+
 ## Files
 
 All JSON is UTF-8, indented with two spaces, with a final newline. Times are ISO 8601 in UTC.

@@ -772,6 +772,26 @@ save, a debounced job writes what changed. It is one-way: the app never reads th
 Revisions are immutable, so each is written once. If permission is lost, the backup status says so
 and offers to re-link.
 
+Built in Phase 9 (D-037):
+
+- `core/mirror.ts` is pure: `mirrorTargets(plan)` lists the files and folders a full export plan
+  holds, each file with a key and a stamp; `planMirrorRun(bookkeeping, targets, inTrash)` decides
+  what a run moves to `_Trash`, writes and removes. The bookkeeping is `.triya-mirror.json` in the
+  `Triya Board` folder: every file's path, key, stamp and SHA-256.
+- `format/directoryWriter.ts` is the directory back end of `TreeWriter`, with `readFile`,
+  `removeFile` and `removeEmptyDir` for the mirror. It refuses any path outside `Triya Board/`.
+  Files are written with `createWritable` (put in place on close).
+- `mirror/job.ts` runs one plan, recording each step once it has succeeded and saving the
+  bookkeeping even after a failure. `mirror/runner.ts` takes the Web Lock `triya-mirror` (one
+  writing window), listens for changes (`storage/changeSignal.ts`, a `BroadcastChannel` the
+  storage layer announces on), runs 2 s after the last change and never while a pointer is down,
+  checks permission before each run and records what it found in `settings.mirrorStatus`. The
+  `mirror` chunk is loaded only when a folder is linked.
+- `features/backup` shows it: the status ("Mirrored 10:42", "Mirroring…", "Mirror paused — click
+  to resume", "Mirror problem") and a "Folder mirror" part of the backup dialog to link, resume,
+  link again or unlink, and "Import a folder…" (`format/readFolder.ts`). None of it is shown where
+  folders cannot be picked.
+
 ### 10.4 Backup status (STO-3)
 
 Always visible next to the storage meter. "Backed up" means the mirror is current or a full export
@@ -788,8 +808,9 @@ Built in Phase 8 (D-035):
   succeeds. Opening a board, settings and emptying the Trash are not changes. As a fallback the
   report also looks for records changed after the last backup, so a change made in another window
   is seen too; boards never touched since they were made (the first-run sketch) do not count.
-- Only a full export counts as a backup. It records the time it started, and keeps `changedSince`
-  only when a change came in while it was being written.
+- Only a full export counts as a backup, and from Phase 9 a finished mirror run. Either records
+  the time it started, and keeps `changedSince` only when a change came in while it was being
+  written.
 - The three states are `never` (no backup and nothing made yet), `changes` (with the age of the
   oldest change) and `backed-up`. The reminder is due seven days after the oldest unbacked change,
   and again a day after "Later". On a desktop it is a banner under the bar; on an iPad it is a

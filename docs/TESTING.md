@@ -150,6 +150,17 @@ Rules:
 - Fixture files are in `tests/fixtures/`, each listed in its README with how it was made.
 - Every spec imports `test` from `tests/e2e/fixtures.ts`, never from `@playwright/test`.
 
+### The folder mirror (STO-2)
+
+A folder cannot be picked in an automated test. `tests/e2e/mirror.ts` replaces
+`showDirectoryPicker` with one that answers at once with a folder of the browser's private file
+system (`navigator.storage.getDirectory()`), which has the same interface, and answers
+`queryPermission` and `requestPermission` from local storage so that a test can play a browser
+restart ("prompt") or a refusal ("denied"). `mirrorTree()` reads the folder back, with each file's
+modification time, to tell which files a run touched. The unit tests (`src/mirror/job.test.ts`) run
+the job against a folder held in memory that can be case-insensitive and can fail a chosen write.
+The real picker is checked by hand at M3.
+
 ### Egress (PRV-1)
 
 A shared Playwright fixture (`tests/e2e/fixtures.ts`) watches every browser context. It applies to
@@ -288,6 +299,10 @@ checked).
   in a fresh session. The first PDF, which includes fetching the engine and the font files, must
   take no longer than 5 s (`PDF_BUILD_MAX_MS`); the second is reported beside it. About 0.6 s
   and 0.25 s on the development machine.
+- Start-up with a folder mirror linked (from Phase 9): two contexts hold the same board, one with
+  a mirror linked to a folder of the private file system; their warm reloads alternate and the
+  medians are compared, with the same +10 % limit. A linked folder cannot be carried into a fresh
+  context, so this one compares warm reloads with each other rather than with the bench page.
 - The checks run one after the other, never side by side.
 - Drawing (from Phase 12): frame times during scripted strokes on a 1 000-element board. Fails
   above +10 %.
