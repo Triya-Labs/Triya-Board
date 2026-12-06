@@ -39,6 +39,8 @@ test.describe("the fidelity suite notices a wrong PDF", () => {
   test.describe.configure({ mode: "default" });
 
   let verdict: (change?: SceneChange) => Promise<Verdict>;
+  /** What the last verdict measured, for the message of a failing test. */
+  let measured = "";
 
   test.beforeEach(async ({ page }) => {
     const scene = SCENES.find((candidate) => candidate.name === SKETCH);
@@ -55,6 +57,16 @@ test.describe("the fidelity suite notices a wrong PDF", () => {
       const difference = comparePages(onCanvas, inPdf);
       const ink = compareInk(onCanvas, inPdf, elementBoxes(pdf, sheet), MIN_INK);
       const findings = pictures.lines.map((line) => findLine(line, items));
+      measured = JSON.stringify({
+        differing: difference.share,
+        region: difference.regionShare,
+        ink: ink
+          .filter((finding) => finding.difference > 0)
+          .map((finding) => [finding.elementId, Number(finding.difference.toFixed(3))]),
+        text: findings
+          .filter((finding) => !finding.ok || (finding.offsetPt ?? 0) > MAX_TEXT_OFFSET_PT)
+          .map((finding) => [finding.line, finding.offsetPt]),
+      });
       return {
         pixelsPass:
           difference.share <= MAX_DIFFERING_SHARE && difference.regionShare <= MAX_REGION_SHARE,
@@ -80,14 +92,22 @@ test.describe("the fidelity suite notices a wrong PDF", () => {
     ["a shape without its hatching", { patch: { [id("1")]: { backgroundColor: "transparent" } } }],
     ["a line of twice the width", { patch: { [id("2")]: { strokeWidth: 4 } } }],
     ["text that is missing", { omit: [id("8")] }],
-    ["text at another size", { patch: { [id("7")]: { fontSize: 26 } } }],
   ];
   for (const [name, change] of drawingDefects) {
     test(`the drawing: ${name}`, async () => {
       const { pixelsPass, inkPasses } = await verdict(change);
-      expect(pixelsPass && inkPasses, name).toBe(false);
+      expect(pixelsPass && inkPasses, `${name}: ${measured}`).toBe(false);
     });
   }
+
+  // Text at another size (26 px for 20) moves its line: the text check sees it by far, about
+  // 6 pt against 0.5. The amount drawn where it stands changes by about the ink limit only:
+  // 33 % against 30 % in Chromium on the development machine, under 30 % on GitHub's runner.
+  // Shubham decided on 2026-12-06 that this defect rests on the text check (D-031).
+  test("the drawing: text at another size", async () => {
+    const result = await verdict({ patch: { [id("7")]: { fontSize: 26 } } });
+    expect(result.textPasses, `text at another size: ${measured}`).toBe(false);
+  });
 
   const textDefects: [name: string, change: SceneChange][] = [
     ["a line of text 1 point beside its place", { patch: { [id("7")]: { x: 180 + 4 / 3 } } }],
@@ -103,7 +123,7 @@ test.describe("the fidelity suite notices a wrong PDF", () => {
   ];
   for (const [name, change] of textDefects) {
     test(`text: ${name}`, async () => {
-      expect((await verdict(change)).textPasses, name).toBe(false);
+      expect((await verdict(change)).textPasses, `${name}: ${measured}`).toBe(false);
     });
   }
 });

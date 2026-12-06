@@ -732,7 +732,11 @@ Phase 6. TESTING.md gave starting thresholds "to be confirmed in Phase 6 and the
   With the fifth limit the suite fails for all fifteen: a shape, an arrow or a dashed line
   missing; a shape moved by 3 pt; another colour; no fill; no hatching; twice the stroke width;
   text missing or at another size; a line of text 1 pt to the side or below; one wrong
-  character; a line break elsewhere. The limit is as wide as 30 % because pdf.js, like other
+  character; a line break elsewhere. Text at another size (26 px for 20) is caught by the text
+  check, its line 6 pt from its place against 0.5 pt; its ink differs by only about the limit
+  (33 % on the development machine, under 30 % on GitHub's runner), so its seeded test asks the
+  text check, not the ink check. Shubham chose this on 2026-12-06 over changing how ink is
+  measured. The limit is as wide as 30 % because pdf.js, like other
   PDF readers, draws a line thinner than a pixel one pixel wide where the canvas draws it faint,
   so a hatched fill measures up to 22 % stronger in the PDF.
 - **Which scenes may hold a picture is written down too**: only `other-scripts`, `images` and
@@ -740,10 +744,7 @@ Phase 6. TESTING.md gave starting thresholds "to be confirmed in Phase 6 and the
   fails the suite, so a text or a shape cannot slip to raster unnoticed.
 - **The suite runs in the full Chromium browser** (`channel: "chromium"`), not Playwright's
   default headless shell, which sets type on whole pixels as no desktop Chrome does. The limits
-  were frozen on browsers that set type in fractions of a pixel. In the shell one seeded defect,
-  text at 26 px instead of 20, measures 28.5 % ink difference against the 30 % limit (33.3 %
-  in the full browser), because of how the shell hints the larger text; all 18 scenes pass in
-  both. The end-to-end tests run in the shell and check that its text is real text too.
+  were frozen on browsers that set type in fractions of a pixel. All 18 scenes pass in both. The end-to-end tests run in the shell and check that its text is real text too.
 - **What the suite does not see** is in TESTING.md: a dash pattern on one thin line, and anything
   about how another PDF reader draws the file. Those are for the hands-on check at M2.
 

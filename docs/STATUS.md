@@ -124,3 +124,6 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - The fidelity suite does not notice a dash pattern lost on a single thin line, and it knows
   only how pdf.js draws a PDF, in Chromium. TESTING.md, "PDF fidelity", lists what it does not
   see. (Phase 6)
+- The fidelity suite's ink check (30 %) does not by itself notice text at 26 px instead of 20 on
+  GitHub's runner; the text check does (6 pt off against 0.5 pt), and that seeded defect now rests
+  on it. Shubham chose this on 2026-12-06 (D-031). (Phase 6)

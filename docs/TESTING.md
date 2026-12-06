@@ -196,7 +196,9 @@ the canvas's picture of a board that differs from it in one thing, fifteen times
 an arrow or a thin dashed line that is missing, a shape moved by 3 pt, in another colour, without
 its fill or its hatching, at twice the stroke width; text that is missing, at another size, 1 pt
 to the side or below, with one wrong character, or broken at another place. Each is a defect an
-engine could have, and each must fail the checks above, while the unchanged scene passes.
+engine could have, and each must fail the checks above, while the unchanged scene passes. The
+drawing defects must fail the pixel or ink limits, the text defects the text check. Text at
+another size is held to the text check (its ink changes by only about the limit; D-031).
 
 **What the suite does not see:**
 
