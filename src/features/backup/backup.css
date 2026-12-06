@@ -89,6 +89,13 @@
   flex-shrink: 0;
 }
 
+/* Below 1400 px the bar holds the meter as a bar only; the number is in the label and the dialog. */
+@media (max-width: 1400px) {
+  .tb-backup-status--compact .tb-backup-status__meter-text {
+    display: none;
+  }
+}
+
 /*
  * On a tablet the editor's bar has no room for words: the dot and the meter's bar stay, the words
  * are in the control's label and in the dialog it opens.
