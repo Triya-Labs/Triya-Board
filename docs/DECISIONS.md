@@ -1068,9 +1068,13 @@ Phase 12 (PERF-1, PRV-2, PRV-3, STO-7, PRD §2 and §8). ARCHITECTURE §11 and �
 - **"Reload to update" saves first.** Every open editor registers its flush (`saveBeforeReload`);
   the prompt awaits them all before the new service worker takes over. Without it WebKit lost a
   stroke made a moment before.
-- **Upright iPad.** The board bar moves to a floating row of its own above the bottom tools,
-  where it has the full width; and the library sidebar, which covers the bottom bar there, shows
-  the backup status under the library.
+- **Upright iPad.** The board bar moves to a row of its own below the canvas, where it has the
+  full width; the canvas ends above that row (68 px: a touch target plus 24 px), so the row
+  covers nothing of the drawing and zoom-to-fit uses the space that is really there. A floating
+  row covered stamps at the bottom of a sheet. Shubham chose this on 2026-12-07; the CAN-1 test
+  checks the canvas is the screen minus that row on an upright iPad and the whole screen
+  elsewhere. The library sidebar, which covers the bottom bar there, shows the backup status
+  under the library.
 - **Drawing responsiveness (PERF-1)** is measured on a stored board of 1,000 elements: a
   freehand stroke and a pan, one synthetic pointer event per frame, against the same drawing in
   plain Excalidraw on the bench page, median of nine runs, at most 10 % more

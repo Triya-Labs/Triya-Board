@@ -171,8 +171,8 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - Excalidraw's own "Add to library" (in its canvas menu on a right-click) still works and its
   item lands in My library, named after its text, but only the panel's "Add selection" is offered
   by touch. (Phase 11)
-- On an iPad held upright the canvas ends above the board's own row, so it is about 70 px shorter
-  than the screen. (Phase 12)
+- On an iPad held upright the canvas ends above the board's own row, so it is 68 px shorter
+  than the screen (Shubham's choice, D-041). (Phase 12)
 - The sheet-edge dimming is off the screen while a stroke is drawn or the view panned, and comes
   back when the pointer is lifted (D-041). (Phase 12)
 - The drawing check compares main-thread work per frame in headless Chromium. How drawing feels

@@ -1,3 +1,4 @@
+import { MIN_TOUCH_TARGET_PX } from "../../src/core/limits.ts";
 import { drawShape, elementTypes, interactiveCanvas, openEditor, selectTool } from "./canvas.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -24,13 +25,25 @@ test.describe("CAN-1: infinite canvas with Excalidraw's drawing tools", () => {
     expect(await elementTypes(page)).toEqual(["rectangle", "ellipse", "arrow", "freedraw"]);
   });
 
-  test("the canvas fills the viewport", async ({ page }) => {
+  test("the canvas fills the viewport, above the board's own row on an upright iPad", async ({
+    page,
+  }) => {
     await openEditor(page);
     const viewport = page.viewportSize();
+    expect(viewport).not.toBeNull();
+    const width = viewport?.width ?? 0;
+    const height = viewport?.height ?? 0;
+    // On an upright iPad the board's controls have a row of their own below the canvas, a touch
+    // target plus 24 px high, and the canvas ends above it (Shubham, 2026-12-07, DECISIONS
+    // D-041). Everywhere else the canvas fills the whole screen.
+    const upright = width <= 900 && height > width;
+    const boardRow = upright ? MIN_TOUCH_TARGET_PX + 24 : 0;
     const box = await interactiveCanvas(page).boundingBox();
     expect(box).not.toBeNull();
-    expect(Math.round(box?.width ?? 0)).toBe(viewport?.width);
-    expect(Math.round(box?.height ?? 0)).toBe(viewport?.height);
+    expect(Math.round(box?.x ?? -1)).toBe(0);
+    expect(Math.round(box?.y ?? -1)).toBe(0);
+    expect(Math.round(box?.width ?? 0)).toBe(width);
+    expect(Math.round(box?.height ?? 0)).toBe(height - boardRow);
   });
 
   test("an unknown path falls back to the start: a blank board on a first launch", async ({
