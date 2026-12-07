@@ -74,7 +74,11 @@ export function BackupStatus({ compact = false, testId = "backup-status" }: Back
         <span className="tb-backup-status__dot" aria-hidden="true" />
         <span className="tb-backup-status__label">{label}</span>
       </span>
-      <span className="tb-backup-status__meter" data-testid={testId === "backup-status" ? "storage-meter" : `${testId}-meter`} data-level={level}>
+      <span
+        className="tb-backup-status__meter"
+        data-testid={testId === "backup-status" ? "storage-meter" : `${testId}-meter`}
+        data-level={level}
+      >
         {percent !== null ? (
           <span className="tb-backup-status__bar" aria-hidden="true">
             <span style={{ width: `${Math.min(100, Math.round(percent * 100))}%` }} />

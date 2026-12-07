@@ -11,7 +11,7 @@ export const BACKGROUND_COLOR = "#ffffff";
 export interface ManifestIcon {
   readonly src: string;
   readonly sizes: string;
-  readonly type: "image/png" | "image/svg+xml";
+  readonly type: "image/png";
   readonly purpose?: "any" | "maskable";
 }
 
@@ -60,7 +60,6 @@ export const MANIFEST = {
     },
   ],
   icons: [
-    { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml" },
     ...ICON_SIZES.map((size) => png(iconFile(size), size)),
     ...MASKABLE_ICON_SIZES.map((size) => png(maskableIconFile(size), size, "maskable")),
   ],

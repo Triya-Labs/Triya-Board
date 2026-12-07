@@ -252,9 +252,7 @@ export function EditorTools({
         library && storage ? (
           <div className="tb-library-with-status">
             <library.LibraryPanel canvas={canvas} store={storage} readOnly={readOnly} />
-            {backupModule ? (
-              <backupModule.BackupStatus testId="library-backup-status" />
-            ) : null}
+            {backupModule ? <backupModule.BackupStatus testId="library-backup-status" /> : null}
           </div>
         ) : undefined,
     });

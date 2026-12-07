@@ -207,7 +207,7 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     expect(check.problems).toEqual([]);
   });
 
-  test("upright, the board's bar is a row of its own: the title can be read, nothing runs off", async ({
+  test("upright, the board's bar is a row of its own below the canvas: the title can be read, nothing runs off or covers the drawing", async ({
     page,
   }) => {
     await openEditor(page);
@@ -221,10 +221,13 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
       await expect(page.getByTestId("backup-status")).toBeInViewport({ ratio: 1 });
       const title = await page.getByTestId("board-title").boundingBox();
       expect(title?.width ?? 0).toBeGreaterThan(160);
-      // Not over Excalidraw's own bottom row, its zoom, undo and help.
+      // Below the canvas, not over it: under Excalidraw's own bottom row (zoom, undo and help)
+      // and under the canvas itself, so it covers nothing of the drawing.
       const barBox = await bar.boundingBox();
       const help = await page.locator(".help-icon").boundingBox();
-      expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeLessThanOrEqual(help?.y ?? 0);
+      const canvas = await page.getByTestId("board-canvas").boundingBox();
+      expect(barBox?.y ?? 0).toBeGreaterThanOrEqual((help?.y ?? 0) + (help?.height ?? 0));
+      expect(barBox?.y ?? 0).toBeGreaterThanOrEqual((canvas?.y ?? 0) + (canvas?.height ?? 0));
     }
   });
 

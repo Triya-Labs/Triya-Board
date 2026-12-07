@@ -31,10 +31,6 @@ describe("the web app manifest (PRV-2)", () => {
   it("has every icon it names, at the size it claims", () => {
     const icons = [...MANIFEST.icons, ...MANIFEST.shortcuts.flatMap((shortcut) => shortcut.icons)];
     for (const icon of icons) {
-      if (icon.type === "image/svg+xml") {
-        expect(readFileSync(new URL(icon.src.slice(1), publicDir), "utf8")).toContain("<svg");
-        continue;
-      }
       const [width, height] = icon.sizes.split("x").map(Number);
       expect(pngSize(icon.src), icon.src).toEqual({ width, height });
     }

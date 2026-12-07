@@ -89,23 +89,30 @@
 
 /*
  * An iPad held upright (PRD §2). Excalidraw's bottom row has room for its own zoom, undo and help
- * only, so the board's controls get a row of their own just above it, the width of the screen:
- * the title can be read again and nothing runs off the edge.
+ * only, so the board's controls get a row of their own below the canvas, the width of the
+ * screen: the title can be read again and nothing runs off the edge. The canvas ends above that
+ * row, so the row covers nothing of the drawing.
  */
 @media (max-width: 900px) and (orientation: portrait) {
+  .tb-editor:has(.tb-board-bar) {
+    --tb-board-row: calc(var(--tb-target) + 24px + env(safe-area-inset-bottom, 0px));
+    background: var(--tb-bg);
+  }
+
+  .tb-editor:has(.tb-board-bar) .triya-canvas {
+    bottom: var(--tb-board-row);
+  }
+
   .tb-board-bar {
     position: fixed;
-    right: 12px;
-    bottom: calc(var(--tb-target) + 28px + env(safe-area-inset-bottom, 0px));
-    left: 12px;
+    right: 8px;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    left: 8px;
     z-index: 2;
     justify-content: flex-start;
     max-width: none;
     margin: 0;
-    padding: 6px;
-    border-radius: calc(var(--tb-radius) + 4px);
-    background: var(--island-bg-color, var(--tb-bg));
-    box-shadow: var(--shadow-island, var(--tb-shadow));
+    padding: 0 6px;
   }
 
   .tb-board-bar__label {

@@ -55,6 +55,9 @@ test.describe("PRV-3: feedback opens the user's own email program", () => {
   }) => {
     await withFeedbackAddress(page, ADDRESS);
     await openEditor(page);
+    // The app's own start-up fetches (the service worker, registered a second after the first
+    // screen) are over before anything is counted.
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await openMainMenu(page);
     const item = page.getByTestId("menu-feedback");
     await expect(item).toHaveText("Send feedback");
