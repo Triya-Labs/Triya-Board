@@ -5,6 +5,7 @@ import type {
   BoardRecord,
   DraftRecord,
   FolderRecord,
+  LibraryItemRecord,
   ProjectRecord,
   RevisionRecord,
   SettingRecord,
@@ -69,8 +70,8 @@ export interface TriyaDatabase extends Dexie {
   trash: Table<TrashRecord, string>;
   settings: Table<SettingRecord, string>;
   revisions: Table<RevisionRecord, string>;
-  /** Filled from Phase 11 (library). Typed by the phase that fills it. */
-  library: Table<Record<string, unknown>, string>;
+  /** The personal library (Phase 11). */
+  library: Table<LibraryItemRecord, string>;
 }
 
 export function openCurrentDatabase(prefix: string): TriyaDatabase {

@@ -997,3 +997,42 @@ Phase 10 (ANN-1, ANN-2, ANN-3). ARCHITECTURE §6.5 has the details.
   clouds.
 - **Grid and snap** are kept per device (settings `gridMode`, `snapMode`), like the theme, not per
   board.
+
+### D-040 · 2026-12-07 · The library panel is the app's own, in Excalidraw's sidebar
+
+Phase 11 (LIB-1, LIB-2, STO-4). ARCHITECTURE §10.5 has the details. This corrects item 1 of the
+phase file, which said to use Excalidraw's own library sidebar.
+
+- **Why not the stock panel.** Excalidraw 0.18.1's library panel cannot do what the phase asks
+  without patching it: it has no item names and no rename, selects items only by hover checkbox
+  or Shift-click (nothing a finger can do), cannot keep starter items from being deleted, exports
+  the whole library (starter items included), and holds "Browse libraries" and "Publish", which
+  reach the network (PRV-1). The app's own panel does all of LIB-2 by touch, with 44 px targets.
+- **Where it lives.** In a tab of Excalidraw's own sidebar (`DefaultSidebar` with a host tab
+  `triya-library`), opened by the sidebar's trigger. Excalidraw's own library tab trigger is hidden
+  with CSS, and whenever Excalidraw opens its library tab (after a library file is dropped on the
+  canvas) the sidebar is switched to the app's tab. The lockdown tests assert that the stock
+  panel, "Browse libraries" and "Publish" never show.
+- **Excalidraw still reads the library.** The panel gives Excalidraw the personal and starter
+  items as a standard `.excalidrawlib` file (`updateLibrary` with a Blob, which uses
+  `loadLibraryFromBlob`), and previews and places the elements Excalidraw restored. So the
+  library is read by Excalidraw's own code, a dropped library file and Excalidraw's own "Add to
+  library" still work, and their new items are kept in the personal library (`onLibraryChange`,
+  through `LibraryHub`). A library file dropped while the panel is loading the library is not
+  lost: the panel's update sees what Excalidraw holds when it runs.
+- **Starter items are never stored.** They are bundled (`src/features/library/starter.excalidrawlib`,
+  made by `npm run library:starter` from `scripts/starter-library/items.ts`), have ids starting
+  `triya-starter-`, and storage refuses such ids. "Copy to My library" makes a personal item with
+  a new id. A starter item cannot be renamed or deleted.
+- **Merge by id.** Import (by file, and in a full backup) adds items whose id the device has not
+  seen, counting items in the Trash, and skips the rest. Items without an id (version 1 files)
+  get an id made from their content, so importing the same file twice adds nothing. An unnamed
+  item is named after its first line of text, or "Untitled item".
+- **Pictures in library items.** Excalidraw's library format has no place for image data, so a
+  personal library file written by the app carries a `files` map like an `.excalidraw` file.
+  Excalidraw ignores it; the app reads it back. Blobs used by library items, live or in the
+  Trash, are kept by garbage collection.
+- **Deleting is a Trash move** (kind `libraryItem`, shown as "from Library"), restorable for 30
+  days, though TRASH-1 does not ask for it (PRD principle 3).
+- **Placing** puts a copy in the middle of the view: new element ids, its own group, bindings
+  and labels kept, selected so it can be moved at once. It is one undo step.

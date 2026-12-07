@@ -11,8 +11,11 @@ the user can grow, import and export, which travels with backups.
 
 ## In scope
 
-1. **Library panel:** Excalidraw's own library sidebar, with the online browser and publish
-   controls still removed (PRV-1). Two sections: "Starter" and "My library".
+1. **Library panel:** the app's own panel in a tab of Excalidraw's sidebar, which replaces
+   Excalidraw's library tab; the online browser and publish controls are never shown (PRV-1).
+   Two sections: "Starter" and "My library". *(Corrected in Phase 11: the stock panel has no item
+   names or rename, selects only by hover or Shift-click, and cannot protect starter items, see
+   DECISIONS D-040.)*
 2. **Starter library** (LIB-1), bundled with the app as an `.excalidrawlib` file in the repo:
    north arrow, section marker, detail marker, centerline, break line, flow arrow, scale bar, HOLD
    stamp, PRELIMINARY stamp. Drawn for this project from ordinary shapes, clean style, generic (no
@@ -42,24 +45,24 @@ The online library browser, discipline symbol libraries, project-level libraries
 
 ## Done when
 
-- [ ] The bundled starter file loads with `loadLibraryFromBlob` and contains the nine items, each
+- [x] The bundled starter file loads with `loadLibraryFromBlob` and contains the nine items, each
       named.
-- [ ] E2E: open the library → Starter shows nine items → insert the north arrow onto the canvas.
-- [ ] E2E: select shapes → Add to library → the item appears under My library, survives reload, and
+- [x] E2E: open the library → Starter shows nine items → insert the north arrow onto the canvas.
+- [x] E2E: select shapes → Add to library → the item appears under My library, survives reload, and
       is available on another board.
-- [ ] E2E: delete a personal library item → it is in the Trash → restore brings it back.
-- [ ] E2E: export the personal library → import the file into a fresh profile → same items.
-- [ ] E2E: importing an Excalidraw-made `.excalidrawlib` fixture adds its items; importing it again
+- [x] E2E: delete a personal library item → it is in the Trash → restore brings it back.
+- [x] E2E: export the personal library → import the file into a fresh profile → same items.
+- [x] E2E: importing an Excalidraw-made `.excalidrawlib` fixture adds its items; importing it again
       adds nothing.
-- [ ] E2E: no "Browse libraries" or publish control is present; the egress test passes with the
+- [x] E2E: no "Browse libraries" or publish control is present; the egress test passes with the
       library open.
-- [ ] Unit: full export contains `library.excalidrawlib`; a full import restores it; DATA-FORMAT.md
+- [x] Unit: full export contains `library.excalidrawlib`; a full import restores it; DATA-FORMAT.md
       is updated.
-- [ ] E2E (OPFS mirror): adding a library item updates `library.excalidrawlib` in the mirror and
+- [x] E2E (OPFS mirror): adding a library item updates `library.excalidrawlib` in the mirror and
       flips the backup status.
-- [ ] Unit: a blob referenced only by a library item survives garbage collection.
-- [ ] Starter items placed on a sheet pass the golden suite (add one scene).
-- [ ] All E2E flows pass on `webkit-ipad` by touch.
+- [x] Unit: a blob referenced only by a library item survives garbage collection.
+- [x] Starter items placed on a sheet pass the golden suite (add one scene).
+- [x] All E2E flows pass on `webkit-ipad` by touch.
 
 ## Pitfalls
 

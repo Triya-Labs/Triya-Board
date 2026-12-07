@@ -1,10 +1,13 @@
 import { dataUrlToBytes } from "./dataUrl";
 import { ExcalidrawFileError, parseExcalidrawFile } from "./drawingFile";
 import { documentName, safeFileName } from "./fileName";
+import type { ParsedLibraryFile } from "./library";
+import { LibraryFileError, parseLibraryFile } from "./library";
 import { NAME_MAX_LENGTH } from "./limits";
 import type {
   BoardRecord,
   FolderRecord,
+  LibraryItemRecord,
   PersistedAppState,
   ProjectRecord,
   RevisionRecord,
@@ -135,6 +138,11 @@ export interface ExportInput {
   readonly boards: readonly BoardRecord[];
   /** Each board's revisions that are not in the Trash. */
   readonly revisions: ReadonlyMap<string, readonly RevisionRecord[]>;
+  /**
+   * The items of the personal library that are not in the Trash, newest first: they go into
+   * `library.excalidrawlib` of a full export (STO-4). None when left out.
+   */
+  readonly library?: readonly LibraryItemRecord[];
 }
 
 /** Paths are relative to the root folder, with `/` between the parts. */
@@ -470,11 +478,6 @@ export function triyaManifest(scope: ScopeKind, appVersion: string, writtenAt: n
   return manifest;
 }
 
-/** The personal library's slot in a full export: an empty standard library until Phase 11. */
-export function emptyLibraryFile(source: string): string {
-  return JSON.stringify({ type: "excalidrawlib", version: 2, source, libraryItems: [] });
-}
-
 /** JSON as the format writes it: two-space indented, with a final newline. */
 export function formatJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -574,6 +577,8 @@ export interface ImportedExport {
   readonly writtenAt: number | null;
   readonly scope: ScopeKind;
   readonly projects: readonly ImportedProject[];
+  /** The export's personal library (STO-4), when it has `library.excalidrawlib`. */
+  readonly library?: ParsedLibraryFile;
 }
 
 export interface ImportSummary {
@@ -581,6 +586,8 @@ export interface ImportSummary {
   readonly folders: number;
   readonly boards: number;
   readonly revisions: number;
+  /** Items in the export's library, before those the library has already are left out. */
+  readonly libraryItems: number;
 }
 
 export function summariseImport(imported: ImportedExport): ImportSummary {
@@ -592,7 +599,13 @@ export function summariseImport(imported: ImportedExport): ImportSummary {
     boards += project.boards.length;
     for (const board of project.boards) revisions += board.revisions.length;
   }
-  return { projects: imported.projects.length, folders, boards, revisions };
+  return {
+    projects: imported.projects.length,
+    folders,
+    boards,
+    revisions,
+    libraryItems: imported.library?.items.length ?? 0,
+  };
 }
 
 const NOT_AN_EXPORT =
@@ -809,6 +822,18 @@ function readProject(files: ExportFiles, root: string, projectDir: string): Impo
   };
 }
 
+/** The personal library of an export (STO-4), or undefined when it has none. */
+function readLibrary(files: ExportFiles, path: string): ParsedLibraryFile | undefined {
+  const bytes = files.get(path);
+  if (!bytes) return undefined;
+  try {
+    return parseLibraryFile(decoder.decode(bytes));
+  } catch (error) {
+    if (error instanceof LibraryFileError) throw damaged(`the library “${path}” cannot be read`);
+    throw error;
+  }
+}
+
 /**
  * Reads an export that is in memory, entry by entry (EXP-3). Everything is checked before
  * anything is returned: an export that is partial, damaged, foreign or from a newer format is
@@ -846,11 +871,14 @@ export function readExport(files: ExportFiles): ImportedExport {
     // The built-in Unfiled project first, as everywhere.
     .sort((a, b) => Number(b.builtIn) - Number(a.builtIn));
 
+  const library = readLibrary(files, `${root}${LIBRARY_FILE}`);
+
   return {
     formatVersion: version,
     appVersion: typeof manifest.appVersion === "string" ? manifest.appVersion : "",
     writtenAt: Number.isNaN(writtenAt) ? null : writtenAt,
     scope,
     projects,
+    ...(library ? { library } : {}),
   };
 }

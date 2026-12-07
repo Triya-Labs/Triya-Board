@@ -35,6 +35,7 @@ The PNG in the `images` scene is the app's own icon, `public/icons/icon-192.png`
 | `frames-crossing` | A frame inside the sheet, things that cross the sheet's edge, and scratch beside it |
 | `freedraw` | Freehand strokes of every width, with and without pen pressure |
 | `images` | Pictures: PNG, JPEG and SVG, cropped, rotated, mirrored, half-clear and with rounded corners |
+| `library-starter` | The nine starter library items placed on a sheet, as the library panel places them |
 | `lines` | Lines: straight, bent and curved, in every stroke style and both styles |
 | `pdf-reference-images` | Pages of a PDF inserted as reference pictures (the same file twice, at two sizes) on a Tabloid sheet, with mark-up beside them |
 | `pdf-sheet-background` | A sheet made from a Letter landscape PDF page: the locked page behind, mark-up and a hatched box drawn on it, and the stamp |

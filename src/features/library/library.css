@@ -1,0 +1,115 @@
+/* The library panel (LIB-1, LIB-2), inside the canvas's sidebar. */
+.tb-library {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 4px 2px 16px;
+  overflow-y: auto;
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+}
+
+.tb-library__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tb-library__actions .tb-button {
+  flex: 1 1 auto;
+}
+
+.tb-library__heading {
+  margin: 0 0 8px 2px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--tb-text-muted);
+}
+
+.tb-library__note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--tb-text-muted);
+}
+
+.tb-library__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-library__item {
+  position: relative;
+  display: flex;
+}
+
+.tb-library__place {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  min-height: 116px;
+  padding: 8px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-library__place:disabled {
+  cursor: default;
+}
+
+.tb-library__place:focus-visible {
+  outline: 3px solid var(--tb-accent);
+  outline-offset: 1px;
+}
+
+.tb-library__preview {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  /* Room for the "…" button in the corner. */
+  padding-right: 28px;
+}
+
+.tb-library__preview svg {
+  max-width: 100%;
+  max-height: 72px;
+  width: auto;
+  height: auto;
+}
+
+.tb-library__name {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-library__more {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: var(--tb-target);
+  min-height: var(--tb-target);
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}

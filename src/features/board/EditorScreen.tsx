@@ -55,6 +55,8 @@ type RevisionsController = import("@/features/revisions").RevisionsController;
 type BackupModule = typeof import("@/features/backup");
 /** The annotation tools, downloaded with the sheet tools (ANN-1). */
 type AnnotationsModule = typeof import("@/features/annotations");
+/** The library panel, downloaded with the sheet tools (LIB-1, LIB-2). */
+type LibraryModule = typeof import("@/features/library");
 /** PDF page insert, downloaded when it is first asked for (IN-1). */
 type InsertModule = typeof import("@/pdf-insert");
 
@@ -279,6 +281,7 @@ function BoardEditor({
   const [revisions, setRevisions] = useState<RevisionsController>();
   const [backupModule, setBackupModule] = useState<BackupModule>();
   const [annotations, setAnnotations] = useState<AnnotationsModule>();
+  const [library, setLibrary] = useState<LibraryModule>();
   /** The PDF insert dialog, while it is open. */
   const [insertDialog, setInsertDialog] = useState<InsertModule>();
   /** The hash of the draft as this editor last stored it. Before that, the board's record has it. */
@@ -357,6 +360,12 @@ function BoardEditor({
             if (!cancelled) setAnnotations(module);
           },
           (error: unknown) => console.error("The annotation tools could not be loaded", error),
+        );
+        import("@/features/library").then(
+          (module) => {
+            if (!cancelled) setLibrary(module);
+          },
+          (error: unknown) => console.error("The library could not be loaded", error),
         );
       });
     });
@@ -671,6 +680,11 @@ function BoardEditor({
           canvas && sheets && sheetsModule ? (
             <sheetsModule.SheetOverlay controller={sheets} canvas={canvas} />
           ) : undefined
+        }
+        libraryPanel={
+          library &&
+          canvas &&
+          storage && <library.LibraryPanel canvas={canvas} store={storage} readOnly={readOnly} />
         }
         onReady={handleReady}
         loadingFallback={<div className="tb-editor__message">Loading canvas…</div>}

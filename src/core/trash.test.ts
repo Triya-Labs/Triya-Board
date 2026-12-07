@@ -55,9 +55,12 @@ describe("expiry (TRASH-1, TRASH-2)", () => {
 });
 
 describe("kinds of Trash entry", () => {
-  it("understands boards, folders, projects, replaced drafts and withdrawn revisions, and names the rest without handling them", () => {
-    expect(["project", "folder", "board", "draft", "revision"].every(isUnderstoodKind)).toBe(true);
-    expect(["libraryItem", "something-new", ""].some(isUnderstoodKind)).toBe(false);
+  it("understands boards, folders, projects, replaced drafts, withdrawn revisions and library items, and names the rest without handling them", () => {
+    expect(
+      ["project", "folder", "board", "draft", "revision", "libraryItem"].every(isUnderstoodKind),
+    ).toBe(true);
+    expect(["something-new", ""].some(isUnderstoodKind)).toBe(false);
+    expect(kindName("libraryItem")).toBe("Library item");
     expect(kindName("board")).toBe("Board");
     expect(kindName("revision")).toBe("Withdrawn revision");
     expect(kindName("draft")).toBe("Replaced draft");

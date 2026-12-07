@@ -24,3 +24,17 @@
   pointer-events: none;
   filter: var(--theme-filter);
 }
+
+/* The library panel's tab in the canvas's sidebar (BoardCanvas `libraryPanel`): it fills what
+   the sidebar has below its header and scrolls by itself. */
+.excalidraw .triya-library-tab {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 0.75rem;
+  overflow: hidden;
+}
+
+.excalidraw .triya-library-tab__loading {
+  margin: 0.5rem 0.25rem;
+  font-size: 0.875rem;
+}

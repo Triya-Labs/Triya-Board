@@ -387,3 +387,61 @@ describe("partial exports (EXP-2)", () => {
     ]);
   });
 });
+
+describe("the personal library in backups (STO-4)", () => {
+  const picture = { id: "logo-file", mimeType: "image/png", bytes: new Uint8Array([7, 7, 7]) };
+
+  async function withLibrary(storage: Storage) {
+    await storage.library.add(
+      [
+        { id: "item-pump", name: "Pump", elements: [rectangle("p1"), label("p2", "P")] },
+        { id: "item-logo", name: "Logo", elements: [image("l1", picture.id)] },
+      ],
+      [picture],
+    );
+  }
+
+  it("a full export holds library.excalidrawlib, a standard library with the items and their pictures", async () => {
+    const from = await source();
+    await withLibrary(from.storage);
+    const { bytes } = await exportZip(from.storage, { kind: "all" });
+    const text = new TextDecoder().decode(readZip(bytes).get("Triya Board/library.excalidrawlib"));
+    const library = JSON.parse(text);
+    expect(library).toMatchObject({ type: "excalidrawlib", version: 2 });
+    expect(
+      library.libraryItems.map((item: { id: string; name: string }) => [item.id, item.name]),
+    ).toEqual([
+      ["item-pump", "Pump"],
+      ["item-logo", "Logo"],
+    ]);
+    expect(library.files["logo-file"].dataURL).toBe("data:image/png;base64,BwcH");
+  });
+
+  it("a full import restores it, merged into the library there, and adds nothing the second time", async () => {
+    const from = await source();
+    await withLibrary(from.storage);
+    const { bytes } = await exportZip(from.storage, { kind: "all" });
+
+    const to = await emptyTarget();
+    await to.storage.library.add([{ id: "item-pump", name: "Pump (mine)", elements: [] }]);
+    await to.storage.library.add([{ id: "own", name: "Own", elements: [rectangle("o")] }]);
+    const first = await to.storage.imports.importExport(readExportZip(bytes));
+    expect(first.libraryItems).toBe(1);
+    const names = (await to.storage.library.list()).map((item) => item.name).sort();
+    expect(names).toEqual(["Logo", "Own", "Pump (mine)"]);
+    const logo = await to.storage.blobs.get(picture.id);
+    expect([...new Uint8Array(logo?.bytes ?? new ArrayBuffer(0))]).toEqual([7, 7, 7]);
+
+    const second = await to.storage.imports.importExport(readExportZip(bytes));
+    expect(second.libraryItems).toBe(0);
+    expect(await to.storage.library.list()).toHaveLength(3);
+  });
+
+  it("a partial export has no library", async () => {
+    const from = await source();
+    const { layout } = await populate(from.storage);
+    await withLibrary(from.storage);
+    const { bytes } = await exportZip(from.storage, { kind: "board", boardId: layout.id });
+    expect(readZip(bytes).has("Triya Board/library.excalidrawlib")).toBe(false);
+  });
+});

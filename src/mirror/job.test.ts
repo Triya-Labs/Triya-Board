@@ -180,6 +180,35 @@ describe("the folder mirror", () => {
     expect(log).toEqual([]);
   });
 
+  it("after a change to the personal library, writes only library.excalidrawlib and the bookkeeping (STO-4)", async () => {
+    const { storage } = await device();
+    await populate(storage);
+    const { root, log } = linkedFolder();
+    await mirror(storage, root);
+    log.length = 0;
+
+    const { added } = await storage.library.add([{ name: "Pump", elements: [rectangle("p")] }]);
+    await mirror(storage, root);
+    expect(writes(log).sort()).toEqual(
+      ["Triya Board/.triya-mirror.json", "Triya Board/library.excalidrawlib"].sort(),
+    );
+    const library = JSON.parse(
+      decoder.decode(contents(root).files.get("Triya Board/library.excalidrawlib")?.bytes),
+    );
+    expect(library.libraryItems.map((item: { name: string }) => item.name)).toEqual(["Pump"]);
+    expectSameAsZip(mirrored(root), await zipOfEverything(storage));
+
+    // A rename and a deletion are changes too.
+    log.length = 0;
+    await storage.library.rename(added[0]?.id ?? "", "Valve");
+    await mirror(storage, root);
+    expect(writes(log)).toContain("Triya Board/library.excalidrawlib");
+    log.length = 0;
+    await storage.trash.trashLibraryItem(added[0]?.id ?? "");
+    await mirror(storage, root);
+    expect(writes(log)).toContain("Triya Board/library.excalidrawlib");
+  });
+
   it("after an edit, writes only that board's draft, its project's project.json and the bookkeeping", async () => {
     const { storage } = await device();
     const { inlet } = await populate(storage);

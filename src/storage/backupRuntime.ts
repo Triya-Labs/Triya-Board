@@ -52,7 +52,7 @@ export function createBackupRuntime({ db, now }: BackupContext): BackupRuntime {
         oldest = time;
       }
     };
-    const tables = [db.projects, db.folders, db.boards, db.revisions, db.trash];
+    const tables = [db.projects, db.folders, db.boards, db.revisions, db.library, db.trash];
     await db.transaction("r", tables, async () => {
       await db.projects.each((project) => {
         // Unfiled is made by the app itself at the first start; it is no one's work.
@@ -75,6 +75,11 @@ export function createBackupRuntime({ db, now }: BackupContext): BackupRuntime {
       await db.revisions.each((revision) => {
         see(revision.issuedAt);
         see(revision.trashedAt);
+      });
+      // The personal library is in every full export (STO-4).
+      await db.library.each((item) => {
+        see(item.updatedAt);
+        see(item.trashedAt);
       });
       await db.trash.each((entry) => see(entry.trashedAt));
     });

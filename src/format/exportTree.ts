@@ -1,6 +1,5 @@
 import type { ExportInput, ExportPlan, ExportScope } from "@/core/dataFormat";
 import {
-  emptyLibraryFile,
   formatJson,
   LIBRARY_FILE,
   MANIFEST_FILE,
@@ -17,7 +16,8 @@ import {
   parseExcalidrawFile,
   serialiseExcalidrawFile,
 } from "@/core/drawingFile";
-import type { PersistedAppState, StoredElement } from "@/core/model";
+import { serialiseLibraryFile } from "@/core/library";
+import type { LibraryItemRecord, PersistedAppState, StoredElement } from "@/core/model";
 import type { Storage } from "@/storage";
 import type { TreeWriter } from "./writer";
 
@@ -83,6 +83,33 @@ export async function drawingText(source: ExportSource, scene: SourceScene): Pro
 }
 
 /**
+ * The personal library as a standard `.excalidrawlib` file (STO-4), the pictures its items show
+ * embedded (DATA-FORMAT.md).
+ */
+export async function libraryText(
+  source: ExportSource,
+  items: readonly LibraryItemRecord[],
+): Promise<string> {
+  const fileIds = [...new Set(items.flatMap((item) => item.fileIds))];
+  const files: FileToEmbed[] = (await source.files(fileIds)).map((file) => ({
+    id: file.id,
+    mimeType: file.mimeType,
+    dataURL: bytesToDataUrl(file.bytes, file.mimeType),
+    created: file.createdAt,
+  }));
+  return serialiseLibraryFile(
+    items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      elements: item.elements,
+      created: item.createdAt,
+    })),
+    EXCALIDRAW_FILE_SOURCE,
+    files,
+  );
+}
+
+/**
  * Writes one scope of the tree and closes the writer. Throws `ExportTargetError` when what was
  * asked for is gone; the writer is then left unclosed for the caller to abandon.
  */
@@ -94,7 +121,8 @@ export async function writeExport(
 ): Promise<ExportOutcome> {
   const now = options.now ?? Date.now;
   const startedAt = now();
-  const plan = planExport(await source.records(), scope);
+  const input = await source.records();
+  const plan = planExport(input, scope);
   const total = plan.projects.reduce((sum, project) => sum + project.boards.length, 0);
   let done = 0;
   let revisions = 0;
@@ -105,8 +133,11 @@ export async function writeExport(
     formatJson(triyaManifest(plan.scope, options.appVersion, startedAt)),
   );
   if (plan.scope === "all") {
-    // The personal library's place (STO-4). Phase 11 fills it.
-    await writer.writeFile(`${ROOT_DIR}/${LIBRARY_FILE}`, emptyLibraryFile(EXCALIDRAW_FILE_SOURCE));
+    // The personal library travels with every backup (STO-4).
+    await writer.writeFile(
+      `${ROOT_DIR}/${LIBRARY_FILE}`,
+      await libraryText(source, input.library ?? []),
+    );
   }
   options.onProgress?.(0, total);
 
@@ -149,10 +180,11 @@ export async function writeExport(
 export function storageSource(storage: Storage): ExportSource {
   return {
     async records() {
-      const [projects, folders, boards] = await Promise.all([
+      const [projects, folders, boards, library] = await Promise.all([
         storage.projects.list(),
         storage.folders.listAll(),
         storage.boards.listAll(),
+        storage.library.list(),
       ]);
       const revisions = new Map(
         await Promise.all(
@@ -161,7 +193,7 @@ export function storageSource(storage: Storage): ExportSource {
           ),
         ),
       );
-      return { projects, folders, boards, revisions };
+      return { projects, folders, boards, revisions, library };
     },
     async draft(boardId) {
       const draft = await storage.drafts.get(boardId);

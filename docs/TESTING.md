@@ -164,6 +164,22 @@ a moved arrow: `inkAround()` checks where it is drawn instead, by the dark pixel
 Excalidraw records a selection change as an undo step of its own, so the undo test undoes right
 after each annotation is made, before anything else is selected.
 
+### The library (LIB-1, LIB-2, STO-4)
+
+`tests/e2e/library.ts` drives the library panel: `openLibrary()` (the sidebar trigger, then waits
+until the panel has read the library), `closeLibrary()` (on an upright iPad the sidebar covers the
+end of the board's bar, where the backup status is), `itemNames()`, `placeItem()`, `itemAction()`
+(the item's "…" sheet), `renameItem()`, `addSelection()`, `importLibraryFile()` (the hidden file
+input), `exportLibrary()` (the download, under the name the app gave it: WebKit's download name
+has `_` for spaces) and `storedLibrary()`, which reads the `library` table. `inFreshProfile()`
+opens a page in a new browser context with the project's device settings and the egress guard,
+for "on another device". `tests/fixtures/excalidraw-made.excalidrawlib` is a library file in the
+form excalidraw.com writes, one item without a name.
+The unit test `scripts/starter-library/starter.test.ts` checks the bundled starter file against
+`items.ts`; `lib-1-starter.spec.ts` has Excalidraw's own reader read it in the browser.
+Excalidraw closes its sidebar on a tap outside it; the panel's dialogs carry
+`data-prevent-outside-click`, which it honours.
+
 ### The folder mirror (STO-2)
 
 A folder cannot be picked in an automated test. `tests/e2e/mirror.ts` replaces
@@ -203,7 +219,7 @@ PDF page offline.
 browser (`channel: "chromium"`), not in the headless shell the end-to-end tests use: the shell
 sets text on whole pixels, which desktop Chrome does not, and the limits were frozen on
 fractional text (D-031). The corpus is
-22 scenes (two for PDF page insert since Phase 7, two for the annotation tools since Phase 10) in `tests/golden/corpus`, listed with what each covers in
+23 scenes (two for PDF page insert since Phase 7, two for the annotation tools since Phase 10, one for the starter library since Phase 11) in `tests/golden/corpus`, listed with what each covers in
 [tests/golden/README.md](../tests/golden/README.md). For each scene:
 
 1. Open the scene as a board and generate the PDF with the app's engine, wired to the canvas

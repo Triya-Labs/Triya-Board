@@ -82,6 +82,9 @@ export function createTrashEntryWriter({
 
 const isLive = (record: { readonly trashedAt: number | null }) => record.trashedAt === null;
 
+/** Where a library item was, as the Trash screen says it (LIB-2). */
+export const LIBRARY_PLACE = "Library";
+
 const NOTHING_PURGED: PurgeResult = { entries: 0, boards: 0, folders: 0, projects: 0, blobs: 0 };
 
 export function createTrashRepository({ db, now, newId }: TrashContext): TrashRepository {
@@ -144,6 +147,11 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
           await db.drafts.bulkDelete(boardIds);
           await db.boards.bulkDelete(boardIds);
         }
+        // A deleted library item goes for good with its entry, if it really is in the Trash.
+        const libraryItems = await db.library.bulkGet([...(entry.members.libraryItemIds ?? [])]);
+        await db.library.bulkDelete(
+          libraryItems.flatMap((item) => (item && item.trashedAt !== null ? [item.id] : [])),
+        );
         // A withdrawn revision goes for good with its entry. Only one that really is in the
         // Trash: a stale entry never takes a live revision with it. (A replaced draft is kept
         // in its entry and goes with it.)
@@ -320,8 +328,38 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
       });
     },
 
+    async trashLibraryItem(id) {
+      return db.transaction("rw", db.library, db.trash, async () => {
+        const item = await db.library.get(id);
+        if (!item || !isLive(item)) throw new ItemNotFoundError("library item", id);
+        const time = now();
+        await db.library.put({ ...item, trashedAt: time });
+        const entry: TrashRecord = {
+          id: newId(),
+          kind: "libraryItem",
+          targetId: id,
+          label: item.name,
+          // The library belongs to no project; the Trash screen shows where it was in words.
+          origin: { projectId: "", parentId: null, path: LIBRARY_PLACE },
+          members: { projectIds: [], folderIds: [], boardIds: [], libraryItemIds: [id] },
+          trashedAt: time,
+          expiresAt: trashExpiry(time),
+        };
+        await db.trash.add(entry);
+        return entry;
+      });
+    },
+
     async restore(entryId) {
-      const tables = [db.projects, db.folders, db.boards, db.drafts, db.revisions, db.trash];
+      const tables = [
+        db.projects,
+        db.folders,
+        db.boards,
+        db.drafts,
+        db.revisions,
+        db.library,
+        db.trash,
+      ];
       return db.transaction("rw", tables, async () => {
         const entry = await db.trash.get(entryId);
         if (!entry) throw new ItemNotFoundError("Trash entry", entryId);
@@ -329,7 +367,12 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
         const { members } = entry;
         let result: Omit<RestoreResult, "entry">;
 
-        if (entry.kind === "revision") {
+        if (entry.kind === "libraryItem") {
+          const item = await db.library.get(entry.targetId);
+          if (!item) throw new ItemNotFoundError("library item", entry.targetId);
+          await db.library.put({ ...item, trashedAt: null });
+          result = { projectId: "", parentId: null, movedToUnfiled: false };
+        } else if (entry.kind === "revision") {
           result = await restoreRevision(entry);
         } else if (entry.kind === "draft") {
           result = await restoreDraft(entry);

@@ -28,6 +28,7 @@ import {
 import type { TriyaDatabase } from "./generations";
 import { CURRENT_GENERATION, GENERATIONS, openCurrentDatabase } from "./generations";
 import { createImportsRepository } from "./importRuntime";
+import { createLibraryRepository } from "./libraryRuntime";
 import type { Migration } from "./migrate";
 import { deleteObsoleteGenerations, MIGRATIONS, resolveGeneration } from "./migrate";
 import { createRevisionsRepository } from "./revisionsRuntime";
@@ -538,6 +539,8 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
     },
 
     imports: createImportsRepository({ db, now, newId }),
+
+    library: createLibraryRepository({ db, now, newId }),
 
     close() {
       db.close();

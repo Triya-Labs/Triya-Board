@@ -2,9 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 11 — Library. Each phase runs in its own session, started once the
-previous phase's PR has merged. Gates M1, M2 and M3 are open for Shubham's hands-on check and do
-not hold Phase 11 up.
+**Next:** Phase 12 — Tablet, performance, release readiness. Each phase runs in its own session,
+started once the previous phase's PR has merged. Gates M1, M2 and M3 are open for Shubham's
+hands-on check and do not hold Phase 12 up.
 
 ## Phases
 
@@ -23,7 +23,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 8 | [Open format, backup, storage status](phases/phase-08-format-backup.md) | done | [#16](https://github.com/Triya-Labs/Triya-Board/pull/16) | 2026-12-06 |
 | 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | done | [#18](https://github.com/Triya-Labs/Triya-Board/pull/18) | 2026-12-06 |
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | done | [#19](https://github.com/Triya-Labs/Triya-Board/pull/19) | 2026-12-06 |
-| 11 | [Library](phases/phase-11-library.md) | not started | | |
+| 11 | [Library](phases/phase-11-library.md) | done | [#20](https://github.com/Triya-Labs/Triya-Board/pull/20) | 2026-12-07 |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | not started | | |
 
 ## Milestone gates
@@ -58,9 +58,6 @@ Nothing.
 
 Defects found but not yet fixed. One line each, with the phase that found it.
 
-- The empty library panel still shows Excalidraw's own hint text that mentions its public library
-  repository. The link and the "Browse libraries" button are gone, so nothing can be reached from
-  it. Phase 11 replaces the panel. (Phase 0)
 - `npm audit` lists advisories in packages that Excalidraw 0.18.1 depends on (Mermaid, nanoid).
   They cannot be changed without altering the pinned library. The Mermaid dialog is hidden and the
   CSP blocks any off-origin request. Review when Excalidraw is next upgraded. (Phase 0)
@@ -96,9 +93,11 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 84.7 kB of its 85 kB size budget. Everything new on the home screen or the
-  editor needs to be loaded on demand; what the editor itself gains (a menu entry, a button) has
-  about 0.2 kB left. (Phase 4, Phase 5, Phase 6, Phase 7, Phase 8, Phase 10: 84.8 kB)
+- The app shell is at 85.0 kB of its 85 kB size budget (87,009 of 87,040 bytes after Phase 11).
+  Everything new on the home screen or the editor must be loaded on demand, and even a menu entry
+  in the shell no longer fits: Phase 12 has to make room (for example by moving a dialog or the
+  editor's feature loader out of the shell) before it adds to it. (Phase 4 to Phase 8, Phase 10:
+  84.8 kB, Phase 11)
 - Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
   (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
   made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)
@@ -173,3 +172,11 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   (Phase 10)
 - A new balloon takes the highest number on the board plus one, not the lowest free one, so after
   a deletion the gap stays until "Renumber balloons" closes it (the phase file's rule). (Phase 10)
+- On an iPad held upright the library sidebar covers the right end of the editor's bottom bar
+  (the backup status), as Excalidraw's sidebar covers anything under it, until it is closed.
+  Phase 12 owns the tablet layout. (Phase 11)
+- The library is exported as a download, also where the browser has a save picker; the file is
+  small. (Phase 11)
+- Excalidraw's own "Add to library" (in its canvas menu on a right-click) still works and its
+  item lands in My library, named after its text, but only the panel's "Add selection" is offered
+  by touch. (Phase 11)

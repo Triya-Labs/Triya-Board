@@ -1,10 +1,12 @@
 import type { BackupRecord, BackupStatus } from "@/core/backup";
 import type { ImportedExport } from "@/core/dataFormat";
+import type { LibraryFileImage } from "@/core/library";
 import type {
   BlobRecord,
   BoardRecord,
   DraftRecord,
   FolderRecord,
+  LibraryItemRecord,
   PersistedAppState,
   ProjectRecord,
   RevisionRecord,
@@ -34,6 +36,7 @@ export interface Storage {
   readonly settings: SettingsRepository;
   readonly backup: BackupRepository;
   readonly imports: ImportsRepository;
+  readonly library: LibraryRepository;
   /** Closes the database. For tests. */
   close(): void;
 }
@@ -347,6 +350,8 @@ export interface TrashRepository {
    * built-in Unfiled project cannot be deleted (`BuiltInProjectError`).
    */
   trashProject(id: string): Promise<TrashRecord>;
+  /** Moves an item of the personal library to the Trash (LIB-2, DECISIONS D-011). */
+  trashLibraryItem(id: string): Promise<TrashRecord>;
   /**
    * Puts an entry back, with everything that went to the Trash with it: where it was, or in
    * Unfiled if that place no longer exists.
@@ -399,14 +404,54 @@ export interface ImportResult {
   readonly projectNames: readonly string[];
   readonly boards: number;
   readonly revisions: number;
+  /** Library items added to the personal library; ones it already had are not counted. */
+  readonly libraryItems: number;
 }
 
 export interface ImportsRepository {
   /**
    * Imports an export that has been read and checked (EXP-3). Everything becomes a copy with new
    * ids; nothing is merged into what is there. A project whose name is taken gets " (2)", " (3)",
-   * …; what the export had in Unfiled goes into Unfiled. All of it is written in one transaction,
-   * or none of it.
+   * …; what the export had in Unfiled goes into Unfiled. The export's library is merged into the
+   * personal library by item id, skipping items it has (STO-4). All of it is written in one
+   * transaction, or none of it.
    */
   importExport(imported: ImportedExport): Promise<ImportResult>;
+}
+
+/** An item to add to the personal library. */
+export interface NewLibraryItem {
+  /** The id it had in the file it came from. A new one is made when there is none. */
+  readonly id?: string;
+  /** A blank name becomes "Untitled item". */
+  readonly name: string;
+  readonly elements: readonly StoredElement[];
+  /** When it was made. Now, when not given. */
+  readonly createdAt?: number;
+}
+
+export interface LibraryAddResult {
+  /** The items stored, in the order given. */
+  readonly added: readonly LibraryItemRecord[];
+  /** Items left out because the library already had them, in the Trash too. */
+  readonly skipped: number;
+}
+
+/**
+ * The personal library (LIB-2, ARCHITECTURE §10.5): one per device, shared by all boards. Items
+ * are deleted through `trash.trashLibraryItem`.
+ */
+export interface LibraryRepository {
+  /** The items that are not in the Trash, newest first. */
+  list(): Promise<LibraryItemRecord[]>;
+  /**
+   * Adds items, with the pictures they show, in one transaction. Merged by item id: an item the
+   * library has, in the Trash too, is skipped. Pictures that are stored already are left alone.
+   */
+  add(
+    items: readonly NewLibraryItem[],
+    files?: readonly LibraryFileImage[],
+  ): Promise<LibraryAddResult>;
+  /** Sets an item's name. A blank name becomes "Untitled item". */
+  rename(id: string, name: string): Promise<LibraryItemRecord>;
 }

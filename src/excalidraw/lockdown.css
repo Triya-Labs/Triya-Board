@@ -26,3 +26,11 @@
 .excalidraw .library-menu-dropdown-container [data-testid="lib-dropdown--remove"] {
   display: none !important;
 }
+
+/* Excalidraw's own library tab, which holds "Browse libraries" and "Publish". The library is
+   Triya Board's own panel in a tab of the same sidebar (ARCHITECTURE §10.5); the canvas sends
+   the sidebar there whenever Excalidraw opens its own tab. Radix gives the tab's trigger the id
+   `<base>-trigger-library`. */
+.excalidraw .sidebar-triggers [id$="-trigger-library"] {
+  display: none !important;
+}

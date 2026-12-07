@@ -34,7 +34,7 @@ export function trackChanges(storage: Storage, note: () => Promise<void>): Stora
       return result;
     };
 
-  const { projects, folders, boards, drafts, revisions, trash, imports } = storage;
+  const { projects, folders, boards, drafts, revisions, trash, imports, library } = storage;
   return {
     ...storage,
     projects: {
@@ -72,8 +72,20 @@ export function trackChanges(storage: Storage, note: () => Promise<void>): Stora
       trashBoard: noting(trash.trashBoard),
       trashFolder: noting(trash.trashFolder),
       trashProject: noting(trash.trashProject),
+      trashLibraryItem: noting(trash.trashLibraryItem),
       restore: noting(trash.restore),
     },
     imports: { importExport: noting(imports.importExport) },
+    // The personal library is in every full export and in the mirror (STO-4).
+    library: {
+      ...library,
+      // An import that brought nothing new changed nothing.
+      add: async (...args) => {
+        const result = await library.add(...args);
+        if (result.added.length > 0) await noting(async () => undefined)();
+        return result;
+      },
+      rename: noting(library.rename),
+    },
   };
 }
