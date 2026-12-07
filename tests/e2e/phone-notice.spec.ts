@@ -55,6 +55,36 @@ test.describe("PRD §2: phones get a notice, not the app", () => {
     await expect(interactiveCanvas(page)).toBeVisible();
   });
 
+  // The smallest iPads of today, upright and on their side: the iPad mini (744 × 1133) and the
+  // classic 768 × 1024. No notice on either, whichever way round (PRD §2: tablets are a target).
+  for (const [width, height] of [
+    [744, 1133],
+    [1133, 744],
+    [768, 1024],
+    [1024, 768],
+  ] as const) {
+    test(`a ${width} × ${height} tablet gets the app, never the notice`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(interactiveCanvas(page)).toBeVisible();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      // And turning it round keeps it that way.
+      await page.setViewportSize({ width: height, height: width });
+      await expect(interactiveCanvas(page)).toBeVisible();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    });
+  }
+
+  test("the notice points to a desktop or a tablet in a few words", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const notice = page.getByRole("alertdialog");
+    await expect(notice).toBeVisible();
+    // Short (PRD §2), with nothing to tap that leads into a phone layout.
+    expect((await notice.innerText()).split(/\s+/).length).toBeLessThan(40);
+    await expect(notice.locator("button, a, input")).toHaveCount(0);
+  });
+
   test("tablets and desktops get the app", async ({ page }) => {
     await page.goto("/");
     await expect(interactiveCanvas(page)).toBeVisible();
