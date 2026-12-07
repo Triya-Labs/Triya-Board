@@ -253,9 +253,50 @@ The PDF stored when the revision was issued, byte for byte. It is never made aga
 
 ### `library.excalidrawlib`
 
-The personal library as a standard Excalidraw library file (`"type": "excalidrawlib"`,
-`"version": 2`). Present in full exports; until the library arrives (Phase 11) its
-`libraryItems` is empty.
+The personal library (STO-4) as a standard Excalidraw library file (`"type": "excalidrawlib"`,
+`"version": 2`), the same file "Export…" in the library panel writes. Present in full exports and
+in the mirror; empty `libraryItems` when the library is. The starter items that come with the app
+are never in it.
+
+- Each item has its `id`, `status` (`"unpublished"`), `created` (milliseconds since 1970),
+  `name` and `elements` (standard Excalidraw elements, as stored).
+- When items show pictures, the file has a `files` map like an `.excalidraw` file's, with the
+  pictures as data URLs. Excalidraw's own library format has no such field and ignores it; Triya
+  Board reads it back. Without pictures the field is left out.
+- A full import merges the file into the personal library by item id: items the device has (in
+  the Trash too) are skipped. Files made by Excalidraw itself, version 2 or 1, are read the same
+  way; a version 1 item, which has no id, gets one made from its content.
+
+For the example tree above, with one item in the library:
+
+<!-- library-file -->
+```json
+{
+  "type": "excalidrawlib",
+  "version": 2,
+  "source": "https://triya-board.openengtools.com",
+  "libraryItems": [
+    {
+      "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+      "status": "unpublished",
+      "created": 1795860000000,
+      "name": "Gate valve",
+      "elements": [
+        {
+          "id": "valve-body",
+          "type": "diamond",
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 40,
+          "strokeColor": "#1e1e1e",
+          "roughness": 0
+        }
+      ]
+    }
+  ]
+}
+```
 
 ## Naming rules
 

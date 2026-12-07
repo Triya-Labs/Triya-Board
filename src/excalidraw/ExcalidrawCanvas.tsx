@@ -4,6 +4,7 @@ import "./canvas.css";
 import {
   CaptureUpdateAction,
   convertToExcalidrawElements,
+  DefaultSidebar,
   Excalidraw,
   exportToCanvas,
   exportToSvg,
@@ -12,13 +13,15 @@ import {
   MainMenu,
   newElementWith,
   restoreElements,
+  Sidebar,
 } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawImperativeAPI,
   ExcalidrawInitialDataState,
 } from "@excalidraw/excalidraw/types";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sha256Hex } from "@/core/hash";
+import type { StoredElement } from "@/core/model";
 import type { SceneElement } from "@/core/sheets";
 import { FONT_FAMILY_CLEAN } from "@/core/style";
 import type { SheetSvgRequest } from "@/pdf";
@@ -26,6 +29,7 @@ import type { BoardCanvasProps, InitialScene } from "./BoardCanvas";
 import type { CanvasApi, CanvasTools, SheetPicture } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
 import { storedFileToCanvasFile } from "./files";
+import { createLibraryHub, LIBRARY_TAB } from "./library";
 import { LOCKDOWN_PROPS } from "./lockdown";
 import type { PrintRuntime } from "./printTools";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
@@ -134,6 +138,34 @@ function exportSheetSvg(request: SheetSvgRequest): Promise<SVGSVGElement> {
   });
 }
 
+/**
+ * A library item's picture for the library panel: Excalidraw's own SVG of its shapes, as its
+ * own library shows them. The fonts are the page's, so none are written into it.
+ */
+async function previewSvg(
+  elements: readonly StoredElement[],
+  files: BinaryFiles,
+  dark: boolean,
+): Promise<string> {
+  type ExportOptions = Parameters<typeof exportToSvg>[0];
+  const svg = await exportToSvg({
+    elements: restoreElements(
+      elements as unknown as Parameters<typeof restoreElements>[0],
+      null,
+    ) as unknown as ExportOptions["elements"],
+    appState: {
+      exportBackground: false,
+      exportWithDarkMode: dark,
+      viewBackgroundColor: PAPER_COLOUR,
+      exportEmbedScene: false,
+    },
+    files,
+    exportPadding: 8,
+    skipInliningFonts: true,
+  });
+  return svg.outerHTML;
+}
+
 /** One line in a font family, laid out by Excalidraw: the PDF engine reads how it is set. */
 function sampleText(fontFamily: number, fontSize: number): SceneElement {
   const [element] = convertToExcalidrawElements(
@@ -186,7 +218,26 @@ const CANVAS_TOOLS: CanvasTools = {
   }),
   drawSheet,
   print: PRINT_RUNTIME,
+  previewSvg,
 };
+
+/** Excalidraw's names for its sidebar and its search tab, which stays as it is. */
+const DEFAULT_SIDEBAR = "default";
+const SEARCH_TAB = "search";
+
+/** A book on a shelf: the library button's icon. */
+const LIBRARY_ICON = (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+    <path
+      d="M4 19V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v14m-5 0h5m0 0V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v12m-5 0h5m0 0 2.6-11.6a1 1 0 0 1 1.2-.8l2.5.6a1 1 0 0 1 .7 1.2L18 19.5m-3-.5h3"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 /**
  * An image's id is the SHA-256 of the file the user chose, so the same picture always gets the
@@ -206,6 +257,7 @@ export default function ExcalidrawCanvas({
   menuItems,
   footer,
   canvasLayer,
+  libraryPanel,
   onReady,
 }: BoardCanvasProps) {
   // Excalidraw reads `initialData` once, so the first value is the one that counts.
@@ -214,6 +266,13 @@ export default function ExcalidrawCanvas({
   const announcedCanvas = useRef<CanvasApi | undefined>(undefined);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  // Items Excalidraw added by itself while the library panel was closed are kept by the panel,
+  // so it is opened for them. Not at once: Excalidraw's "Add to library" sets its view state
+  // after the library has changed, from the state it had before, which would close it again.
+  const library = useMemo(
+    () => createLibraryHub(() => setTimeout(() => announcedCanvas.current?.openLibrary(), 0)),
+    [],
+  );
 
   // A layout effect is cleaned up before Excalidraw, further down the tree, unmounts and
   // destroys its scene. From then on the canvas API reports that it is gone.
@@ -225,33 +284,50 @@ export default function ExcalidrawCanvas({
     };
   }, []);
 
-  const handleApi = useCallback((api: ExcalidrawImperativeAPI) => {
-    // Sheets show what crosses their edge instead of hiding it (SHT-6): the part outside is
-    // dimmed by Triya Board's own overlay, so a frame must not cut its content off. Excalidraw
-    // goes back to clipping whenever it loads a scene, so this is watched for as long as the
-    // canvas lives. The check is one comparison; it costs nothing on the pointer-move path.
-    api.onChange((_elements, appState) => {
-      if (appState.frameRendering.clip && !gone.current) {
-        api.updateFrameRendering({ clip: false });
-      }
-    });
-    const canvas = createCanvasApi(api, () => gone.current, CANVAS_TOOLS);
-    let announced = false;
-    const announce = () => {
-      if (announced || gone.current) return;
-      announced = true;
-      stop();
-      announcedCanvas.current = canvas;
-      exposeCanvasToTests(canvas);
-      onReadyRef.current?.(canvas);
-    };
-    // The canvas is ready once the initial scene has been applied, which Excalidraw reports by
-    // clearing `isLoading`. Until then this check runs on every change; afterwards it is gone.
-    const stop = api.onChange((_elements, appState) => {
-      if (!appState.isLoading) announce();
-    });
-    if (!api.getAppState().isLoading) announce();
-  }, []);
+  const handleApi = useCallback(
+    (api: ExcalidrawImperativeAPI) => {
+      // Sheets show what crosses their edge instead of hiding it (SHT-6): the part outside is
+      // dimmed by Triya Board's own overlay, so a frame must not cut its content off. Excalidraw
+      // goes back to clipping whenever it loads a scene, so this is watched for as long as the
+      // canvas lives. The check is one comparison; it costs nothing on the pointer-move path.
+      api.onChange((_elements, appState) => {
+        if (appState.frameRendering.clip && !gone.current) {
+          api.updateFrameRendering({ clip: false });
+        }
+        // The library is Triya Board's panel (ARCHITECTURE §10.5). Excalidraw opens its own tab
+        // after a library file is dropped on the canvas, and by its keyboard shortcut: that tab
+        // offers the online library (PRV-1), so the sidebar goes to the app's tab instead.
+        const open = appState.openSidebar;
+        if (
+          open?.name === DEFAULT_SIDEBAR &&
+          open.tab !== LIBRARY_TAB &&
+          open.tab !== SEARCH_TAB &&
+          !gone.current
+        ) {
+          api.updateScene({
+            appState: { openSidebar: { name: DEFAULT_SIDEBAR, tab: LIBRARY_TAB } },
+          });
+        }
+      });
+      const canvas = createCanvasApi(api, () => gone.current, CANVAS_TOOLS, library);
+      let announced = false;
+      const announce = () => {
+        if (announced || gone.current) return;
+        announced = true;
+        stop();
+        announcedCanvas.current = canvas;
+        exposeCanvasToTests(canvas);
+        onReadyRef.current?.(canvas);
+      };
+      // The canvas is ready once the initial scene has been applied, which Excalidraw reports by
+      // clearing `isLoading`. Until then this check runs on every change; afterwards it is gone.
+      const stop = api.onChange((_elements, appState) => {
+        if (!appState.isLoading) announce();
+      });
+      if (!api.getAppState().isLoading) announce();
+    },
+    [library],
+  );
 
   return (
     <div className="triya-canvas" data-testid="board-canvas">
@@ -263,6 +339,7 @@ export default function ExcalidrawCanvas({
         name={name}
         generateIdForFile={generateIdForFile}
         excalidrawAPI={handleApi}
+        onLibraryChange={library.changed}
         handleKeyboardGlobally
       >
         <MainMenu>
@@ -286,6 +363,19 @@ export default function ExcalidrawCanvas({
         </MainMenu>
         {footer ? <Footer>{footer}</Footer> : null}
         {canvasLayer}
+        <DefaultSidebar>
+          <DefaultSidebar.TabTriggers>
+            <Sidebar.TabTrigger tab={LIBRARY_TAB} title="Library" data-testid="library-tab">
+              {LIBRARY_ICON}
+            </Sidebar.TabTrigger>
+          </DefaultSidebar.TabTriggers>
+          <Sidebar.Tab tab={LIBRARY_TAB} className="triya-library-tab">
+            {libraryPanel ?? <p className="triya-library-tab__loading">Loading the library…</p>}
+          </Sidebar.Tab>
+        </DefaultSidebar>
+        <DefaultSidebar.Trigger tab={LIBRARY_TAB} icon={LIBRARY_ICON} title="Library">
+          Library
+        </DefaultSidebar.Trigger>
       </Excalidraw>
     </div>
   );

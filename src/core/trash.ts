@@ -39,6 +39,7 @@ const UNDERSTOOD_KINDS: ReadonlySet<string> = new Set([
   "board",
   "draft",
   "revision",
+  "libraryItem",
 ]);
 
 /**

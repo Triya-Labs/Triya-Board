@@ -170,6 +170,13 @@ The adapter exports:
   `setDrawingAids({ grid, snap })`. `applyElements` also takes `undoable: "with-next"`
   (`CaptureUpdateAction.EVENTUALLY`): the change joins the next undo step, so a new dimension and
   the value typed into it are undone together.
+- For the library (§10.5): `setLibrary(fileText)`, which gives Excalidraw the library as a
+  standard `.excalidrawlib` file and returns the items as it restored them, `onLibraryAdded`,
+  which reports items Excalidraw put in its library by itself (a dropped library file), and
+  `placeElements(elements)`, which places a copy in the middle of the view. `previewElements`
+  draws an item with the library's own `exportToSvg`, and `openLibrary()` opens the panel.
+  `<BoardCanvas libraryPanel>` is the slot the panel is rendered in, a tab of Excalidraw's own
+  sidebar.
 - `<BoardCanvas canvasLayer>`: a slot for a layer of the app's own that is drawn over the
   drawing and under Excalidraw's toolbars. It is rendered as a child of `<Excalidraw>`, takes no
   pointer input, and gets the same colour filter as the drawing in dark mode. The sheet overlay
@@ -189,7 +196,7 @@ The stock package can reach the network. Each path is closed, and the closure is
 | --- | --- |
 | Fonts fetched from `esm.sh` when no asset path is set | Copy `dist/prod/fonts` into `public/excalidraw-assets/` at build time and set `window.EXCALIDRAW_ASSET_PATH` to the app origin before the library loads |
 | Every font is also declared with an `esm.sh` fallback source | A guard around the browser's `FontFace` drops sources on other origins before a font face is created (`fontGuard.ts`, DECISIONS D-014) |
-| Library browser link to `libraries.excalidraw.com` and the publish endpoint | Hide the browse and publish controls; no `libraryReturnUrl` |
+| Library browser link to `libraries.excalidraw.com` and the publish endpoint | The stock library tab is never shown: its trigger is hidden, the sidebar is switched to the app's own library panel whenever it opens (D-040), and the browse and publish controls are hidden as well; no `libraryReturnUrl` |
 | Live collaboration | Never render `LiveCollaborationTrigger`; `isCollaborating` false |
 | AI / text-to-diagram, Mermaid | `aiEnabled={false}`; never render `TTDDialog` or `DiagramToCodePlugin`; the Mermaid entry is hidden with CSS (D-017) |
 | Share link / export to backend | `UIOptions.canvasActions.export` has no `onExportToBackend`; our own export UI replaces the stock one |
@@ -244,7 +251,7 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 | `revisions` | `id` | `boardId`, `seq`, label, date (`YYYY-MM-DD`), description, `sceneBlob`, `pdfBlob`, file ids, `pdfEngine`, `pdfFileName`, `contentHash` (the draft hash of the frozen board), `issuedAt`, `trashedAt` |
 | `blobs` | `hash` (SHA-256 hex) | the bytes as an `ArrayBuffer` (D-021), mime type, byte size |
 | `trash` | `id` | one row per deletion: kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, label, original location (`origin`), the records that went with it (`members`), `trashedAt`, `expiresAt`; a `draft` entry also holds the replaced draft itself (`draft`, D-029) |
-| `library` | `id` | personal library items |
+| `library` | `id` | personal library items: name, elements, the picture file ids they use (`fileIds`), timestamps, `trashedAt`. Starter items are bundled and never stored (§10.5) |
 | `settings` | `key` | author name (`authorName`: no row means never asked, `null` means asked and none given), last sheet size, last style, last insert mode, theme, folded tree nodes, mirror handle, backup bookkeeping |
 
 Notes:
@@ -855,6 +862,34 @@ Built in Phase 8 (D-035):
   and again a day after "Later". On a desktop it is a banner under the bar; on an iPad it is a
   dialog that also says how to add the app to the Home Screen when it is not installed
   (`display-mode: standalone` or `navigator.standalone`).
+
+### 10.5 Library (LIB-1, LIB-2, STO-4)
+
+Built in Phase 11 (D-040).
+
+- **One library per device**, shared by every board: the `library` table. There are no project
+  libraries (PRD non-goal). `storage/libraryRuntime.ts` adds (merging by id, starter ids refused,
+  pictures stored in the same transaction), lists and renames; deleting is
+  `trash.trashLibraryItem`, a Trash entry of kind `libraryItem`. Every change goes through
+  `changeTracking`, so it counts for the backup status and wakes the mirror.
+- **The starter library** (LIB-1) is `src/features/library/starter.excalidrawlib`, written by
+  `npm run library:starter` from the shapes in `scripts/starter-library/items.ts`, laid out by
+  Excalidraw itself like the fidelity corpus. Nine generic items in the clean style, each one
+  group; the scale bar is a picture labelled "NTS". The golden scene `library-starter` places
+  them all on a sheet.
+- **The panel** (`src/features/library`, loaded after the canvas like the other feature tools) is
+  a tab of Excalidraw's sidebar: "My library" (newest first) and "Starter". A tap on an item
+  places it; its "…" button offers Rename and Delete, or for a starter item Copy to My library.
+  "Add selection" adds the selected shapes, with their labels and the contents of a selected
+  frame, named after their first line of text. Import and Export use standard `.excalidrawlib`
+  files; export holds the personal library only.
+- **Excalidraw reads the library too**: the controller hands it personal and starter items as a
+  library file and shows what it restored (§4.2). `src/excalidraw/library.ts` (`LibraryHub`) tells
+  the app's own loads apart from items Excalidraw adds by itself, keeps those until the panel is
+  open, and opens it for them.
+- **Backups** (STO-4): `library.excalidrawlib` at the root of every full export and of the
+  mirror, with a `files` map for pictures; a full import merges it into the personal library.
+  The mirror rewrites it only when an item was added, renamed or deleted.
 
 ## 11. App shell
 

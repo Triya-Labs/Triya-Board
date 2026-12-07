@@ -208,6 +208,26 @@ export interface TrashMembers {
   readonly boardIds: readonly string[];
   /** The withdrawn revision of a `revision` entry (REV-6). Absent on other entries. */
   readonly revisionIds?: readonly string[];
+  /** The deleted item of a `libraryItem` entry (LIB-2). Absent on other entries. */
+  readonly libraryItemIds?: readonly string[];
+}
+
+/**
+ * An item of the personal library (LIB-2, ARCHITECTURE §5.2). There is one library per device,
+ * shared by every board. The starter items (LIB-1) are bundled with the app and never stored.
+ */
+export interface LibraryItemRecord {
+  /** The item's id, kept from the file it came from: imports merge by it. */
+  readonly id: string;
+  readonly name: string;
+  /** Excalidraw elements, as the item was added. */
+  readonly elements: readonly StoredElement[];
+  /** The pictures the elements show, keys in the blob store. */
+  readonly fileIds: readonly string[];
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  /** When the item was deleted to the Trash, or null. */
+  readonly trashedAt: number | null;
 }
 
 /** A draft that was replaced by a restored revision, as the Trash keeps it (REV-8). */

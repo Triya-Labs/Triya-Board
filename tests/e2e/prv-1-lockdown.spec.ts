@@ -1,5 +1,19 @@
-import { drawShape, elementTypes, interactiveCanvas, openEditor, openMainMenu } from "./canvas.ts";
+import {
+  drawShape,
+  dropFiles,
+  elementTypes,
+  interactiveCanvas,
+  openEditor,
+  openMainMenu,
+} from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import {
+  addSelection,
+  EXCALIDRAW_MADE_LIBRARY,
+  libraryItem,
+  libraryPanel,
+  openLibrary,
+} from "./library.ts";
 
 /**
  * PRV-1: share links, live rooms, AI features, the online library browser and web embeds are
@@ -109,32 +123,43 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
   });
 
   test("the library panel has no online browser and no publish action", async ({ page }) => {
-    // Put one item in the library so the per-item actions appear.
+    // The library is the app's own panel (ARCHITECTURE §10.5). Put one item in it so every
+    // per-item action is there to be looked at.
     await drawShape(page, "rectangle");
-    await press(page, page.locator(".sidebar-trigger").first());
-    const library = page.locator(".layer-ui__library");
-    await expect(library).toBeVisible();
-    await press(page, library.locator(".library-unit__pulse").first());
-    const item = library.locator(
-      ".library-unit__active .library-unit__dragger:not(.library-unit__pulse)",
-    );
-    await expect(item).toHaveCount(1);
+    const panel = await openLibrary(page);
+    await addSelection(page, "Untitled item");
+    await press(page, libraryItem(page, "mine", "Untitled item").getByTestId("library-more"));
+    await expect(page.getByTestId("action-sheet")).toBeVisible();
+    // Nothing on the panel or on an item's actions publishes or browses.
+    await expect(page.getByText(/publish/i).filter({ visible: true })).toHaveCount(0);
+    await press(page, page.getByTestId("action-close"));
+    await expect(panel.getByText(/browse|publish/i)).toHaveCount(0);
 
-    // "Browse libraries" would open libraries.excalidraw.com.
+    // "Browse libraries" would open libraries.excalidraw.com; "Publish" sends items to it.
+    // Excalidraw's own library tab, which holds both, is never shown, and has no trigger.
     await expect(page.locator(".library-menu-browse-button").filter({ visible: true })).toHaveCount(
       0,
     );
     await expect(page.getByRole("link", { name: /browse libraries/i })).toHaveCount(0);
-
-    // Select the item, then open the library menu: "Publish" must not be offered.
-    await item.click({ modifiers: ["Shift"] });
-    await expect(library.locator(".library-unit--selected")).toHaveCount(1);
-    await press(page, library.getByTestId("dropdown-menu-button"));
-    const menu = library.getByTestId("dropdown-menu");
-    await expect(menu.getByTestId("lib-dropdown--export")).toBeVisible();
-    await expect(menu.getByText("Remove")).toBeVisible();
-    await expect(menu.getByText(/publish/i).filter({ visible: true })).toHaveCount(0);
     await expect(page.locator(".publish-library")).toHaveCount(0);
+    await expect(page.locator(".layer-ui__library")).toHaveCount(0);
+    await expect(
+      page.locator('.sidebar-triggers [id$="-trigger-library"]').filter({ visible: true }),
+    ).toHaveCount(0);
+  });
+
+  test("when Excalidraw opens its own library tab, the app's panel is shown instead", async ({
+    page,
+  }) => {
+    // A library file dropped on the canvas makes Excalidraw open its own library tab.
+    await dropFiles(page, interactiveCanvas(page), [
+      { name: EXCALIDRAW_MADE_LIBRARY.name, mimeType: "", bytes: EXCALIDRAW_MADE_LIBRARY.buffer },
+    ]);
+    await expect(libraryPanel(page)).toBeVisible();
+    await expect(page.locator(".layer-ui__library")).toHaveCount(0);
+    await expect(page.locator(".library-menu-browse-button").filter({ visible: true })).toHaveCount(
+      0,
+    );
   });
 
   test("stock open and save shortcuts do nothing", async ({ page }) => {

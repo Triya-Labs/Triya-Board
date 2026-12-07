@@ -383,7 +383,11 @@ export async function confirmImport(): Promise<void> {
     set({ dialog: undefined });
     showNotice(
       "info",
-      `Imported ${plural(result.boards, "board")} as a copy, into ${result.projectNames.join(", ")}.`,
+      `Imported ${plural(result.boards, "board")} as a copy, into ${result.projectNames.join(", ")}.${
+        result.libraryItems > 0
+          ? ` Added ${plural(result.libraryItems, "item")} to My library.`
+          : ""
+      }`,
     );
     window.dispatchEvent(new Event(BOARDS_CHANGED_EVENT));
     await refreshBackup(storage);

@@ -133,7 +133,12 @@ export function mirrorTargets(
     files.push({
       path: `${ROOT_DIR}/${LIBRARY_FILE}`,
       key: "library",
-      stamp: "empty-1",
+      // Changes whenever an item is added, renamed or deleted.
+      stamp: `items:${stampOf(
+        JSON.stringify(
+          (input.library ?? []).map((item) => [item.id, item.name, item.updatedAt, item.fileIds]),
+        ),
+      )}`,
       kind: "library",
       ref: "",
       owners: {},

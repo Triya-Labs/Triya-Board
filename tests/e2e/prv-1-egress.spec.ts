@@ -9,6 +9,7 @@ import {
   selectTool,
 } from "./canvas.ts";
 import { EGRESS_MESSAGE, expect, press, test, watchEgress } from "./fixtures.ts";
+import { libraryItem, openLibrary, placeItem } from "./library.ts";
 import { imagesOnCanvas, insertFromPdf, PAGE, samplePdf } from "./pdfInsert.ts";
 
 const SAMPLE_IMAGE = new URL("../../public/icons/icon-192.png", import.meta.url);
@@ -65,8 +66,12 @@ test.describe("PRV-1: nothing leaves the device", () => {
     await expect(page.locator(".Modal :focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page.locator(".HelpDialog")).toHaveCount(0);
-    await press(page, page.locator(".sidebar-trigger").first());
-    await expect(page.locator(".layer-ui__library")).toBeVisible();
+    // The library panel draws a picture of every item, and places one on the board.
+    await openLibrary(page);
+    await expect(
+      libraryItem(page, "starter", "North arrow").locator(".tb-library__preview svg"),
+    ).toBeAttached();
+    await placeItem(page, "starter", "PRELIMINARY stamp");
 
     // Let any deferred request (fonts, lazy chunks) go out before the guard checks.
     await page.waitForLoadState("networkidle");

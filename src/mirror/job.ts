@@ -1,11 +1,4 @@
-import {
-  emptyLibraryFile,
-  formatJson,
-  planExport,
-  ROOT_DIR,
-  triyaManifest,
-} from "@/core/dataFormat";
-import { EXCALIDRAW_FILE_SOURCE } from "@/core/drawingFile";
+import { formatJson, planExport, ROOT_DIR, triyaManifest } from "@/core/dataFormat";
 import { sha256Hex } from "@/core/hash";
 import { MIRROR_MANIFEST_SAVE_MS } from "@/core/limits";
 import type { DesiredFile, MirrorEntry, MirrorManifest } from "@/core/mirror";
@@ -19,7 +12,7 @@ import {
 } from "@/core/mirror";
 import type { DirectoryWriter } from "@/format/directoryWriter";
 import type { ExportSource } from "@/format/exportTree";
-import { drawingText } from "@/format/exportTree";
+import { drawingText, libraryText } from "@/format/exportTree";
 
 /**
  * One run of the folder mirror (STO-2, ARCHITECTURE §10.3): brings the folder up to date with
@@ -121,7 +114,7 @@ export async function runMirrorJob(
       case "triya":
         return encoder.encode(formatJson(triyaManifest(plan.scope, options.appVersion, startedAt)));
       case "library":
-        return encoder.encode(emptyLibraryFile(EXCALIDRAW_FILE_SOURCE));
+        return encoder.encode(await libraryText(source, input.library ?? []));
       case "project":
         return encoder.encode(file.text ?? "");
       case "draft":

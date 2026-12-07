@@ -54,6 +54,11 @@ export interface BoardCanvasProps {
    */
   readonly canvasLayer?: ReactNode;
   /**
+   * The library panel (LIB-1, LIB-2), shown in the canvas's sidebar behind its "Library"
+   * button. Excalidraw's own library panel is never shown (PRV-1).
+   */
+  readonly libraryPanel?: ReactNode;
+  /**
    * Called once the canvas shows `initialScene` and can be driven from outside. Changes from
    * this moment on are the user's.
    */

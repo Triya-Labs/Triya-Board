@@ -1,5 +1,6 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { pickPersistedAppState } from "@/core/appState";
+import { copyForPlacing } from "@/core/library";
 import { EDIT_TEXT_RETRIES, EDIT_TEXT_RETRY_MS } from "@/core/limits";
 import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model";
 import type { SceneElement } from "@/core/sheets";
@@ -10,6 +11,8 @@ import type { SceneTools } from "./applyElements";
 import { mergeScene } from "./applyElements";
 import type { CanvasFile } from "./files";
 import { canvasFileToStoredFile } from "./files";
+import type { CanvasLibraryItem, LibraryHub } from "./library";
+import { createLibraryHub, LIBRARY_TAB } from "./library";
 import type { PrintRuntime } from "./printTools";
 import { createPrintTools } from "./printTools";
 import type { MeasuredText, TextMeasurer } from "./textMeasurer";
@@ -149,6 +152,27 @@ export interface CanvasApi {
    * drawings of elements as they print, the canvas's fonts, and the pictures on the board.
    */
   printTools(): PrintTools;
+  /**
+   * Gives the canvas the library (ARCHITECTURE §10.5): the text of a standard `.excalidrawlib`
+   * file, which Excalidraw reads with its own `loadLibraryFromBlob`. Resolves to the items as
+   * Excalidraw restored them, which is what the library panel previews and places.
+   */
+  setLibrary(fileText: string): Promise<CanvasLibraryItem[]>;
+  /**
+   * Calls `listener` with items that Excalidraw put into its library by itself: its own "Add to
+   * library", or a library file dropped on the canvas. Items it had before anyone listened
+   * arrive at once. Returns a function that stops listening.
+   */
+  onLibraryAdded(listener: (items: CanvasLibraryItem[]) => void): () => void;
+  /**
+   * Places a copy of a library item's shapes in the middle of the view, as one undo step, and
+   * selects it. Every element gets a new id. Returns the ids of the copies.
+   */
+  placeElements(elements: readonly StoredElement[]): string[];
+  /** A picture of shapes for the library panel, as SVG markup, in the screen's theme. */
+  previewElements(elements: readonly StoredElement[]): Promise<string>;
+  /** Opens the library in the sidebar. */
+  openLibrary(): void;
 }
 
 /** A pointer that went down on the canvas. */
@@ -178,9 +202,9 @@ export interface DrawingAids {
 /** A picture handed to the canvas. Its id is the SHA-256 of its bytes (ARCHITECTURE §5.2). */
 export interface NewCanvasFile {
   readonly id: string;
-  /** A `data:` URL of the PNG or JPEG bytes. */
+  /** A `data:` URL of the picture's bytes (PNG or JPEG from a PDF page; any picture from the library). */
   readonly dataURL: string;
-  readonly mimeType: "image/png" | "image/jpeg";
+  readonly mimeType: string;
 }
 
 /** What `renderSheetImage` is asked for. */
@@ -227,6 +251,12 @@ export interface CanvasTools extends SceneTools {
   readonly drawSheet: (request: SheetPicture, files: BinaryFiles) => Promise<HTMLCanvasElement>;
   /** What the print tools are made of. */
   readonly print: PrintRuntime;
+  /** A picture of shapes as SVG markup, light or dark, its pictures taken from `files`. */
+  readonly previewSvg?: (
+    elements: readonly StoredElement[],
+    files: BinaryFiles,
+    dark: boolean,
+  ) => Promise<string>;
 }
 
 const NO_TOOLS: CanvasTools = {
@@ -282,6 +312,7 @@ export function createCanvasApi(
   api: ExcalidrawImperativeAPI,
   isGone: () => boolean = () => false,
   tools: CanvasTools = NO_TOOLS,
+  library: LibraryHub = createLibraryHub(),
 ): CanvasApi {
   let print: PrintTools | undefined;
   const canvas: CanvasApi = {
@@ -474,6 +505,63 @@ export function createCanvasApi(
         ids.filter((id) => onCanvas.has(id)).map((id) => [id, true as const]),
       );
       api.updateScene({ appState: { selectedElementIds } as unknown as Pick<AppState, never> });
+    },
+
+    setLibrary(fileText) {
+      if (isGone()) return Promise.resolve([]);
+      // A Blob makes Excalidraw read it as a file, with `loadLibraryFromBlob` (LIB-1).
+      const file = new Blob([fileText], { type: "application/json" });
+      // Excalidraw runs library updates one after another. What its library holds when this one
+      // runs is shown to the hub first: an earlier update may be a library file dropped on the
+      // canvas, whose items this one replaces before Excalidraw reports them.
+      return library.loading(() =>
+        api.updateLibrary({
+          libraryItems: (current) => {
+            library.changed(current);
+            return file;
+          },
+          merge: false,
+        }),
+      );
+    },
+
+    onLibraryAdded: (listener) => library.onAdded(listener),
+
+    placeElements(elements) {
+      if (isGone()) return [];
+      const state = api.getAppState();
+      const zoom = state.zoom.value;
+      const centre = {
+        x: state.width / 2 / zoom - state.scrollX,
+        y: state.height / 2 / zoom - state.scrollY,
+      };
+      const copies = copyForPlacing(elements, centre, () => crypto.randomUUID());
+      canvas.applyElements(
+        // Excalidraw completes the copies as it does any new element (`applyElements`).
+        [
+          ...(api.getSceneElements() as unknown as SceneElement[]),
+          ...(copies as unknown as SceneElement[]),
+        ],
+        { undoable: true },
+      );
+      const ids = copies.map((copy) => copy.id);
+      canvas.selectElements(ids);
+      return ids;
+    },
+
+    previewElements(elements) {
+      if (!tools.previewSvg || isGone()) return Promise.resolve("");
+      return tools.previewSvg(elements, api.getFiles(), api.getAppState().theme === "dark");
+    },
+
+    openLibrary() {
+      if (isGone()) return;
+      api.updateScene({
+        appState: { openSidebar: { name: "default", tab: LIBRARY_TAB } } as unknown as Pick<
+          AppState,
+          never
+        >,
+      });
     },
 
     showElements(ids, fill) {

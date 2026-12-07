@@ -24,7 +24,8 @@
     "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run size",
     "e2e": "npm run build && npm run build:bench && playwright test",
     "golden": "npm run build && playwright test --config playwright.golden.config.ts",
-    "golden:corpus": "node tests/golden/makeCorpus.ts"
+    "golden:corpus": "node tests/golden/makeCorpus.ts",
+    "library:starter": "node scripts/starter-library/make.ts"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",

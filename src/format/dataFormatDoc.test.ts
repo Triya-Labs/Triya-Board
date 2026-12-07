@@ -129,6 +129,28 @@ const source: ExportSource = {
           ],
         ],
       ]),
+      library: [
+        {
+          id: "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          name: "Gate valve",
+          elements: [
+            {
+              id: "valve-body",
+              type: "diamond",
+              x: 0,
+              y: 0,
+              width: 40,
+              height: 40,
+              strokeColor: "#1e1e1e",
+              roughness: 0,
+            },
+          ],
+          fileIds: [],
+          createdAt: at("2026-11-28T10:00:00Z"),
+          updatedAt: at("2026-11-28T10:00:00Z"),
+          trashedAt: null,
+        },
+      ],
     };
   },
   async draft() {
@@ -175,6 +197,13 @@ function jsonInDoc(): Map<string, unknown> {
   return files;
 }
 
+/** The library file the document shows. */
+function libraryInDoc(): unknown {
+  const block = /<!-- library-file -->\s*```json\n([\s\S]*?)```/.exec(doc)?.[1];
+  if (!block) throw new Error("DATA-FORMAT.md has no example library file");
+  return JSON.parse(block);
+}
+
 describe("DATA-FORMAT.md matches what the writer writes (EXP-1)", () => {
   it("in the tree and in every JSON file", async () => {
     const { writer, files, dirs } = createMemoryWriter();
@@ -192,5 +221,9 @@ describe("DATA-FORMAT.md matches what the writer writes (EXP-1)", () => {
       const text = new TextDecoder().decode(files.get(path));
       expect(JSON.parse(text), path).toEqual(shown.get(path));
     }
+    // The library file too (STO-4).
+    const library = "Triya Board/library.excalidrawlib";
+    const libraryText = new TextDecoder().decode(files.get(library));
+    expect(JSON.parse(libraryText)).toEqual(libraryInDoc());
   });
 });

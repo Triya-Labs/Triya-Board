@@ -1,0 +1,119 @@
+{
+  "type": "excalidrawlib",
+  "version": 2,
+  "source": "https://excalidraw.com",
+  "libraryItems": [
+    {
+      "status": "unpublished",
+      "elements": [
+        {
+          "id": "3AEaKoB5aPheveaKkf1yU",
+          "type": "rectangle",
+          "x": 640,
+          "y": 144,
+          "width": 256,
+          "height": 108,
+          "angle": 0,
+          "strokeColor": "#1e1e1e",
+          "backgroundColor": "transparent",
+          "fillStyle": "solid",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "roughness": 0,
+          "opacity": 100,
+          "groupIds": [],
+          "frameId": null,
+          "index": "a0",
+          "roundness": {
+            "type": 3
+          },
+          "seed": 2039652041,
+          "version": 11,
+          "versionNonce": 1280653959,
+          "isDeleted": false,
+          "boundElements": null,
+          "updated": 1796498589620,
+          "link": null,
+          "locked": false
+        },
+        {
+          "id": "962r5e1HTk60WytDKz6KO",
+          "type": "ellipse",
+          "x": 960,
+          "y": 144,
+          "width": 192,
+          "height": 108,
+          "angle": 0,
+          "strokeColor": "#1e1e1e",
+          "backgroundColor": "transparent",
+          "fillStyle": "solid",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "roughness": 0,
+          "opacity": 100,
+          "groupIds": [],
+          "frameId": null,
+          "index": "a1",
+          "roundness": {
+            "type": 2
+          },
+          "seed": 2033792009,
+          "version": 11,
+          "versionNonce": 1194296519,
+          "isDeleted": false,
+          "boundElements": null,
+          "updated": 1796498589620,
+          "link": null,
+          "locked": false
+        }
+      ],
+      "id": "0rKZfVb8yTqH2xWn5mLcP",
+      "created": 1796498600000,
+      "name": "Tank and pump"
+    },
+    {
+      "status": "unpublished",
+      "elements": [
+        {
+          "id": "2coGzohJ_TvQccVUhvsGg",
+          "type": "text",
+          "x": 704,
+          "y": 504,
+          "width": 242.177734375,
+          "height": 27,
+          "angle": 0,
+          "strokeColor": "#1e1e1e",
+          "backgroundColor": "transparent",
+          "fillStyle": "solid",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "roughness": 0,
+          "opacity": 100,
+          "groupIds": [],
+          "frameId": null,
+          "index": "a3",
+          "roundness": null,
+          "seed": 382435849,
+          "version": 30,
+          "versionNonce": 1656681895,
+          "isDeleted": false,
+          "boundElements": null,
+          "updated": 1796498589868,
+          "link": null,
+          "locked": false,
+          "text": "Pump room, strainer upstream",
+          "fontSize": 20,
+          "fontFamily": 6,
+          "textAlign": "left",
+          "verticalAlign": "top",
+          "containerId": null,
+          "originalText": "Pump room, strainer upstream",
+          "autoResize": true,
+          "lineHeight": 1.35
+        }
+      ],
+      "id": "Jq3Ns7Ue1xYb9VhR4dKw2",
+      "created": 1796498500000
+    }
+  ]
+}

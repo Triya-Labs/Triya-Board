@@ -443,8 +443,9 @@ describe("permanent deletion happens only by emptying the Trash or by expiry (TR
 describe("entries this version does not know", () => {
   const future = (id: string, expiresAt: number): TrashRecord => ({
     id,
-    kind: "libraryItem",
-    targetId: "lib-1",
+    // A kind a newer version might write. (Library items were this example until Phase 11.)
+    kind: "stencil",
+    targetId: "stencil-1",
     label: "North arrow",
     origin: { projectId: UNFILED_PROJECT_ID, parentId: null, path: "Unfiled" },
     members: { projectIds: [], folderIds: [], boardIds: [] },
@@ -525,7 +526,16 @@ describe("blob garbage collection (ARCHITECTURE §5.2)", () => {
         pdfBlob: "in-revision-pdf",
       }),
     );
-    await db.library.add({ id: "lib-1", elements: [{ type: "image", fileId: "in-library" }] });
+    // A picture that only a library item shows (Phase 11).
+    await db.library.add({
+      id: "lib-1",
+      name: "Logo",
+      elements: [{ id: "logo", type: "image", fileId: "in-library" }],
+      fileIds: ["in-library"],
+      createdAt: 0,
+      updatedAt: 0,
+      trashedAt: null,
+    });
     await db.trash.add({
       id: "t-future",
       kind: "draft",

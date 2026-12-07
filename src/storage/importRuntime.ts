@@ -17,6 +17,7 @@ import { normaliseNumber } from "@/core/numbering";
 import { normaliseDescription, normaliseLabel } from "@/core/revisions";
 import { bytesRecord } from "./blobRecords";
 import type { TriyaDatabase } from "./generations";
+import { addLibraryItems, imageRecords, libraryRecords } from "./libraryRuntime";
 import { PDF_MIME_TYPE, SCENE_MIME_TYPE } from "./revisionsRuntime";
 import type { ImportResult, ImportsRepository } from "./types";
 
@@ -188,7 +189,28 @@ export function createImportsRepository({ db, now, newId }: ImportContext): Impo
         }
       }
 
-      const tables = [db.projects, db.folders, db.boards, db.drafts, db.revisions, db.blobs];
+      // The export's library is merged into the personal library (STO-4).
+      const libraryItems = libraryRecords(
+        (imported.library?.items ?? []).map((item) => ({
+          id: item.id,
+          name: item.name,
+          elements: item.elements,
+          ...(item.created > 0 ? { createdAt: item.created } : {}),
+        })),
+        time,
+        newId,
+      );
+      const libraryImages = imageRecords(imported.library?.files ?? [], time);
+
+      const tables = [
+        db.projects,
+        db.folders,
+        db.boards,
+        db.drafts,
+        db.revisions,
+        db.library,
+        db.blobs,
+      ];
       return db.transaction("rw", tables, async () => {
         // Copies sit beside what is there under names of their own, never merged into it.
         const live = (await db.projects.toArray()).filter((project) => project.trashedAt === null);
@@ -224,6 +246,7 @@ export function createImportsRepository({ db, now, newId }: ImportContext): Impo
         await db.boards.bulkAdd(boards);
         await db.drafts.bulkAdd(drafts);
         await db.revisions.bulkAdd(revisions);
+        const library = await addLibraryItems(db, libraryItems, libraryImages);
 
         const ids = [...new Set(projectIds.values())];
         const nameOf = new Map(named.map((project) => [project.id, project.name]));
@@ -232,6 +255,7 @@ export function createImportsRepository({ db, now, newId }: ImportContext): Impo
           projectNames: ids.map((id) => nameOf.get(id) ?? "Unfiled"),
           boards: boardCount,
           revisions: revisions.length,
+          libraryItems: library.added.length,
         };
       });
     },

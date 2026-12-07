@@ -62,7 +62,7 @@ export function parseExcalidrawFile(
   }
   if (document.type === "excalidrawlib") {
     throw new ExcalidrawFileError(
-      "It is an Excalidraw library, not a drawing. Libraries cannot be opened as a board.",
+      "It is an Excalidraw library, not a drawing. Import it from the Library panel of a board.",
     );
   }
   if (document.type !== "excalidraw" || !Array.isArray(document.elements)) {

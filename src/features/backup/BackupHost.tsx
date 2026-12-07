@@ -215,6 +215,9 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
             {SCOPE_WORDS[dialog.imported.scope]}: {plural(dialog.summary.projects, "project")},{" "}
             {plural(dialog.summary.folders, "folder")}, {plural(dialog.summary.boards, "board")} and{" "}
             {plural(dialog.summary.revisions, "revision")}.
+            {dialog.summary.libraryItems > 0
+              ? ` Its library of ${plural(dialog.summary.libraryItems, "item")} joins My library; items already there are skipped.`
+              : ""}
           </p>
           <ul className="tb-backup__projects" data-testid="import-projects">
             {dialog.imported.projects.map((project) => (

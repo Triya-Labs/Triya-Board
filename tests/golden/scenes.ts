@@ -7,6 +7,7 @@
  * Lengths are scene units: 96 to the inch at sheet scale 1.
  */
 
+import { STARTER_ITEMS } from "../../scripts/starter-library/items.ts";
 import { REVCLOUD_BULGE_SHARE, REVCLOUD_SCALLOP_UNITS } from "../../src/core/limits.ts";
 import { cloudOutline } from "../../src/core/revisionCloud.ts";
 
@@ -1183,6 +1184,23 @@ function annotationsScene(style: "clean" | "hand-drawn") {
   );
 }
 
+/** The bundled starter library (LIB-1), every item placed on one sheet, three to a row. */
+function libraryStarterScene(): SceneDefinition {
+  const skeletons = STARTER_ITEMS.flatMap((item, index) =>
+    item.shapes(
+      `library-starter-${index + 1}`,
+      190 + (index % 3) * 370,
+      170 + Math.floor(index / 3) * 230,
+    ),
+  );
+  return {
+    name: "library-starter",
+    covers: "The nine starter library items placed on a sheet, as the library panel places them",
+    sheets: [sheet("A4", "landscape")],
+    skeletons,
+  };
+}
+
 function define(
   name: string,
   covers: string,
@@ -1221,4 +1239,5 @@ export const SCENES: readonly SceneDefinition[] = [
   pdfBackgroundScene(),
   annotationsScene("clean"),
   annotationsScene("hand-drawn"),
+  libraryStarterScene(),
 ];
