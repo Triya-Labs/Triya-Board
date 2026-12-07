@@ -211,10 +211,15 @@ export async function touchDrag(
           }),
         );
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      // A real finger that moves also sends touch events. Excalidraw opens its context menu half
+      // a second after a touch goes down unless a touchmove came first, so a made-up drag that
+      // takes that long on a busy machine needs one too, or the menu opens in the middle of it.
+      const moved = start.x !== end.x || start.y !== end.y;
       send("pointerdown", start.x, start.y, target);
       for (let step = 1; step <= 6; step += 1) {
         await frame();
         const share = step / 6;
+        if (moved) target.dispatchEvent(new Event("touchmove", { bubbles: true }));
         send(
           "pointermove",
           start.x + (end.x - start.x) * share,
