@@ -42,7 +42,7 @@ Three projects, all run on every PR:
 - `chromium` — desktop viewport, mouse and keyboard.
 - `webkit-ipad` — iPad viewport (810 × 1080, portrait), touch enabled. Specs for Triya Board's own
   screens use taps only (the `press()` helper taps on touch projects and clicks elsewhere).
-- `perf` — the start-up comparison. It runs after the other two have finished, on its own, so
+- `perf` — the start-up and drawing comparisons. It runs after the other two have finished, on its own, so
   parallel tests do not disturb the timings.
 
 Rules:
@@ -338,8 +338,13 @@ their numbers bound inside, nothing locked, the metadata untouched and no error.
   medians are compared, with the same +10 % limit. A linked folder cannot be carried into a fresh
   context, so this one compares warm reloads with each other rather than with the bench page.
 - The checks run one after the other, never side by side.
-- Drawing (from Phase 12): frame times during scripted strokes on a 1 000-element board. Fails
-  above +10 %.
+- Drawing (from Phase 12): the stored board is 1 000 shapes on three sheets with their strips,
+  brought in the same way. With the view zoomed to fit and at rest, a freehand stroke and a pan
+  are driven with one synthetic pointer event per animation frame, 120 frames each, and Chrome's
+  count of main-thread work (`TaskDuration`, over CDP) is divided by the frames. App and bench
+  alternate, nine runs each; the medians are compared and fail above +10 %
+  (`MAX_DRAWING_WORK_RATIO_VS_PLAIN_EXCALIDRAW`). The time between frames is reported beside it;
+  it is 16.7 ms for both at the screen's refresh rate and says nothing (D-041).
 - Size budget for the app shell (`npm run size`, part of `check`). It also fails if Excalidraw is
   ever loaded unconditionally.
 
@@ -350,14 +355,43 @@ M4.
 
 - Every multi-record write has a test that injects a failure and asserts nothing changed.
 - The migration runner has tests for success, failed verification and interruption.
-- A database fixture captured after Phase 2 is opened by every later build (from Phase 12, and
-  earlier if a format change is made).
+- A database fixture captured from the Phase 2 build is opened by every later build
+  (`tests/e2e/sto-7-upgrade.spec.ts`, from Phase 12). `tests/fixtures/phase-2-database/` holds the
+  capture (every IndexedDB database with its stores, indexes and records, and `localStorage`) and
+  the spec that made it by using the Phase 2 build like a person. The test writes it into a fresh
+  browser on the app's origin from a blank page the test serves itself, then opens the app and
+  checks every record is unchanged, the tree and its folds, a board with its picture, editing,
+  and the Trash. The Trash dates are moved forward to the age they had when captured.
 
 ### New versions (ARCHITECTURE §11)
 
 `update-prompt.spec.ts` needs to "deploy" while the app is open. Each of its tests serves `dist/`
 from its own small server (`tests/e2e/distServer.ts`) that can start sending a changed service
-worker, so one test's deployment cannot disturb another.
+worker, so one test's deployment cannot disturb another. One test draws a moment before pressing
+"Reload to update" and finds the stroke after the reload.
+
+### Tablet (PRD §2, from Phase 12)
+
+- `tablet-five-flows.spec.ts` (iPad WebKit only) does the five flows of the tablet acceptance test:
+  quick sketch, place a sheet, issue a revision, export the PDF, insert a PDF page. `touchOnly()`
+  in `tests/e2e/touch.ts` makes every keyboard and mouse call of the test throw and records key
+  events reaching the page; canvas strokes are synthetic touch and pen pointer events
+  (`strokeOnCanvas`), tools are tapped (`tapTool`).
+- `tablet-touch-audit.spec.ts` (iPad WebKit only) opens every Triya Board screen and dialog and
+  checks that each visible control is at least 44 × 44 px and that each dialog fits 768 × 1024 in
+  both orientations (`tests/e2e/touchAudit.ts`). It checks the upright layout: the board bar's own
+  row, and the backup status under the open library.
+- `src/ui/noHoverOnly.test.ts` fails when a `:hover` rule in the app's CSS shows or hides
+  anything.
+- `phone-notice.spec.ts` gives every iPad size, in both orientations, the app and not the notice.
+
+### Release (from Phase 12)
+
+- `prv-2-installable.spec.ts` asks Chrome (over CDP, in a persistent profile) for its
+  installability errors and manifest errors, and expects none. Lighthouse 12 no longer has a PWA
+  audit.
+- `prv-3-about.spec.ts`: feedback, About, the install offer and the iPad install guidance.
+- `scripts/notices.test.ts` fails when `THIRD-PARTY-NOTICES.md` no longer matches the lockfile.
 
 ## What cannot be automated
 

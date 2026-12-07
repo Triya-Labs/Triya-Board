@@ -2,9 +2,11 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 12 — Tablet, performance, release readiness. Each phase runs in its own session,
-started once the previous phase's PR has merged. Gates M1, M2 and M3 are open for Shubham's
-hands-on check and do not hold Phase 12 up.
+**Next:** Gate M4, the hands-on check before the private trial
+([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the plan has landed;
+the app is release candidate 1.0.0-rc.1. Gates M1, M2 and M3 are still open for Shubham's
+hands-on check. Two things need Shubham before the trial: the feedback address (Actions variable
+`VITE_FEEDBACK_EMAIL`) and the Cloudflare secrets for the deploy.
 
 ## Phases
 
@@ -24,7 +26,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | done | [#18](https://github.com/Triya-Labs/Triya-Board/pull/18) | 2026-12-06 |
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | done | [#19](https://github.com/Triya-Labs/Triya-Board/pull/19) | 2026-12-06 |
 | 11 | [Library](phases/phase-11-library.md) | done | [#20](https://github.com/Triya-Labs/Triya-Board/pull/20) | 2026-12-07 |
-| 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | in progress | | |
+| 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | done | [#22](https://github.com/Triya-Labs/Triya-Board/pull/22) | 2026-12-07 |
 
 ## Milestone gates
 
@@ -39,7 +41,7 @@ checked it.
 | M1 | 2 | waiting | [#5](https://github.com/Triya-Labs/Triya-Board/issues/5) | |
 | M2 | 6 | waiting | [#13](https://github.com/Triya-Labs/Triya-Board/issues/13) | |
 | M3 | 9 | waiting | [#17](https://github.com/Triya-Labs/Triya-Board/issues/17) | |
-| M4 | 12 | not reached | | |
+| M4 | 12 | waiting | [#21](https://github.com/Triya-Labs/Triya-Board/issues/21) | |
 
 ## Deploys
 
@@ -66,8 +68,7 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   start-up. (Phase 1)
 - On a warm reload of an existing board the canvas appears about 15 to 20 ms after bare
   Excalidraw's does (about 85 ms against 68 ms on the development machine; Phase 0 measured 79 ms).
-  The PERF-1 guard measures cold starts, where the two are level. Phase 12 owns the full
-  performance budgets. (Phase 1)
+  The PERF-1 guard measures cold starts, where the two are level. (Phase 1)
 - A board opened in a second window shows Excalidraw's editing tools for a moment, until the lock
   has answered and the window turns read-only. The drawing is not on screen yet in that moment
   and nothing can be saved from it. (Phase 1)
@@ -79,25 +80,23 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   reloaded or closed at once. The autosave waits for 500 ms without a change, with no upper limit
   while changes keep coming (a test lost two sheets placed within a second), and the save that is
   started when the page goes away does not always finish. Seen in tests that changed the drawing
-  and reloaded at once; the autosave itself is from Phase 1. Leaving a board through Home, and handing it to another
-  window, wait for the save and are not affected. (Phase 3)
+  and reloaded at once; the autosave itself is from Phase 1. Leaving a board through Home, handing
+  it to another window, and "Reload to update" (Phase 12) wait for the save and are not affected.
+  (Phase 3)
 - A stored board with a large drawing is on the canvas a little later than the same drawing in
   plain Excalidraw: with three sheets and 500 shapes about 260 to 290 ms against 240 to 260 ms
   on a cold start on the development machine. The Phase 2 build was no faster with the same
   board, so this is the storage read of Phase 1 and not the sheets, whose code is fetched after
-  the first paint. The second PERF-1 check holds it to +10 %. Phase 12 owns the full budgets.
-  (Phase 3)
+  the first paint. The second PERF-1 check holds it to +10 %. (Phase 3)
 - Until a board is issued, the date on its title strip is today's date. A board opened on a later
   day has the date rewritten on every strip, which saves its draft once without the person having
   changed anything. From its first revision on the strip shows the date of issue and this no
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 85.0 kB of its 85 kB size budget (87,009 of 87,040 bytes after Phase 11).
-  Everything new on the home screen or the editor must be loaded on demand, and even a menu entry
-  in the shell no longer fits: Phase 12 has to make room (for example by moving a dialog or the
-  editor's feature loader out of the shell) before it adds to it. (Phase 4 to Phase 8, Phase 10:
-  84.8 kB, Phase 11)
+- The app shell is at 83.7 kB of its 85 kB size budget after Phase 12 moved the board's tools and
+  the background services out of it. Anything new on the home screen or the editor should still
+  be loaded on demand. (Phase 4 to Phase 11; Phase 12)
 - Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
   (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
   made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)
@@ -147,11 +146,6 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   hundred megabytes may be too much for an iPad. Files over 1 GB are refused. (Phase 8)
 - The storage meter and the reminder have been tried only with a mocked estimate and clock. What
   iPad Safari really reports as its quota, and how it changes, is checked at gate M3. (Phase 8)
-- On an iPad held upright the editor's bottom bar is full. Since Phase 5 it ran a little off the
-  right edge, hiding the canvas's help button; Phase 8 made it fit by shortening the board title
-  (to a letter or two in portrait), showing "Sheet" as its icon only, and showing the backup
-  status as a dot over a short storage bar. The bar needs a layout of its own for portrait. Phase
-  12 owns the tablet layout. (Phase 5, Phase 8)
 - The folder mirror never reads the folder: a file someone deletes or changes there by hand is
   put right only when its board next changes. Unlinking and linking the folder again does not
   help either, because the bookkeeping file stays in the folder; deleting `.triya-mirror.json`
@@ -172,11 +166,30 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   (Phase 10)
 - A new balloon takes the highest number on the board plus one, not the lowest free one, so after
   a deletion the gap stays until "Renumber balloons" closes it (the phase file's rule). (Phase 10)
-- On an iPad held upright the library sidebar covers the right end of the editor's bottom bar
-  (the backup status), as Excalidraw's sidebar covers anything under it, until it is closed.
-  Phase 12 owns the tablet layout. (Phase 11)
 - The library is exported as a download, also where the browser has a save picker; the file is
   small. (Phase 11)
 - Excalidraw's own "Add to library" (in its canvas menu on a right-click) still works and its
   item lands in My library, named after its text, but only the panel's "Add selection" is offered
   by touch. (Phase 11)
+- On an iPad held upright the canvas ends above the board's own row, so it is about 70 px shorter
+  than the screen. (Phase 12)
+- The sheet-edge dimming is off the screen while a stroke is drawn or the view panned, and comes
+  back when the pointer is lifted (D-041). (Phase 12)
+- The drawing check compares main-thread work per frame in headless Chromium. How drawing feels
+  next to excalidraw.com on a real machine and on an iPad is checked by hand at gate M4.
+  (Phase 12)
+- With the frame rate unlocked, a headless Chromium with software compositing takes about 10 %
+  longer per freehand frame in Triya Board than in plain Excalidraw (about 3.8 ms against 3.4),
+  with the same main-thread work: its software compositor has more of Triya Board's own controls
+  to put on screen. A real GPU does not do this work on the CPU. (Phase 12)
+- The installed-app checks (install prompt, Home Screen icon, "New quick sketch" shortcut) are
+  automated only as far as Chrome's own installability report; installing for real is checked
+  at gate M4. (Phase 12)
+- The build carries strings with other sites' addresses from Excalidraw and its dependencies (its
+  collaboration, library, AI and embed endpoints, documentation links, Mermaid and Chevrotain
+  error messages). None is ever requested: the features are removed, the Content Security Policy
+  allows only the app's own origin, and the egress test fails on any request. The list is in the
+  Phase 12 pull request. (Phase 12)
+- The board's own tools (sheet, revision and annotation controls, the library panel) now arrive in
+  one chunk after the first paint, about 40 to 50 ms later than the sheet tools alone did in
+  Phase 11 on the development machine. Start-up to a drawable canvas is unchanged. (Phase 12)
