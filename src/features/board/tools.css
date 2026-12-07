@@ -1,0 +1,32 @@
+/* The library, with the backup status kept on screen below it (STO-3). */
+.tb-library-with-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.tb-library-with-status > .tb-library {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.tb-library-with-status > .tb-backup-status {
+  flex: none;
+  justify-content: space-between;
+  margin: 0 2px 8px;
+}
+
+/* The sidebar is narrow: the status takes two lines rather than running out of it. */
+.tb-library-with-status > .tb-backup-status {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-block: 8px;
+}
+
+.tb-library-with-status .tb-backup-status__backup {
+  white-space: normal;
+  text-align: left;
+}

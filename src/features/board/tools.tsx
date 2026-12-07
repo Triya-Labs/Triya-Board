@@ -5,6 +5,7 @@
  * wires the tools to the open board and tells the editor what to show in its menu, its bottom
  * bar, over the canvas and in the sidebar.
  */
+import "./tools.css";
 import type { ReactNode, RefObject } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BoardRecord } from "@/core/model";
@@ -245,9 +246,16 @@ export function EditorTools({
         sheets && sheetsModule ? (
           <sheetsModule.SheetOverlay controller={sheets} canvas={canvas} />
         ) : undefined,
+      // On a tablet the open library covers the bottom bar, so the backup status, which is always
+      // on screen (STO-3), is repeated under the library.
       libraryPanel:
         library && storage ? (
-          <library.LibraryPanel canvas={canvas} store={storage} readOnly={readOnly} />
+          <div className="tb-library-with-status">
+            <library.LibraryPanel canvas={canvas} store={storage} readOnly={readOnly} />
+            {backupModule ? (
+              <backupModule.BackupStatus testId="library-backup-status" />
+            ) : null}
+          </div>
         ) : undefined,
     });
   }, [

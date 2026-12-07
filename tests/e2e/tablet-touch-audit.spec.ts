@@ -207,11 +207,37 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     expect(check.problems).toEqual([]);
   });
 
+  test("upright, the board's bar is a row of its own: the title can be read, nothing runs off", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    for (const window of [
+      { width: 768, height: 1024 },
+      { width: 810, height: 1080 },
+    ]) {
+      await page.setViewportSize(window);
+      const bar = page.getByTestId("board-bar");
+      await expect(bar).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("backup-status")).toBeInViewport({ ratio: 1 });
+      const title = await page.getByTestId("board-title").boundingBox();
+      expect(title?.width ?? 0).toBeGreaterThan(160);
+      // Not over Excalidraw's own bottom row, its zoom, undo and help.
+      const barBox = await bar.boundingBox();
+      const help = await page.locator(".help-icon").boundingBox();
+      expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeLessThanOrEqual(help?.y ?? 0);
+    }
+  });
+
   test("the library, the backup status and the About panel on a board", async ({ page }) => {
     const check = audit(page);
     await openEditor(page);
     const panel = await openLibrary(page);
     await check.targets("library", panel);
+    // The open library covers the right of the bottom bar on an upright iPad, so the backup
+    // status, always on screen (STO-3), is under the library too.
+    const statusInLibrary = page.getByTestId("library-backup-status");
+    await expect(statusInLibrary).toBeInViewport({ ratio: 1 });
+    await check.targets("backup status in the library", statusInLibrary);
     await press(page, page.getByTestId("sidebar-close"));
     await expect(libraryPanel(page)).toHaveCount(0);
 

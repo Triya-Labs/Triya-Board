@@ -86,3 +86,34 @@
     display: none;
   }
 }
+
+/*
+ * An iPad held upright (PRD §2). Excalidraw's bottom row has room for its own zoom, undo and help
+ * only, so the board's controls get a row of their own just above it, the width of the screen:
+ * the title can be read again and nothing runs off the edge.
+ */
+@media (max-width: 900px) and (orientation: portrait) {
+  .tb-board-bar {
+    position: fixed;
+    right: 12px;
+    bottom: calc(var(--tb-target) + 28px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    z-index: 2;
+    justify-content: flex-start;
+    max-width: none;
+    margin: 0;
+    padding: 6px;
+    border-radius: calc(var(--tb-radius) + 4px);
+    background: var(--island-bg-color, var(--tb-bg));
+    box-shadow: var(--shadow-island, var(--tb-shadow));
+  }
+
+  .tb-board-bar__label {
+    display: inline;
+  }
+
+  .excalidraw .tb-board-bar__title {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+}
