@@ -1,11 +1,5 @@
 import type { Page } from "@playwright/test";
-import {
-  drawShape,
-  elementTypes,
-  interactiveCanvas,
-  openEditor,
-  waitForCanvas,
-} from "./canvas.ts";
+import { drawShape, elementTypes, interactiveCanvas, openEditor, waitForCanvas } from "./canvas.ts";
 import type { DistServer } from "./distServer.ts";
 import { serveDist } from "./distServer.ts";
 import { test as base, expect, press } from "./fixtures.ts";

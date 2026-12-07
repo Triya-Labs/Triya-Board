@@ -129,8 +129,8 @@ test.describe("About Triya Board", () => {
     // Every control is a comfortable touch target.
     for (const control of await about.locator("button, a").all()) {
       const box = await control.boundingBox();
-      expect(box?.height, await control.innerText()).toBeGreaterThanOrEqual(44);
-      expect(box?.width, await control.innerText()).toBeGreaterThanOrEqual(44);
+      expect(box?.height, await control.textContent()).toBeGreaterThanOrEqual(44);
+      expect(box?.width, await control.textContent()).toBeGreaterThanOrEqual(44);
     }
 
     await press(page, about.getByTestId("about-close"));
@@ -169,9 +169,9 @@ test.describe("Installing the app", () => {
     await press(page, aboutDialog(page).getByTestId("about-close"));
 
     await press(page, page.getByTestId("home-install"));
-    expect(await page.evaluate(() => (window as unknown as { __prompted: number }).__prompted)).toBe(
-      1,
-    );
+    expect(
+      await page.evaluate(() => (window as unknown as { __prompted: number }).__prompted),
+    ).toBe(1);
     // An offer can be used once.
     await expect(page.getByTestId("home-install")).toHaveCount(0);
   });

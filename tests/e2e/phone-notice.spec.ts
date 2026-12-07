@@ -81,7 +81,7 @@ test.describe("PRD §2: phones get a notice, not the app", () => {
     const notice = page.getByRole("alertdialog");
     await expect(notice).toBeVisible();
     // Short (PRD §2), with nothing to tap that leads into a phone layout.
-    expect((await notice.innerText()).split(/\s+/).length).toBeLessThan(40);
+    expect((await notice.textContent()).split(/\s+/).length).toBeLessThan(40);
     await expect(notice.locator("button, a, input")).toHaveCount(0);
   });
 
