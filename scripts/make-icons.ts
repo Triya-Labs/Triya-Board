@@ -4,15 +4,35 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
+import {
+  APPLE_TOUCH_ICON_SIZES,
+  appleTouchIconFile,
+  ICON_SIZES,
+  iconFile,
+  MASKABLE_ICON_SIZES,
+  maskableIconFile,
+} from "../config/manifest.ts";
 
 const ICONS_DIR = new URL("../public/icons/", import.meta.url);
 
+// The ordinary icon has rounded corners on a clear ground; the maskable one fills its square and
+// keeps its drawing inside the safe circle, which is also what an iPad's home screen wants (it
+// rounds the corners itself and shows any clear part as black). The favicon is the small PNG
+// that browsers without SVG favicons use.
 const TARGETS = [
-  { source: "icon.svg", file: "icon-192.png", size: 192 },
-  { source: "icon.svg", file: "icon-512.png", size: 512 },
-  { source: "icon-maskable.svg", file: "icon-maskable-512.png", size: 512 },
-  { source: "icon-maskable.svg", file: "apple-touch-icon.png", size: 180 },
-] as const;
+  ...ICON_SIZES.map((size) => ({ source: "icon.svg", file: iconFile(size), size })),
+  { source: "icon.svg", file: "favicon-32.png", size: 32 },
+  ...MASKABLE_ICON_SIZES.map((size) => ({
+    source: "icon-maskable.svg",
+    file: maskableIconFile(size),
+    size,
+  })),
+  ...APPLE_TOUCH_ICON_SIZES.map((size) => ({
+    source: "icon-maskable.svg",
+    file: appleTouchIconFile(size),
+    size,
+  })),
+];
 
 const browser = await chromium.launch(
   process.env.PW_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PW_CHROMIUM_EXECUTABLE } : {},

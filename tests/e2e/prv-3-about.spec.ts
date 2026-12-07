@@ -19,7 +19,7 @@ const ADDRESS = "feedback@example.com";
 async function withFeedbackAddress(page: Page, address: string | null): Promise<void> {
   await page.addInitScript((value) => {
     // An empty string is no address at all: it stands in for a build without one.
-    window.__triyaFeedbackEmail = value ?? "";
+    (window as unknown as { __triyaFeedbackEmail: string }).__triyaFeedbackEmail = value ?? "";
     const opened: string[] = [];
     (window as unknown as { __openedLinks: string[] }).__openedLinks = opened;
     const click = HTMLAnchorElement.prototype.click;

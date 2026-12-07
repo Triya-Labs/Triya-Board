@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
-import { drawShape, elementTypes, interactiveCanvas, openEditor } from "./canvas.ts";
+import {
+  drawShape,
+  elementTypes,
+  interactiveCanvas,
+  openEditor,
+  waitForCanvas,
+} from "./canvas.ts";
 import type { DistServer } from "./distServer.ts";
 import { serveDist } from "./distServer.ts";
 import { test as base, expect, press } from "./fixtures.ts";
@@ -82,6 +88,28 @@ test.describe("ARCHITECTURE §11: a new version is offered, never forced", () =>
       await expect(page.getByTestId("update-prompt")).toBeVisible();
     });
   }
+
+  test("'Reload to update' keeps a change made a moment before, still waiting to be saved", async ({
+    page,
+    server,
+  }) => {
+    await openEditor(page, `${server.origin}/`);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await drawShape(page, "rectangle");
+    await publishNewVersion(page, server);
+    const prompt = page.getByTestId("update-prompt");
+    await expect(prompt).toBeVisible();
+
+    // Drawn and at once followed by the reload: the autosave is still waiting out its delay.
+    await drawShape(page, "ellipse", { x: 0.55, y: 0.65 }, { x: 0.75, y: 0.8 });
+    const reloaded = page.waitForEvent("load");
+    await press(page, prompt.getByRole("button", { name: "Reload to update" }));
+    await reloaded;
+
+    await waitForCanvas(page);
+    expect(await elementTypes(page)).toEqual(["rectangle", "ellipse"]);
+    await expect(page.getByTestId("update-prompt")).toHaveCount(0);
+  });
 
   test("'Later' dismisses the prompt without reloading", async ({ page, server }) => {
     await openEditor(page, `${server.origin}/`);
