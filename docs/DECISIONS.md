@@ -1036,3 +1036,63 @@ phase file, which said to use Excalidraw's own library sidebar.
   days, though TRASH-1 does not ask for it (PRD principle 3).
 - **Placing** puts a copy in the middle of the view: new element ids, its own group, bindings
   and labels kept, selected so it can be moved at once. It is one undo step.
+
+### D-041 · 2026-12-07 · Release readiness: what moved out of the shell, and how it is checked
+
+Phase 12 (PERF-1, PRV-2, PRV-3, STO-7, PRD §2 and §8). ARCHITECTURE §11 and §12 have the details.
+
+- **The shell made room by loading less up front.** The board's own tools (sheets, revisions,
+  annotations, PDF insert, backup host, library panel and their canvas-menu entries) moved to a
+  chunk, `src/features/board/tools.tsx`, fetched two frames after the canvas has painted, as the
+  sheet tools already were. The update prompt, the About panel, persistent-storage request and
+  Trash expiry moved to `src/app/background.tsx`, fetched once start-up has settled or when About
+  is opened. The phone notice and the quick-sketch action load as they are needed. The shell went
+  from 85.0 to 83.6 kB, with nothing visible later than before: `waitForCanvas` already waited
+  for the sheet tools.
+- **Feedback (PRV-3)** is a `mailto:` link built at build time from `VITE_FEEDBACK_EMAIL` (one
+  plain address, checked by `src/core/feedback.ts`; anything else counts as unset). It is opened
+  through an anchor, so the app makes no request. With no address, no feedback control exists.
+  Tests set the address through `window.__triyaFeedbackEmail`, read only when the test flag is
+  set, so one build serves both cases.
+- **About** shows the version from `package.json` (now `1.0.0-rc.1`), the MIT licence, the
+  privacy statement, the honest-limits statement (PRD principle 6), a short "Getting started" and
+  the source link. It opens from the canvas menu and the home screen.
+- **Install.** The browser's install offer (`beforeinstallprompt`) is kept from the first moment
+  (`src/ui/install.ts`, called from `main.ts`) and offered as "Install the app" on the home screen
+  and in About. Safari on iPad has no such offer, so About explains "Share, then Add to Home
+  Screen" there while the app is not installed.
+- **Installability is checked through Chrome itself** (`Page.getInstallabilityErrors` and the
+  manifest errors over CDP, `tests/e2e/prv-2-installable.spec.ts`), not Lighthouse: Lighthouse 12
+  removed its PWA category. The check needs a persistent profile; an incognito context always
+  reports itself as a reason.
+- **"Reload to update" saves first.** Every open editor registers its flush (`saveBeforeReload`);
+  the prompt awaits them all before the new service worker takes over. Without it WebKit lost a
+  stroke made a moment before.
+- **Upright iPad.** The board bar moves to a row of its own below the canvas, where it has the
+  full width; the canvas ends above that row (68 px: a touch target plus 24 px), so the row
+  covers nothing of the drawing and zoom-to-fit uses the space that is really there. A floating
+  row covered stamps at the bottom of a sheet. Shubham chose this on 2026-12-07; the CAN-1 test
+  checks the canvas is the screen minus that row on an upright iPad and the whole screen
+  elsewhere. The library sidebar, which covers the bottom bar there, shows the backup status
+  under the library.
+- **Drawing responsiveness (PERF-1)** is measured on a stored board of 1,000 elements: a
+  freehand stroke and a pan, one synthetic pointer event per frame, against the same drawing in
+  plain Excalidraw on the bench page, median of nine runs, at most 10 % more
+  (`MAX_DRAWING_WORK_RATIO_VS_PLAIN_EXCALIDRAW`). What is compared is the page's main-thread work
+  per frame (Chrome's `TaskDuration`), not the time between frames: at the screen's refresh rate
+  both pages show 16.7 ms whatever they do, and with the rate unlocked the headless software
+  compositor dominates and the numbers swing by 20 % between runs. Main-thread work varies by a
+  few per cent and is where Triya Board's own code runs.
+- **The sheet-edge dimming steps aside during a stroke or a pan** (SHT-6). The first
+  measurement found freehand drawing doing about 20 % more work per frame than plain Excalidraw,
+  all of it from the dimming canvas being on screen above the drawing. It now has a compositor
+  layer of its own (`will-change`) and is taken off the screen while the pointer is down with any
+  tool but selection, as it already was while something is dragged; it is back on pointer-up.
+  Freehand work per frame is then level with plain Excalidraw (ratio 1.01 locally).
+- **Upgrade rehearsal (STO-7)** uses storage captured from the real Phase 2 build by driving it
+  like a person (`tests/fixtures/phase-2-database/capture.spec.ts`, run in a checkout of that
+  commit), restored byte for byte into a fresh browser before this build first loads.
+- **The manifest names only PNG icons.** Chrome picks PNGs anyway, and the existing manifest test
+  requires every listed icon to be a PNG; the SVG icon stays as the page's favicon.
+- **Third-party notices** are generated from `package-lock.json` (`scripts/notices.ts`), and a
+  unit test fails when they are stale, so a new runtime dependency cannot arrive unlisted.

@@ -1,6 +1,6 @@
 import "./HomeScreen.css";
 import type { ChangeEvent } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "wouter";
 import { RECENT_BOARDS_SHOWN, TRASH_RETENTION_DAYS } from "@/core/limits";
 import type { BoardRecord, FolderRecord, ProjectRecord } from "@/core/model";
@@ -23,10 +23,13 @@ import { SearchResults } from "@/features/search";
 import type { Place } from "@/storage";
 import type { SheetAction } from "@/ui/ActionSheet";
 import { ActionSheet } from "@/ui/ActionSheet";
+import { openAbout } from "@/ui/appEvents";
 import type { BoardDetails } from "@/ui/BoardDetailsDialog";
 import { BoardDetailsDialog } from "@/ui/BoardDetailsDialog";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { feedbackHref, openFeedback } from "@/ui/feedback";
 import { SearchIcon, TrashIcon } from "@/ui/icons";
+import { INSTALL_OFFER_EVENT, install, installOffer } from "@/ui/install";
 import { showNotice } from "@/ui/noticeStore";
 import { StorageProblem } from "@/ui/StorageProblem";
 import { openFilesAndShow } from "./openFiles";
@@ -65,6 +68,11 @@ type Open =
   | { readonly kind: "move-folder"; readonly folder: FolderRecord }
   | { readonly kind: "delete"; readonly row: TreeRow };
 
+function subscribeToInstallOffer(onChange: () => void): () => void {
+  window.addEventListener(INSTALL_OFFER_EVENT, onChange);
+  return () => window.removeEventListener(INSTALL_OFFER_EVENT, onChange);
+}
+
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 /**
@@ -77,6 +85,8 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "
  */
 export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
   const [, navigate] = useLocation();
+  // Chrome and Edge offer to install the app; the offer is kept for this button (PRV-2).
+  const canInstall = useSyncExternalStore(subscribeToInstallOffer, installOffer) !== null;
   const { state, reload, collapsed, toggleCollapsed } = useLibrary((boardId) =>
     navigate(`/b/${boardId}`, { replace: true }),
   );
@@ -282,6 +292,7 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
   };
 
   const close = () => setOpen(undefined);
+  const feedback = feedbackHref();
   const searching = query.trim() !== "";
 
   return (
@@ -409,6 +420,37 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
           </section>
         </>
       )}
+
+      <footer className="tb-home__footer">
+        <button
+          type="button"
+          className="tb-button tb-button--quiet"
+          data-testid="home-about"
+          onClick={openAbout}
+        >
+          About Triya Board
+        </button>
+        {canInstall ? (
+          <button
+            type="button"
+            className="tb-button tb-button--quiet"
+            data-testid="home-install"
+            onClick={() => void install()}
+          >
+            Install app
+          </button>
+        ) : null}
+        {feedback === null ? null : (
+          <button
+            type="button"
+            className="tb-button tb-button--quiet"
+            data-testid="home-feedback"
+            onClick={() => openFeedback(feedback)}
+          >
+            Send feedback
+          </button>
+        )}
+      </footer>
 
       <BackupHost storage={storage} refreshKey={library} />
 

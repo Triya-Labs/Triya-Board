@@ -3,16 +3,8 @@ import { useLocation } from "wouter";
 import { openStorage, rememberLaunch } from "@/storage";
 import { StorageProblem } from "@/ui/StorageProblem";
 
-/** The address the installed app's "New quick sketch" shortcut opens (HOME-4). */
-export const QUICK_SKETCH_ACTION = "quick-sketch";
-
-/** True when the address asks for a quick sketch: `/?action=quick-sketch`. */
-export function wantsQuickSketch(search: string): boolean {
-  return new URLSearchParams(search).get("action") === QUICK_SKETCH_ACTION;
-}
-
 /**
- * Carries out `/?action=quick-sketch`: creates a blank board in Unfiled and opens it in place of
+ * Carries out `/?action=quick-sketch` (HOME-4): creates a blank board in Unfiled and opens it in place of
  * this address, so that going back does not make another one.
  */
 export function QuickSketchAction() {

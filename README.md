@@ -16,9 +16,48 @@ Home: https://triya-board.openengtools.com (an Open Engineering Tools app)
 
 ## Status
 
-In development. The foundation is in place: a locked-down Excalidraw canvas that installs and works
-offline. Drawings are not saved yet; storage arrives in Phase 1. See
-[docs/STATUS.md](docs/STATUS.md).
+Release candidate 1.0.0-rc.1. Every phase of the development plan has landed; the last hands-on
+check before release (milestone gate M4) is under way. See [docs/STATUS.md](docs/STATUS.md).
+
+## Browser support
+
+| Where | Support |
+| --- | --- |
+| Chrome and Edge on a desktop or laptop | The full experience, folder mirror included |
+| Safari, Firefox and other current browsers on a desktop or laptop | Everything except the folder mirror (back up to a zip instead) |
+| iPad (Safari, or added to the Home Screen) with Apple Pencil or a finger | Everything except the folder mirror. The app's own screens work by touch with no keyboard |
+| Phones | Not supported. The app shows a short notice pointing to a computer or tablet |
+
+**Installing.** In Chrome and Edge, use the install button in the address bar, or "Install the
+app" on the home screen or in About. On an iPad, tap Share, then "Add to Home Screen". The
+installed app works offline and offers "New quick sketch" from its icon.
+
+**Updates.** When a new version is available, the app says so and offers "Reload to update". Your
+open board is saved before the reload.
+
+## Privacy
+
+Nothing you make leaves your device. There are no accounts, no analytics, no error reporting and no
+remote fonts. The app talks to no server except the one it is loaded from, and once loaded it
+does not need that either. A Content Security Policy enforces this in the browser, and a test
+fails if any request leaves the app's own origin. "Send feedback" opens your own email program
+with an empty message; the app sends nothing itself.
+
+## Known limits
+
+- **Discipline, not security.** Revisions are frozen inside the app, but anyone with the device
+  can delete them through the Trash, and a PDF can be edited outside it. There are no approval or
+  signature features.
+- **Not to scale.** It is a sketch tool, not CAD. Dimension values are typed, not measured.
+- **One device.** Data lives in this browser on this device. Move it with a backup zip or the
+  folder mirror; there is no sync.
+- **Browser storage can be cleared.** Browsers may clear a site's storage under pressure, or
+  when you clear browsing data. The app asks the browser to keep it, and reminds you to back up
+  when there has been no backup for a week. Back up regularly.
+- **Storage is limited by the browser.** The storage meter shows how full it is. The app warns
+  at 70%; at 90% it refuses to insert PDF pages or issue revisions until space is freed, while
+  drawing, export and backup keep working.
+- **The canvas is Excalidraw's.** Pen and touch behaviour on the canvas is Excalidraw's own.
 
 ## Run it locally
 
@@ -32,6 +71,7 @@ npm run e2e        end-to-end tests in Chromium and iPad WebKit, plus the start-
 ```
 
 `npm run e2e` needs the Playwright browsers once: `npx playwright install chromium webkit`.
+How to work on the code and run the tests is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Your data: backups, the folder mirror and restoring
 
@@ -76,6 +116,10 @@ another host, set the same headers in its own configuration. The policy is also 
 Nothing in the build calls home. The app makes no request to any origin but the one it is served
 from, and a test in this repository fails if that ever changes.
 
+**Feedback address (optional).** Set `VITE_FEEDBACK_EMAIL` to one plain email address when you
+build, and the app offers "Send feedback", which opens the user's own email program. Without it,
+no feedback control is shown.
+
 ## Documentation
 
 | Document | What it is |
@@ -91,8 +135,11 @@ from, and a test in this repository fails if that ever changes.
 | [Milestone gates](docs/MILESTONES.md) | Hands-on checks between phases |
 | [Autodrive](docs/AUTODRIVE.md) | How a Claude session runs a phase |
 | [Repository setup](docs/REPO-SETUP.md) | GitHub and Cloudflare settings |
+| [Contributing](CONTRIBUTING.md) | How to run, test and change the code |
+| [Third-party notices](THIRD-PARTY-NOTICES.md) | Dependencies, fonts and their licences |
 | [CLAUDE.md](CLAUDE.md) | Working rules for Claude sessions |
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The open-source work Triya Board is built from, fonts included, is listed with
+its licences in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

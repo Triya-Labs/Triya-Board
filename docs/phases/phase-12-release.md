@@ -65,7 +65,8 @@ New features. Anything in PRD §7. Running the colleague trial.
 - [ ] The update test passes: new build offered, unsaved changes kept.
 - [ ] The Phase 2 database fixture opens in the final build with all boards intact.
 - [ ] README, CONTRIBUTING and THIRD-PARTY-NOTICES are complete.
-- [ ] Lighthouse PWA installability checks pass on the production build.
+- [ ] Lighthouse PWA installability checks pass on the production build. (Lighthouse 12 dropped its
+      PWA audits; Chrome's own installability report is checked instead, D-041.)
 
 ## Gate
 

@@ -403,16 +403,34 @@ export function createCanvasApi(
       // selected arrow or shape with a label, does: its own keyboard handler takes it once the
       // selection has been drawn. On a busy iPad that Enter has been seen to come too early and
       // do nothing, so it is sent again after a pause, a few times at most, until the text has
-      // opened once (and may have been closed again by the user since) or the element is no
-      // longer the one selected.
+      // opened once (and may have been closed again by the user since) or the user has selected
+      // something else. On a slow start the selection has also been seen to be cleared for a
+      // moment (Excalidraw finishing the stroke's pointer-up after this call): with nothing
+      // selected, the element is selected again and Enter waits for the next try.
       let opened = false;
       const stopWatching = api.onChange((_elements, state) => {
         if (state.editingTextElement) opened = true;
       });
       const press = (retriesLeft: number) => {
         const state = isGone() ? undefined : api.getAppState();
-        if (!state || opened || state.editingTextElement || !state.selectedElementIds[elementId]) {
+        if (!state || opened || state.editingTextElement) {
           stopWatching();
+          return;
+        }
+        if (!state.selectedElementIds[elementId]) {
+          const nothingSelected = Object.keys(state.selectedElementIds).length === 0;
+          const stillThere = api.getSceneElements().some((candidate) => candidate.id === elementId);
+          if (!nothingSelected || !stillThere || retriesLeft <= 0) {
+            stopWatching();
+            return;
+          }
+          api.updateScene({
+            appState: { selectedElementIds: { [elementId]: true } } as unknown as Pick<
+              AppState,
+              never
+            >,
+          });
+          setTimeout(() => press(retriesLeft - 1), EDIT_TEXT_RETRY_MS);
           return;
         }
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

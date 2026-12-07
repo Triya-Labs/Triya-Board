@@ -392,7 +392,9 @@ with a field missing, reads as "not ours": the element is then an ordinary shape
   Excalidraw resets it on loading a scene), and a transparent overlay canvas dims the part
   outside. The overlay is the adapter's canvas layer (§4.2): above the drawing, below the
   toolbars. It paints a wash of the canvas colour over the box of each crossing element and cuts
-  the sheets out again. The same geometry produces the flags in the issue preview.
+  the sheets out again. While something is dragged, a stroke drawn or the view panned (the
+  pointer is down with any tool but selection), the overlay is off the screen and comes back on
+  pointer-up (PERF-1, D-041). The same geometry produces the flags in the issue preview.
 - **Fit** (SHT-5): for each of the ten size/orientation candidates compute
   *k* = max(1, content ÷ usable area), where the usable area is the paper less a 10 mm margin
   and, when the board's sheets carry a title strip, less the strip's room along the bottom (the
@@ -915,7 +917,20 @@ Built in Phase 11 (D-040).
   worker (PRV-2). It is registered one second after the first screen is ready, so the precache
   download never competes with start-up, and it claims the page that installed it. A new version
   is offered through a "Reload to update" prompt, never applied in the middle of a drawing
-  session.
+  session. Before the reload, the prompt waits for every open editor to save (`saveBeforeReload`
+  in `src/ui/beforeReload.ts`).
+- **Background services** (`src/app/background.tsx`): the update prompt, the About panel, the
+  persistent-storage request and the daily Trash expiry. One lazy chunk, fetched once start-up has
+  settled, or at once when About is opened (D-041).
+- **About and feedback** (PRV-3). About (`src/features/about`) opens from the canvas menu and the
+  home screen. "Send feedback" is a `mailto:` link to the address given at build time in
+  `VITE_FEEDBACK_EMAIL`, opened through an anchor; without an address it is not shown.
+- **Install.** `src/ui/install.ts` keeps the browser's install offer from start-up and the home
+  screen and About offer it; on an iPad About explains "Add to Home Screen". The manifest is
+  `config/manifest.ts`: PNG icons from 48 to 512 px, maskable 192 and 512, Apple touch icons,
+  and the "New quick sketch" shortcut.
+- **Upright iPad.** Below 900 px wide in portrait, the board bar is a floating row of its own above
+  Excalidraw's bottom tools, and the library sidebar carries its own copy of the backup status.
 
 ## 12. Performance (PERF-1)
 
@@ -931,9 +946,10 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
   before opens it in parallel with the canvas, and a first launch opens it once the blank canvas
   is up.
 - The reconciler and autosave run after pointer-up or on a debounce, never inside pointer-move.
-- The sheet tools (`src/features/sheets`, with the reconciler) are a chunk of their own, fetched
-  two animation frames after the drawing has been handed to the canvas, which is after its first
-  paint.
+- The board tools (`src/features/board/tools.tsx`: sheets with the reconciler, revisions,
+  annotations, PDF insert, the backup host and the library panel) are a chunk of their own,
+  fetched two animation frames after the drawing has been handed to the canvas, which is after
+  its first paint (D-041).
 - The overlay canvas redraws only on scroll, zoom, or a change to a sheet or crossing element, at
   most once per frame, and not at all while nothing crosses a sheet's edge.
 - `bench/` contains a page that mounts bare Excalidraw from the same package. A Playwright check
@@ -942,6 +958,10 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
   three sheets and 500 shapes, up to the moment the drawing is on the canvas; plain Excalidraw
   starts with the same drawing from local storage. A size budget (`npm run size`) guards the app
   shell and fails if Excalidraw ever becomes part of it.
+- Drawing (Phase 12): on a stored board of 1,000 elements, a freehand stroke and a pan driven one
+  pointer event per frame take at most 10 % more main-thread work per frame than the same drawing
+  in plain Excalidraw (median of nine runs, D-041). The sheet-edge dimming is taken off the screen
+  while a stroke is drawn or the view panned, and has a compositor layer of its own.
 - The side-by-side check against excalidraw.com itself is manual, at milestone M4.
 
 ## 13. Build, deploy, environments

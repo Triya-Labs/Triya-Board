@@ -1,16 +1,16 @@
+import type { ComponentType } from "react";
 import { useEffect, useState } from "react";
 import { Redirect, Route, Switch, useSearch } from "wouter";
-import { TRASH_EXPIRY_CHECK_INTERVAL_MS } from "@/core/limits";
 import { EditorScreen, firstLaunchBoardId } from "@/features/board";
-import { hasLaunchedBefore, openStorage, requestPersistentStorage } from "@/storage";
+import { hasLaunchedBefore } from "@/storage";
+import { OPEN_ABOUT_EVENT } from "@/ui/appEvents";
 import { Notices } from "@/ui/Notices";
 import { startup } from "@/ui/startupSignal";
 import { loadRememberedTheme, useThemeStore } from "@/ui/themeStore";
+import type { BackgroundProps } from "./background";
 import { LazyScreen } from "./LazyScreen";
-import { PhoneNotice } from "./PhoneNotice";
-import { QuickSketchAction, wantsQuickSketch } from "./QuickSketchAction";
+import { wantsQuickSketch } from "./quickSketchAddress";
 import { loadHome, loadRevisions, loadTrash } from "./screenLoaders";
-import { UpdatePrompt } from "./UpdatePrompt";
 import { useDroppedFiles } from "./useDroppedFiles";
 import { useIsPhone } from "./useIsPhone";
 import { useQuickSketch } from "./useQuickSketch";
@@ -18,16 +18,12 @@ import { useQuickSketch } from "./useQuickSketch";
 const loadHomeScreen = () => loadHome().then((home) => home.HomeScreen);
 const loadTrashScreen = () => loadTrash().then((trash) => trash.TrashScreen);
 const loadRevisionScreen = () => loadRevisions().then((revisions) => revisions.RevisionScreen);
+// Only a phone shows the notice, and only the app icon's shortcut the quick sketch action, so
+// neither is part of the app shell.
+const loadPhoneNotice = () => import("./PhoneNotice").then((notice) => notice.PhoneNotice);
+const loadQuickSketchAction = () =>
+  import("./QuickSketchAction").then((action) => action.QuickSketchAction);
 const NO_PROPS = {};
-
-/** Removes what has been in the Trash for its full 30 days (TRASH-2). */
-function removeExpiredTrash(): void {
-  openStorage()
-    .then((storage) => storage.trash.purgeExpired())
-    .catch((error: unknown) => {
-      console.error("Expired Trash items could not be removed", error);
-    });
-}
 
 export function App() {
   const theme = useThemeStore((state) => state.theme);
@@ -53,22 +49,63 @@ export function App() {
     // It still looks afterwards, in case the launch hint was lost and there is one after all.
     if (hasLaunchedBefore()) loadRememberedTheme();
     else void startup.settled.then(loadRememberedTheme);
-    // Asked once start-up is over; the answer changes nothing the user sees (ARCHITECTURE §5.1).
-    void startup.settled.then(() => requestPersistentStorage());
-    // The Trash is checked once start-up is over, and then daily for as long as the app is open.
-    void startup.settled.then(removeExpiredTrash);
-    const daily = window.setInterval(removeExpiredTrash, TRASH_EXPIRY_CHECK_INTERVAL_MS);
-    return () => window.clearInterval(daily);
   }, [hasBeenLargeEnough]);
 
   return (
     <>
       {hasBeenLargeEnough ? <Screens /> : null}
       {hasBeenLargeEnough ? <Notices /> : null}
-      {isPhone ? <PhoneNotice /> : null}
-      <UpdatePrompt />
+      {isPhone ? <LazyScreen load={loadPhoneNotice} props={NO_PROPS} /> : null}
+      <BackgroundServices withStorage={hasBeenLargeEnough} />
     </>
   );
+}
+
+/**
+ * The service worker with its update prompt, the About panel, and the chores that wait until
+ * start-up is over. They are a download of their own, made once start-up is over (or at once when
+ * About is asked for), so that the app shell stays small (PERF-1).
+ */
+function BackgroundServices({ withStorage }: { readonly withStorage: boolean }) {
+  const [Background, setBackground] = useState<ComponentType<BackgroundProps>>();
+  const [aboutOpen, setAboutOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let loading = false;
+    const load = () => {
+      if (loading) return;
+      loading = true;
+      import("./background").then(
+        // A component is a function, so it must be wrapped or React would call it.
+        (module) => {
+          if (!cancelled) setBackground(() => module.Background);
+        },
+        (error: unknown) => {
+          loading = false;
+          console.error("Background services could not be loaded", error);
+        },
+      );
+    };
+    const showAbout = () => {
+      setAboutOpen(true);
+      load();
+    };
+    void startup.settled.then(load);
+    window.addEventListener(OPEN_ABOUT_EVENT, showAbout);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(OPEN_ABOUT_EVENT, showAbout);
+    };
+  }, []);
+
+  return Background ? (
+    <Background
+      withStorage={withStorage}
+      aboutOpen={aboutOpen}
+      onCloseAbout={() => setAboutOpen(false)}
+    />
+  ) : null;
 }
 
 /** The routes (ARCHITECTURE §11). */
@@ -88,7 +125,7 @@ function Screens() {
           <Redirect key="first-board" to={`/b/${firstBoardId}`} replace />
         ) : wantsQuickSketch(search) ? (
           // The installed app's "New quick sketch" shortcut (HOME-4).
-          <QuickSketchAction />
+          <LazyScreen load={loadQuickSketchAction} props={NO_PROPS} />
         ) : (
           <LazyScreen load={loadHomeScreen} props={{ onQuickSketch: quickSketch }} />
         )}

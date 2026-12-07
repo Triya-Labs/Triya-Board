@@ -4,6 +4,7 @@ import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 import { CSP_META } from "./config/csp.ts";
+import { MANIFEST } from "./config/manifest.ts";
 import packageJson from "./package.json" with { type: "json" };
 import { PHONE_MAX_SHORT_SIDE_PX } from "./src/core/limits.ts";
 
@@ -126,38 +127,7 @@ export default defineConfig({
       registerType: "prompt",
       // Registration happens in src/app/UpdatePrompt.tsx. No inline script: the CSP forbids it.
       injectRegister: false,
-      manifest: {
-        name: "Triya Board",
-        short_name: "Triya Board",
-        description: "Fast engineering whiteboards. Revisioned, offline, not to scale.",
-        lang: "en",
-        display: "standalone",
-        start_url: "/",
-        scope: "/",
-        theme_color: "#1f2a44",
-        background_color: "#ffffff",
-        // The installed app's icon offers "New quick sketch" (HOME-4). The address is handled
-        // by src/app/QuickSketchAction.tsx.
-        shortcuts: [
-          {
-            name: "New quick sketch",
-            short_name: "Quick sketch",
-            description: "Open a blank board at once",
-            url: "/?action=quick-sketch",
-            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
-          },
-        ],
-        icons: [
-          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          {
-            src: "/icons/icon-maskable-512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
-      },
+      manifest: MANIFEST,
       workbox: {
         // Precache every build output, including lazy chunks and all Excalidraw fonts, so the
         // app is fully usable offline after the first load (PRV-2). The pdf.js files (character

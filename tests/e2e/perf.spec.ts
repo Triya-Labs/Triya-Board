@@ -1,13 +1,18 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import type { Browser, BrowserContextOptions } from "@playwright/test";
+import type { Browser, BrowserContextOptions, Page, TestInfo } from "@playwright/test";
 import { BENCH_SCENE_KEY } from "../../bench/sceneKey.ts";
 import { APP_URL, BENCH_URL } from "../../playwright.config.ts";
-import { MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW, PDF_BUILD_MAX_MS } from "../../src/core/limits.ts";
+import {
+  MAX_DRAWING_WORK_RATIO_VS_PLAIN_EXCALIDRAW,
+  MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW,
+  PDF_BUILD_MAX_MS,
+} from "../../src/core/limits.ts";
 import { backupStatus } from "./backup.ts";
 import { boardPath, dropFiles, waitForCanvas } from "./canvas.ts";
 import { EGRESS_MESSAGE, expect, test, watchEgress } from "./fixtures.ts";
 import { startAtHome, storedRows } from "./home.ts";
 import { linkMirror, withMirrorFolder } from "./mirror.ts";
+import type { SheetBoard } from "./sheetBoard.ts";
 import { sheetBoard } from "./sheetBoard.ts";
 import { authorDialog, skipAuthorPrompt, waitForStoredStrips } from "./strip.ts";
 
@@ -190,15 +195,24 @@ async function timeToDrawing(
   }
 }
 
-test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more than 10 % later than the same drawing in plain Excalidraw", async ({
-  browser,
-}, testInfo) => {
-  test.setTimeout(300_000);
-  const board = sheetBoard(SHAPES);
-  expect(board.elementCount).toBe(SHAPES + SHEETS);
+/** A board stored in the app, and the same drawing for plain Excalidraw. */
+interface StoredBoard {
+  /** The board's address in the app, `/b/<id>`. */
+  readonly path: string;
+  /** What the app's origin holds: the stored board. Every measured start is given only this. */
+  readonly appState: BrowserContextOptions["storageState"];
+  /** The same drawing, title strips and all, where the bench page starts from it. */
+  readonly benchState: BrowserContextOptions["storageState"];
+  /** The elements as stored, title strips included. */
+  readonly stored: unknown[];
+}
 
-  // Put the drawing on a board, the way a user brings one in, and keep what the browser then
-  // holds for the app: every measured start is given that and nothing else.
+/**
+ * Puts a drawing on a board, the way a user brings one in (a dropped `.excalidraw` file), and
+ * keeps what the browser then holds. Plain Excalidraw is given the drawing as the app keeps it,
+ * title strips and all: both pages put the very same elements on the canvas.
+ */
+async function storedBoard(browser: Browser, board: SheetBoard): Promise<StoredBoard> {
   const seeding = await browser.newContext();
   await watchEgress(seeding, new URL(APP_URL).origin);
   const seedPage = await seeding.newPage();
@@ -234,13 +248,22 @@ test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more 
   expect(stored).toHaveLength(board.elementCount + strips.length);
   const appState = await seeding.storageState({ indexedDB: true });
   await seeding.close();
-  // Plain Excalidraw is given the drawing as the app keeps it, title strips and all: both pages
-  // put the very same elements on the canvas.
   const drawing = JSON.stringify({ ...JSON.parse(board.json), elements: stored });
   const benchState: BrowserContextOptions["storageState"] = {
     cookies: [],
     origins: [{ origin: BENCH_URL, localStorage: [{ name: BENCH_SCENE_KEY, value: drawing }] }],
   };
+  return { path, appState, benchState, stored };
+}
+
+test("PERF-1: a board with three sheets and 500 shapes is on the canvas no more than 10 % later than the same drawing in plain Excalidraw", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const board = sheetBoard(SHAPES);
+  expect(board.elementCount).toBe(SHAPES + SHEETS);
+
+  const { path, appState, benchState, stored } = await storedBoard(browser, board);
   const appUrl = `${APP_URL}${path}`;
   const benchUrl = `${BENCH_URL}/`;
   const timeApp = () => timeToDrawing(browser, appUrl, appState, stored.length);
@@ -453,3 +476,212 @@ test("OUT-1: the PDF of a board with three sheets and 500 shapes is made within 
     await context.close();
   }
 });
+
+/**
+ * PERF-1, the other half: drawing is never slower (Phase 12). On a board of more than 1,000
+ * elements (three sheets, their title strips and 1,000 shapes), the same scripted strokes are
+ * made in Triya Board and in plain Excalidraw: a freehand line, then a pan with the hand tool,
+ * each one pointer move per screen frame for two seconds. What is compared is the page's
+ * main-thread work per frame meanwhile (Chrome's own count, `TaskDuration`): scripts, style,
+ * layout and paint, which is where any work of Triya Board's on the pointer's path (ARCHITECTURE
+ * §12: none) would show. The whole board is in view, so panning redraws all of it.
+ *
+ * Why not the time between frames: at the screen's refresh rate both pages show 16.7 ms whatever
+ * they do, and with the rate unlocked the headless browser's software compositor dominates it,
+ * which counts every extra control on screen and nothing a real tablet's GPU would notice.
+ * The time between frames is still reported beside the result.
+ */
+const BUSY_SHAPES = 1000;
+const STROKE_FRAMES = 120;
+const DRAWING_RUNS = 9;
+
+interface Strokes {
+  /** Main-thread work per frame during the freehand stroke, in ms. */
+  readonly draw: number;
+  /** Main-thread work per frame during the pan, in ms. */
+  readonly pan: number;
+  /** Mean time between frames during the freehand stroke and the pan, in ms: for the report. */
+  readonly frames: { readonly draw: number; readonly pan: number };
+}
+
+/** Makes one stroke with the tool in hand and returns the time between its frames. */
+async function strokeFrameTimes(page: Page, tool: "freedraw" | "hand"): Promise<number[]> {
+  await page.locator(`label:has([data-testid="toolbar-${tool}"])`).click();
+  return page.evaluate(
+    async ({ frames, tool }) => {
+      const target = document.querySelector("canvas.excalidraw__canvas.interactive");
+      if (!target) throw new Error("No canvas");
+      const capture = Element.prototype.setPointerCapture;
+      Element.prototype.setPointerCapture = function (this: Element, id: number) {
+        try {
+          capture.call(this, id);
+        } catch {
+          // A pointer made up by a script cannot always be captured.
+        }
+      };
+      const box = target.getBoundingClientRect();
+      const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const radius = Math.min(box.width, box.height) * 0.2;
+      const send = (type: string, x: number, y: number) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            pointerType: "mouse",
+            isPrimary: true,
+            clientX: x,
+            clientY: y,
+            button: type === "pointermove" ? -1 : 0,
+            buttons: type === "pointerup" ? 0 : 1,
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }),
+        );
+      const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      // A loop for the pencil; a sweep back and forth for the pan, so the view ends where it began.
+      const at = (step: number) => {
+        const share = step / frames;
+        return tool === "freedraw"
+          ? {
+              x: centre.x + radius * Math.cos(share * 4 * Math.PI),
+              y: centre.y + radius * Math.sin(share * 2 * Math.PI),
+            }
+          : { x: centre.x + radius * Math.sin(share * 2 * Math.PI), y: centre.y };
+      };
+      await frame();
+      const start = at(0);
+      send("pointerdown", start.x, start.y);
+      const times: number[] = [];
+      let last = await frame();
+      for (let step = 1; step <= frames; step += 1) {
+        const point = at(step);
+        send("pointermove", point.x, point.y);
+        const now = await frame();
+        times.push(now - last);
+        last = now;
+      }
+      const end = at(frames);
+      send("pointerup", end.x, end.y);
+      await frame();
+      Element.prototype.setPointerCapture = capture;
+      return times;
+    },
+    { frames: STROKE_FRAMES, tool },
+  );
+}
+
+const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+test("PERF-1: drawing and panning on a board of 1,000 elements take no more than 10 % more work per frame than in plain Excalidraw", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  await measureDrawing(browser, testInfo);
+});
+
+async function measureDrawing(browser: Browser, testInfo: TestInfo): Promise<void> {
+  const board = sheetBoard(BUSY_SHAPES);
+  const { path, appState, benchState, stored } = await storedBoard(browser, board);
+  expect(stored.length).toBeGreaterThan(1000);
+
+  const measure = async (url: string, storageState: BrowserContextOptions["storageState"]) => {
+    const context = await browser.newContext({ storageState });
+    try {
+      const guard = await watchEgress(context, new URL(url).origin);
+      const page = await context.newPage();
+      await page.goto(url);
+      await page.waitForFunction(
+        (count) =>
+          (window.__triyaCanvas?.getElements().length ??
+            window.__benchApi?.getSceneElements().length ??
+            0) >= count,
+        stored.length,
+      );
+      if (new URL(url).origin === new URL(APP_URL).origin) {
+        // Everything of Triya Board's is up: the sheet tools, their overlay, the library.
+        await waitForCanvas(page);
+        await expect(page.getByTestId("sheet-overlay")).toBeAttached();
+      }
+      // The whole board in view (Excalidraw's own "zoom to fit"), in both.
+      await page
+        .locator("canvas.excalidraw__canvas.interactive")
+        .click({ position: { x: 5, y: 300 } });
+      await page.keyboard.press("Shift+Digit1");
+      // Excalidraw animates the zoom; measuring starts once the view has come to rest.
+      await page.waitForFunction(async () => {
+        const view = () => {
+          const state = window.__triyaCanvas?.getAppState() ?? window.__benchApi?.getAppState();
+          return state ? `${state.scrollX} ${state.scrollY} ${state.zoom.value}` : "";
+        };
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const first = view();
+        for (let look = 0; look < 5; look += 1) {
+          await frame();
+          if (view() !== first) return false;
+        }
+        return true;
+      });
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Performance.enable");
+      const mainThreadSeconds = async () => {
+        const { metrics } = await cdp.send("Performance.getMetrics");
+        return metrics.find((metric) => metric.name === "TaskDuration")?.value ?? 0;
+      };
+      const before = await mainThreadSeconds();
+      const drawFrames = await strokeFrameTimes(page, "freedraw");
+      const between = await mainThreadSeconds();
+      const panFrames = await strokeFrameTimes(page, "hand");
+      const after = await mainThreadSeconds();
+      expect(guard.violations, EGRESS_MESSAGE).toEqual([]);
+      return {
+        draw: ((between - before) * 1000) / STROKE_FRAMES,
+        pan: ((after - between) * 1000) / STROKE_FRAMES,
+        frames: { draw: mean(drawFrames), pan: mean(panFrames) },
+      } satisfies Strokes;
+    } finally {
+      await context.close();
+    }
+  };
+  const appUrl = `${APP_URL}${path}`;
+  const benchUrl = `${BENCH_URL}/`;
+
+  // Warm-up pair, not counted.
+  await measure(benchUrl, benchState);
+  await measure(appUrl, appState);
+  const app: Strokes[] = [];
+  const bench: Strokes[] = [];
+  for (let run = 0; run < DRAWING_RUNS; run += 1) {
+    if (run % 2 === 0) {
+      bench.push(await measure(benchUrl, benchState));
+      app.push(await measure(appUrl, appState));
+    } else {
+      app.push(await measure(appUrl, appState));
+      bench.push(await measure(benchUrl, benchState));
+    }
+  }
+
+  const ratios = (["draw", "pan"] as const).map((kind) => {
+    const appMedian = median(app.map((run) => run[kind]));
+    const benchMedian = median(bench.map((run) => run[kind]));
+    return { kind, appMedian, benchMedian, ratio: appMedian / benchMedian };
+  });
+  const round = (values: number[]) => values.map((value) => Math.round(value * 10) / 10);
+  const summary = [
+    `Board of ${stored.length} elements, ${STROKE_FRAMES} frames per stroke, main-thread work per frame`,
+    ...ratios.map(
+      ({ kind, appMedian, benchMedian, ratio }) =>
+        `${kind === "draw" ? "Freehand line" : "Pan        "}: Triya Board ${appMedian.toFixed(2)} ms ${JSON.stringify(round(app.map((run) => run[kind])))}, plain Excalidraw ${benchMedian.toFixed(2)} ms ${JSON.stringify(round(bench.map((run) => run[kind])))}, ratio ${ratio.toFixed(3)}`,
+    ),
+    `Limit: ${MAX_DRAWING_WORK_RATIO_VS_PLAIN_EXCALIDRAW}`,
+    "Time between frames (median), for the report:",
+    ...(["draw", "pan"] as const).map(
+      (kind) =>
+        `${kind === "draw" ? "Freehand line" : "Pan        "}: Triya Board ${median(app.map((run) => run.frames[kind])).toFixed(1)} ms, plain Excalidraw ${median(bench.map((run) => run.frames[kind])).toFixed(1)} ms`,
+    ),
+  ].join("\n");
+  console.log(summary);
+  await testInfo.attach("drawing-work-per-frame.txt", { body: summary, contentType: "text/plain" });
+  for (const { ratio } of ratios) {
+    expect(ratio, summary).toBeLessThanOrEqual(MAX_DRAWING_WORK_RATIO_VS_PLAIN_EXCALIDRAW);
+  }
+}

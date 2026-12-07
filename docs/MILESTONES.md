@@ -95,7 +95,14 @@ Tell Claude what failed.
 - [ ] Annotation tools: dimension line, leader, revision cloud, balloon. Grid and snap.
 - [ ] Starter library and personal library; export and re-import a library file.
 - [ ] Open a Triya Board `.excalidraw` in excalidraw.com: everything is there as ordinary shapes.
-- [ ] Feedback opens your email program.
+- [ ] Feedback opens your email program. Needs the Actions variable `VITE_FEEDBACK_EMAIL` (one
+      address) before the build you check; without it the app shows no feedback control.
+- [ ] About (canvas menu or home screen): version, licence, privacy and limits read right.
+- [ ] Install: in Chrome or Edge from the home screen's "Install the app"; on the iPad with Share,
+      Add to Home Screen. The installed icon offers "New quick sketch".
+- [ ] "Reload to update" after a new build is deployed keeps the last stroke you made.
+- [ ] On the iPad held upright, the board bar has its own row above the tools, and the backup
+      status shows under the open library.
 - [ ] On a phone, the notice appears.
 - [ ] Gate (PRD §9): do you prefer it over Excalidraw for all sketching?
 - [ ] Go-ahead for the private trial with colleagues.

@@ -5,6 +5,11 @@ import { openBackupDialog, resumeMirror, useBackup } from "./store";
 export interface BackupStatusProps {
   /** Laid out for the editor's bottom bar rather than the home screen's header. */
   readonly compact?: boolean;
+  /**
+   * Test id of the control, and the prefix of its parts' ids. The one in the bottom bar or the
+   * home screen's header is `backup-status`; a second one on screen needs another.
+   */
+  readonly testId?: string;
 }
 
 let timeFormat: Intl.DateTimeFormat | undefined;
@@ -19,7 +24,7 @@ export const formatTime = (time: number) => {
  * opens the backup dialog: back up everything, export, import, the folder mirror. While the
  * mirror is paused for want of permission, a tap gives it (STO-2).
  */
-export function BackupStatus({ compact = false }: BackupStatusProps) {
+export function BackupStatus({ compact = false, testId = "backup-status" }: BackupStatusProps) {
   const report = useBackup((state) => state.report);
   const reading = useBackup((state) => state.reading);
   const mirror = useBackup((state) => state.mirror);
@@ -57,7 +62,7 @@ export function BackupStatus({ compact = false }: BackupStatusProps) {
     <button
       type="button"
       className={compact ? "tb-backup-status tb-backup-status--compact" : "tb-backup-status"}
-      data-testid="backup-status"
+      data-testid={testId}
       data-state={status?.kind ?? "loading"}
       data-mirror={mirror.kind}
       data-mirror-role={runtime?.role ?? "none"}
@@ -65,11 +70,15 @@ export function BackupStatus({ compact = false }: BackupStatusProps) {
       aria-label={`${spoken}. ${meter}. Backup and storage`}
       onClick={mirror.kind === "paused" ? resumeMirror : openBackupDialog}
     >
-      <span className="tb-backup-status__backup" data-testid="backup-status-text">
+      <span className="tb-backup-status__backup" data-testid={`${testId}-text`}>
         <span className="tb-backup-status__dot" aria-hidden="true" />
         <span className="tb-backup-status__label">{label}</span>
       </span>
-      <span className="tb-backup-status__meter" data-testid="storage-meter" data-level={level}>
+      <span
+        className="tb-backup-status__meter"
+        data-testid={testId === "backup-status" ? "storage-meter" : `${testId}-meter`}
+        data-level={level}
+      >
         {percent !== null ? (
           <span className="tb-backup-status__bar" aria-hidden="true">
             <span style={{ width: `${Math.min(100, Math.round(percent * 100))}%` }} />

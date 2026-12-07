@@ -12,10 +12,12 @@ import type { StyleMode } from "@/core/style";
 import { DEFAULT_STYLE_MODE, styleAppState, styleModeOf, toggleStyleMode } from "@/core/style";
 import type { CanvasApi, CanvasMenuItem, InitialScene } from "@/excalidraw";
 import { BoardCanvas } from "@/excalidraw";
-import type { SheetsController, StripStore } from "@/features/sheets";
 import type { BoardLock, BoardRole, Storage } from "@/storage";
 import { openBoardLock, openStorage, rememberLaunch } from "@/storage";
+import { openAbout } from "@/ui/appEvents";
 import type { BoardDetails, BoardDetailsDialog } from "@/ui/BoardDetailsDialog";
+import { saveBeforeReload } from "@/ui/beforeReload";
+import { feedbackHref, openFeedback } from "@/ui/feedback";
 import { StorageProblem } from "@/ui/StorageProblem";
 import { startup } from "@/ui/startupSignal";
 import { useThemeStore } from "@/ui/themeStore";
@@ -46,19 +48,9 @@ interface Numbering {
 }
 const NO_NUMBERING: Numbering = { used: [], suggestion: null };
 
-/** The sheet tools, which are downloaded once the canvas is up (PERF-1). */
-type SheetsModule = typeof import("@/features/sheets");
-/** Revisions and PDF export, downloaded with them. */
-type RevisionsModule = typeof import("@/features/revisions");
-type RevisionsController = import("@/features/revisions").RevisionsController;
-/** Backup status, storage meter, export and import, downloaded with the sheet tools. */
-type BackupModule = typeof import("@/features/backup");
-/** The annotation tools, downloaded with the sheet tools (ANN-1). */
-type AnnotationsModule = typeof import("@/features/annotations");
-/** The library panel, downloaded with the sheet tools (LIB-1, LIB-2). */
-type LibraryModule = typeof import("@/features/library");
-/** PDF page insert, downloaded when it is first asked for (IN-1). */
-type InsertModule = typeof import("@/pdf-insert");
+/** The board's tools, downloaded once the canvas has painted the drawing (PERF-1). */
+type ToolsModule = typeof import("./tools");
+type EditorToolsView = import("./tools").EditorToolsView;
 
 type Flush = () => Promise<void>;
 const nothingToFlush: Flush = () => Promise.resolve();
@@ -107,6 +99,9 @@ export function EditorScreen({ boardId, onQuickSketch }: EditorScreenProps) {
   // holds what the other window drew.
   const [sceneGeneration, setSceneGeneration] = useState(0);
   const flush = useRef<Flush>(nothingToFlush);
+
+  // "Reload to update" waits for this board's last save (ARCHITECTURE §11).
+  useEffect(() => saveBeforeReload(() => flush.current()), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -273,17 +268,9 @@ function BoardEditor({
   const [numbering, setNumbering] = useState<Numbering>(NO_NUMBERING);
   const number = board?.number ?? null;
   const [takingOver, setTakingOver] = useState(false);
-  const [sheetsModule, setSheetsModule] = useState<SheetsModule>();
-  /** Sheets on this board: the reconciler, the sheet list and the overlay (SHT-1 … SHT-6). */
-  const [sheets, setSheets] = useState<SheetsController>();
-  const [revisionsModule, setRevisionsModule] = useState<RevisionsModule>();
-  /** Revisions of this board: issuing, the revision list and PDF export (REV-1 … REV-9). */
-  const [revisions, setRevisions] = useState<RevisionsController>();
-  const [backupModule, setBackupModule] = useState<BackupModule>();
-  const [annotations, setAnnotations] = useState<AnnotationsModule>();
-  const [library, setLibrary] = useState<LibraryModule>();
-  /** The PDF insert dialog, while it is open. */
-  const [insertDialog, setInsertDialog] = useState<InsertModule>();
+  const [tools, setTools] = useState<ToolsModule>();
+  /** What the tools add to the menu, the bottom bar, the canvas and the sidebar. */
+  const [toolsView, setToolsView] = useState<EditorToolsView>();
   /** The hash of the draft as this editor last stored it. Before that, the board's record has it. */
   const [savedHash, setSavedHash] = useState<string>();
   /** Set when the stored draft was replaced under this canvas, which must then not be saved. */
@@ -329,43 +316,19 @@ function BoardEditor({
     [onCanvasReady],
   );
 
-  // The sheet tools are fetched once the canvas has painted the drawing, not before: a board
-  // opens with the app shell and the canvas and nothing else (PERF-1). `canvas` is set when the
-  // drawing has been handed to Excalidraw, and the two frames that follow are its first paint.
+  // The tools are fetched once the canvas has painted the drawing, not before: a board opens
+  // with the app shell and the canvas and nothing else (PERF-1). `canvas` is set when the drawing
+  // has been handed to Excalidraw, and the two frames that follow are its first paint.
   useEffect(() => {
     if (!canvas) return;
     let cancelled = false;
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        import("@/features/sheets").then(
+        import("./tools").then(
           (module) => {
-            if (!cancelled) setSheetsModule(module);
+            if (!cancelled) setTools(module);
           },
-          (error: unknown) => console.error("The sheet tools could not be loaded", error),
-        );
-        import("@/features/revisions").then(
-          (module) => {
-            if (!cancelled) setRevisionsModule(module);
-          },
-          (error: unknown) => console.error("The revision tools could not be loaded", error),
-        );
-        import("@/features/backup").then(
-          (module) => {
-            if (!cancelled) setBackupModule(module);
-          },
-          (error: unknown) => console.error("The backup tools could not be loaded", error),
-        );
-        import("@/features/annotations").then(
-          (module) => {
-            if (!cancelled) setAnnotations(module);
-          },
-          (error: unknown) => console.error("The annotation tools could not be loaded", error),
-        );
-        import("@/features/library").then(
-          (module) => {
-            if (!cancelled) setLibrary(module);
-          },
-          (error: unknown) => console.error("The library could not be loaded", error),
+          (error: unknown) => console.error("The board's tools could not be loaded", error),
         );
       });
     });
@@ -375,93 +338,12 @@ function BoardEditor({
     };
   }, [canvas]);
 
-  useEffect(() => {
-    if (!canvas || !sheetsModule) return;
-    const controller = sheetsModule.createSheetsController({
-      canvas,
-      // Only the window that edits the board keeps its sheets in order; the others look on.
-      canWrite: () => roleNow.current === "editor",
-    });
-    setSheets(controller);
-    return () => {
-      controller.dispose();
-      setSheets(undefined);
-    };
-  }, [canvas, sheetsModule]);
-
-  useEffect(() => {
-    if (!sheets || !storage) return;
-    sheets.rememberChoiceIn({
-      load: () => storage.settings.get("lastSheet"),
-      save: (choice) => storage.settings.set("lastSheet", choice),
-    });
-  }, [sheets, storage]);
-
-  // The title strips say what the board's record says (TTL-2): told once storage is open, and
-  // again whenever the record changes.
-  const stripStore = useMemo<StripStore | undefined>(() => {
-    if (!storage) return undefined;
-    return {
-      loadProject: (projectId) => storage.projects.get(projectId),
-      loadAuthor: () => storage.settings.get("authorName"),
-      saveAuthor: (name) => storage.settings.set("authorName", name),
-      saveVariant: (stripVariant) =>
-        storage.boards.update(boardId, { stripVariant }).then(onBoardChange),
-      loadRevisions: () => storage.revisions.listByBoard(boardId),
-    };
-  }, [storage, boardId, onBoardChange]);
-  useEffect(() => {
-    if (sheets && stripStore && board) sheets.showBoard(board, stripStore);
-  }, [sheets, stripStore, board]);
-
-  const fitSheet = useCallback(() => {
-    if (sheets && sheetsModule) sheetsModule.fitSheetAroundContent(sheets);
-  }, [sheets, sheetsModule]);
-
-  useEffect(() => {
-    if (!canvas || !storage || !sheets || !revisionsModule) return;
-    const controller = revisionsModule.openRevisions({
-      boardId,
-      storage,
-      canvas,
-      sheets,
-      canWrite: () => roleNow.current === "editor",
-      flush: () => flush.current(),
-      fitSheet,
-      onBoardChange,
-      reloadDraft: () => {
-        abandoned.current = true;
-        onReload();
-      },
-      openBoard: (id) => navigate(`/b/${id}`),
-    });
-    setRevisions(controller);
-    return () => {
-      controller.dispose();
-      setRevisions(undefined);
-    };
-  }, [
-    canvas,
-    storage,
-    sheets,
-    revisionsModule,
-    boardId,
-    flush,
-    fitSheet,
-    onBoardChange,
-    onReload,
-    navigate,
-  ]);
-
-  // The sheet list and the revision list share a place on the screen: one at a time.
-  const toggleSheets = useCallback(() => {
-    revisions?.closePanel();
-    sheets?.togglePanel();
-  }, [sheets, revisions]);
-  const toggleRevisions = useCallback(() => {
-    sheets?.closePanel();
-    revisions?.togglePanel();
-  }, [sheets, revisions]);
+  const flushNow = useCallback(() => flush.current(), [flush]);
+  const draftReplaced = useCallback(() => {
+    abandoned.current = true;
+    onReload();
+  }, [onReload]);
+  const openBoard = useCallback((id: string) => navigate(`/b/${id}`), [navigate]);
 
   // Autosave (ARCHITECTURE §5.3). A layout effect, because its clean-up must take the last
   // snapshot before the canvas underneath unmounts and its scene is gone.
@@ -587,37 +469,8 @@ function BoardEditor({
     const items: CanvasMenuItem[] = [
       { id: "home", label: "Home", onSelect: () => navigate("/") },
       { id: "quick-sketch", label: "Quick sketch", onSelect: onQuickSketch },
+      ...(toolsView?.menuItems ?? []),
     ];
-    if (sheets) {
-      if (!readOnly) {
-        items.push(
-          { id: "add-sheet", label: "Add a sheet…", onSelect: sheets.startPlacing },
-          { id: "fit-sheet", label: "Fit a sheet around my content", onSelect: fitSheet },
-          {
-            id: "insert-pdf",
-            label: "Insert PDF pages…",
-            onSelect: () =>
-              void import("@/pdf-insert").then(setInsertDialog, (error: unknown) =>
-                console.error("The PDF insert could not be loaded", error),
-              ),
-          },
-        );
-      }
-      items.push({ id: "sheets", label: "Sheets", onSelect: toggleSheets });
-    }
-    if (revisions) {
-      if (!readOnly) {
-        items.push({
-          id: "issue-revision",
-          label: "Issue revision…",
-          onSelect: () => void revisions.startIssue(),
-        });
-      }
-      items.push(
-        { id: "revisions", label: "Revisions", onSelect: toggleRevisions },
-        { id: "export-pdf", label: "Export PDF", onSelect: () => void revisions.exportCurrent() },
-      );
-    }
     if (!readOnly) {
       items.push(
         { id: "rename-board", label: "Rename board…", onSelect: startRenaming },
@@ -628,11 +481,22 @@ function BoardEditor({
         },
       );
     }
-    items.push({
-      id: "toggle-theme",
-      label: theme === "dark" ? "Light mode" : "Dark mode",
-      onSelect: toggleTheme,
-    });
+    items.push(
+      {
+        id: "toggle-theme",
+        label: theme === "dark" ? "Light mode" : "Dark mode",
+        onSelect: toggleTheme,
+      },
+      { id: "about", label: "About Triya Board", onSelect: openAbout },
+    );
+    const feedback = feedbackHref();
+    if (feedback !== null) {
+      items.push({
+        id: "feedback",
+        label: "Send feedback",
+        onSelect: () => openFeedback(feedback),
+      });
+    }
     return items;
   }, [
     navigate,
@@ -643,11 +507,7 @@ function BoardEditor({
     toggleStyle,
     theme,
     toggleTheme,
-    sheets,
-    fitSheet,
-    revisions,
-    toggleSheets,
-    toggleRevisions,
+    toolsView,
   ]);
 
   return (
@@ -669,23 +529,15 @@ function BoardEditor({
               styleMode={styleMode}
               onRename={startRenaming}
               onToggleStyle={toggleStyle}
-              onAddSheet={sheets?.startPlacing}
-              onToggleSheets={sheets && toggleSheets}
-              onToggleRevisions={revisions && toggleRevisions}
-              backupStatus={backupModule ? <backupModule.BackupStatus compact /> : undefined}
+              onAddSheet={toolsView?.onAddSheet}
+              onToggleSheets={toolsView?.onToggleSheets}
+              onToggleRevisions={toolsView?.onToggleRevisions}
+              backupStatus={toolsView?.backupStatus}
             />
           )
         }
-        canvasLayer={
-          canvas && sheets && sheetsModule ? (
-            <sheetsModule.SheetOverlay controller={sheets} canvas={canvas} />
-          ) : undefined
-        }
-        libraryPanel={
-          library &&
-          canvas &&
-          storage && <library.LibraryPanel canvas={canvas} store={storage} readOnly={readOnly} />
-        }
+        canvasLayer={toolsView?.canvasLayer}
+        libraryPanel={toolsView?.libraryPanel}
         onReady={handleReady}
         loadingFallback={<div className="tb-editor__message">Loading canvas…</div>}
         errorFallback={
@@ -715,45 +567,22 @@ function BoardEditor({
           </button>
         </div>
       ) : null}
-      {annotations && canvas ? (
-        <annotations.AnnotationsUi
-          canvas={canvas}
-          readOnly={readOnly}
-          settings={storage?.settings}
-        />
-      ) : null}
-      {sheets && sheetsModule ? (
-        <sheetsModule.SheetsUi controller={sheets} readOnly={readOnly} />
-      ) : null}
-      {revisions && revisionsModule ? (
-        <revisionsModule.RevisionsUi
-          controller={revisions}
+      {tools && canvas ? (
+        <tools.EditorTools
           boardId={boardId}
-          draftHash={savedHash ?? board?.draftHash}
-          issuedHash={board?.issuedHash}
-          readOnly={readOnly}
-        />
-      ) : null}
-      {backupModule ? (
-        <backupModule.BackupHost
-          storage={storage}
-          refreshKey={saveCount}
-          board={
-            board
-              ? { id: board.id, name: `${number ? `${number} ` : ""}${title ?? board.title}` }
-              : undefined
-          }
-        />
-      ) : null}
-      {insertDialog && canvas && sheets && storage && !readOnly ? (
-        <insertDialog.InsertPdfDialog
           canvas={canvas}
-          sheets={sheets}
-          modes={{
-            load: () => storage.settings.get("lastInsertMode"),
-            save: (mode) => storage.settings.set("lastInsertMode", mode),
-          }}
-          onClose={() => setInsertDialog(undefined)}
+          board={board}
+          storage={storage}
+          readOnly={readOnly}
+          role={roleNow}
+          title={title}
+          savedHash={savedHash}
+          saveCount={saveCount}
+          flush={flushNow}
+          onBoardChange={onBoardChange}
+          onDraftReplaced={draftReplaced}
+          openBoard={openBoard}
+          onView={setToolsView}
         />
       ) : null}
       {renaming && board !== undefined && DetailsDialog ? (

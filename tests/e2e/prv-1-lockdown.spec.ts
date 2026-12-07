@@ -43,6 +43,7 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       "Rename board…",
       "Hand-drawn style",
       "Dark mode",
+      "About Triya Board",
       "Export image...",
       "Find on canvas",
       "Help",
