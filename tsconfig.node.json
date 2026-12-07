@@ -27,5 +27,7 @@
     "vite.config.ts",
     "bench/vite.config.ts",
     "playwright.config.ts"
-  ]
+  ],
+  // Runs inside a checkout of the Phase 2 build, against that build's own test helpers.
+  "exclude": ["tests/fixtures/phase-2-database/capture.*"]
 }
