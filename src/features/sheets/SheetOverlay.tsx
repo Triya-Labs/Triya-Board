@@ -77,8 +77,11 @@ export function SheetOverlay({ controller, canvas }: SheetOverlayProps) {
     let frame = 0;
     /** Whether anything is painted on the overlay right now. */
     let painted = false;
+    /** Whether a stroke is being drawn, or the view panned, right now. */
+    let stroking = false;
     const draw = () => {
       frame = 0;
+      if (stroking) return;
       const { dim, moving } = controller.getState();
       const shown = moving ? NOTHING : dim;
       // The common case: no element crosses a sheet's edge, and the overlay is already clear.
@@ -93,18 +96,46 @@ export function SheetOverlay({ controller, canvas }: SheetOverlayProps) {
         zoom: appState.zoom.value,
         background: !colour || colour === "transparent" ? "#ffffff" : colour,
       });
+      // A clear overlay is not shown at all: the browser then has one canvas less to put on the
+      // screen with every frame while drawing.
+      target.style.visibility = painted ? "visible" : "hidden";
       // For the end-to-end tests: how many elements are dimmed right now.
       target.dataset.dimmed = String(shown.crossing.length);
     };
     const request = () => {
       if (frame === 0) frame = requestAnimationFrame(draw);
     };
-    const stops = [controller.subscribe(request), canvas.onScrollChange(request)];
+    // While a stroke is drawn or the view is panned, the overlay steps aside, as it does while
+    // something is dragged: one layer less for the browser with every frame (PERF-1), and the
+    // dimming is back the moment the pointer is lifted. Selecting and dragging are left to the
+    // controller's "moving".
+    const strokeStarts = ({ tool }: { readonly tool: string }) => {
+      if (tool === "selection" || tool === "lasso" || stroking) return;
+      stroking = true;
+      target.style.display = "none";
+    };
+    const strokeEnds = () => {
+      if (!stroking) return;
+      stroking = false;
+      target.style.display = "";
+      request();
+    };
+    const stops = [
+      controller.subscribe(request),
+      canvas.onScrollChange(request),
+      canvas.onPointerDown(strokeStarts),
+      canvas.onPointerUp(strokeEnds),
+    ];
+    // A cancelled pointer (a second finger starts a pinch) never reaches Excalidraw's pointer-up.
+    window.addEventListener("pointerup", strokeEnds, true);
+    window.addEventListener("pointercancel", strokeEnds, true);
     const resized = new ResizeObserver(request);
     resized.observe(target);
     request();
     return () => {
       for (const stop of stops) stop();
+      window.removeEventListener("pointerup", strokeEnds, true);
+      window.removeEventListener("pointercancel", strokeEnds, true);
       resized.disconnect();
       if (frame !== 0) cancelAnimationFrame(frame);
     };
@@ -116,6 +147,7 @@ export function SheetOverlay({ controller, canvas }: SheetOverlayProps) {
       className={CANVAS_LAYER_CLASS}
       data-testid="sheet-overlay"
       data-dimmed="0"
+      style={{ visibility: "hidden" }}
     />
   );
 }

@@ -23,6 +23,9 @@
   height: 100%;
   pointer-events: none;
   filter: var(--theme-filter);
+  /* A layer of its own for the compositor: drawing on the canvas below then does not make the
+     browser paint this one again with every frame (PERF-1). */
+  will-change: transform;
 }
 
 /* The library panel's tab in the canvas's sidebar (BoardCanvas `libraryPanel`): it fills what

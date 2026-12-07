@@ -18,6 +18,13 @@ export const MIN_TOUCH_TARGET_PX = 44;
 export const MAX_STARTUP_RATIO_VS_PLAIN_EXCALIDRAW = 1.1;
 
 /**
+ * How much more main-thread work than plain Excalidraw a screen frame may take while drawing or
+ * panning on a busy board, as a ratio (PERF-1: "drawing is never slower"). Checked by
+ * tests/e2e/perf.spec.ts on a board of more than 1,000 elements.
+ */
+export const MAX_DRAWING_WORK_RATIO_VS_PLAIN_EXCALIDRAW = 1.1;
+
+/**
  * How long after the first screen is ready the service worker is registered. Registering starts
  * the download of everything needed offline (about 20 MB on a first visit), which must not
  * compete with start-up (PERF-1).
