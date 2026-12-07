@@ -18,6 +18,9 @@ permissions:
 
 env:
   PAGES_PROJECT: triya-board
+  # The address "Send feedback" writes to (PRV-3), baked in at build time. Without it the app
+  # shows no feedback item. Set it under Settings → Secrets and variables → Actions → Variables.
+  VITE_FEEDBACK_EMAIL: ${{ vars.VITE_FEEDBACK_EMAIL }}
 
 jobs:
   preview:

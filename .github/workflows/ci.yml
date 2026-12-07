@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# The address "Send feedback" writes to (PRV-3), baked in at build time. Without it the app shows
+# no feedback item. Set it under Settings → Secrets and variables → Actions → Variables.
+env:
+  VITE_FEEDBACK_EMAIL: ${{ vars.VITE_FEEDBACK_EMAIL }}
+
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
