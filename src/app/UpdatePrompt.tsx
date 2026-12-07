@@ -1,6 +1,7 @@
 import "./UpdatePrompt.css";
 import { registerSW } from "virtual:pwa-register";
 import { useEffect, useRef, useState } from "react";
+import { saveEverything } from "@/ui/beforeReload";
 import { startup } from "@/ui/startupSignal";
 
 /**
@@ -35,7 +36,9 @@ export function UpdatePrompt() {
     return null;
   }
 
-  const applyUpdate = () => {
+  const applyUpdate = async () => {
+    // Whatever was drawn in the last moment is written first: the reload must not lose it.
+    await saveEverything();
     // The waiting service worker takes over once told to, and the page must then reload to run
     // the new version. The plugin reloads only if this page was already controlled when it
     // registered; a page on its very first visit was not, so listen for the hand-over here too.
@@ -49,7 +52,11 @@ export function UpdatePrompt() {
     <div className="tb-update-prompt" role="alert" data-testid="update-prompt">
       <span>A new version of Triya Board is ready.</span>
       <div className="tb-update-prompt__actions">
-        <button type="button" className="tb-button tb-button--primary" onClick={applyUpdate}>
+        <button
+          type="button"
+          className="tb-button tb-button--primary"
+          onClick={() => void applyUpdate()}
+        >
           Reload to update
         </button>
         <button type="button" className="tb-button" onClick={() => setNeedRefresh(false)}>

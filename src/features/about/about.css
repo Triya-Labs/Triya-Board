@@ -1,0 +1,36 @@
+.tb-about {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  line-height: 1.45;
+}
+
+.tb-about section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tb-about h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.tb-about ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.tb-about__tagline {
+  font-weight: 600;
+}
+
+.tb-about section .tb-button {
+  align-self: flex-start;
+}
+
+.tb-about__actions a.tb-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

@@ -24,7 +24,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 9 | [Folder mirror](phases/phase-09-folder-mirror.md) | done | [#18](https://github.com/Triya-Labs/Triya-Board/pull/18) | 2026-12-06 |
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | done | [#19](https://github.com/Triya-Labs/Triya-Board/pull/19) | 2026-12-06 |
 | 11 | [Library](phases/phase-11-library.md) | done | [#20](https://github.com/Triya-Labs/Triya-Board/pull/20) | 2026-12-07 |
-| 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | not started | | |
+| 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | in progress | | |
 
 ## Milestone gates
 

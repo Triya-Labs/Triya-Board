@@ -9,6 +9,10 @@ import { isPhoneViewport } from "@/core/viewport";
 // The loader is imported directly, not through the adapter's index, to keep React out of here.
 import { preloadBoardCanvas } from "@/excalidraw/loader";
 import { hasLaunchedBefore, openStorage } from "@/storage";
+import { listenForInstallOffer } from "@/ui/install";
+
+// Chrome and Edge make their offer to install the app early, and only once per page load.
+listenForInstallOffer();
 
 // Every screen either shows the canvas or leads to it, so its download starts now, next to the
 // app shell. Phones only get a notice and download nothing more (PRD §2).
