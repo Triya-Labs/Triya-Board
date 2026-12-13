@@ -66,31 +66,38 @@ jobs:
       - run: npm run build
         if: steps.cloudflare.outputs.configured == 'true'
       # A version of the staging Worker with an address of its own. It is uploaded, not deployed:
-      # staging itself keeps serving main.
+      # staging itself keeps serving main. Wrangler is run directly, not through wrangler-action,
+      # so its output can be read when it fails.
       - name: Upload the preview
-        id: deploy
-        if: steps.cloudflare.outputs.configured == 'true'
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: ${{ env.WRANGLER_VERSION }}
-          command: >-
-            versions upload
-            --env staging
-            --preview-alias pr-${{ github.event.pull_request.number }}
-            --message "PR #${{ github.event.pull_request.number }} at ${{ github.event.pull_request.head.sha }}"
-      - name: Report the preview address
         if: steps.cloudflare.outputs.configured == 'true'
         env:
-          OUTPUT: ${{ steps.deploy.outputs.command-output }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          alias_url=$(printf '%s\n' "$OUTPUT" | sed -n 's/.*Version Preview Alias URL: *\(https:[^ ]*\).*/\1/p' | head -n 1)
-          version_url=$(printf '%s\n' "$OUTPUT" | sed -n 's/.*Version Preview URL: *\(https:[^ ]*\).*/\1/p' | head -n 1)
+          # Read Wrangler's exit status here instead of stopping at it (the default shell has -e).
+          set +e -uo pipefail
+          npx --yes "wrangler@${WRANGLER_VERSION}" versions upload \
+            --env staging \
+            --preview-alias "pr-${PR_NUMBER}" \
+            --message "PR #${PR_NUMBER} at ${HEAD_SHA}" 2>&1 | tee wrangler-output.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Previews are versions of the staging Worker, which the first deploy of main creates.
+            if grep -q "Worker that does not yet exist" wrangler-output.txt; then
+              echo "::notice title=Deploy::skipped: staging has not been deployed yet"
+              echo "Preview **skipped: staging has not been deployed yet**. The next Deploy run on \`main\` creates it (docs/DEPLOY.md §5)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            exit "$status"
+          fi
+          alias_url=$(sed -n 's/.*Version Preview Alias URL: *\(https:[^ ]*\).*/\1/p' wrangler-output.txt | head -n 1)
+          version_url=$(sed -n 's/.*Version Preview URL: *\(https:[^ ]*\).*/\1/p' wrangler-output.txt | head -n 1)
           {
             echo "### Preview uploaded"
-            echo "- Pull request address (follows the latest push): ${alias_url:-see the log above}"
-            echo "- This build: ${version_url:-see the log above}"
+            echo "- Pull request address (follows the latest push): ${alias_url:-see the log of this step}"
+            echo "- This build: ${version_url:-see the log of this step}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   staging:

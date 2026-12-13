@@ -228,7 +228,8 @@ across a format change only to a build that can read it.
 | Release `prepare` fails: "package.json at v… says …" | The tag is on a commit with another version. Delete the tag (and its draft release), merge the version change, tag again. |
 | Release `prepare` fails: "is not on main" | The tag points at a commit that never reached `main`. Releases only ship merged code. |
 | Release waits forever or says the environment's rules block it | Settings → Environments → production allows `main` instead of the tag pattern `v*` (step 4.3). |
-| PR preview summary says "see the log above" | The preview address could not be read from Wrangler's output; it is printed in the step's log. Check that a `workers.dev` subdomain exists (step 2.3). |
+| PR preview summary says "skipped: staging has not been deployed yet" | Previews are versions of the staging Worker. Let the Deploy run on `main` finish once (section 5), then push to the PR again. |
+| PR preview summary says "see the log of this step" | The preview address could not be read from Wrangler's output; it is printed in the step's log. Check that a `workers.dev` subdomain exists (step 2.3). |
 | Staging shows a certificate error | First deploy only: wait a few minutes for the certificate. |
 
 To deploy by hand from a computer (not normally needed): `npm ci && npm run build`, then
