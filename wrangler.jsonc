@@ -1,0 +1,43 @@
+// Cloudflare Workers configuration (docs/DEPLOY.md, docs/ARCHITECTURE.md §13, DECISIONS D-042).
+//
+// Triya Board is served as static assets only: there is no Worker script, so no code of ours runs
+// on Cloudflare and nothing a user does ever reaches it (PRV-1). `dist/` is uploaded as it is,
+// including `_headers`, which Workers reads for the security headers and does not serve.
+//
+//   wrangler deploy                 production  https://triya-board.openengtools.com
+//                                   (only from the Release workflow, a click on a tagged version)
+//   wrangler deploy --env staging   staging     https://triya-board-staging.openengtools.com
+//                                   (every push to main, after the whole suite passed)
+//   wrangler versions upload --env staging --preview-alias pr-<n>
+//                                   a pull request's preview, on workers.dev, not deployed
+//
+// Production and staging are separate Workers on separate origins, so they never share stored
+// boards. config/wrangler.test.ts checks the parts of this file that matter; comments must be
+// whole lines that start with //.
+{
+  "name": "triya-board",
+  "compatibility_date": "2026-12-13",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths get index.html with 200, as the app handles its own routes.
+    "not_found_handling": "single-page-application",
+    "html_handling": "auto-trailing-slash"
+  },
+  // Only the custom domain serves production: no second origin on workers.dev for boards to land on.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "triya-board.openengtools.com", "custom_domain": true }],
+  // No request logs or traces are kept (PRV-1).
+  "observability": { "enabled": false },
+  "send_metrics": false,
+  "env": {
+    "staging": {
+      "name": "triya-board-staging",
+      "workers_dev": false,
+      // Pull request previews are versions of the staging Worker with their own address.
+      "preview_urls": true,
+      "routes": [{ "pattern": "triya-board-staging.openengtools.com", "custom_domain": true }],
+      "observability": { "enabled": false }
+    }
+  }
+}

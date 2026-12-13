@@ -6,7 +6,7 @@ The single place that says where development stands. Every phase PR updates this
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the plan has landed;
 the app is release candidate 1.0.0-rc.1. Gates M1, M2 and M3 are still open for Shubham's
 hands-on check. Two things need Shubham before the trial: the feedback address (Actions variable
-`VITE_FEEDBACK_EMAIL`) and the Cloudflare secrets for the deploy.
+`VITE_FEEDBACK_EMAIL`) and the Cloudflare setup in [DEPLOY.md](DEPLOY.md) (zone, token, secrets).
 
 ## Phases
 
@@ -45,12 +45,16 @@ checked it.
 
 ## Deploys
 
-- Preview deploys: **skipped: secrets not configured** on the Phase 0 pull request (#2). The
-  Deploy workflow is in place and green; it publishes nothing until `CLOUDFLARE_API_TOKEN` and
-  `CLOUDFLARE_ACCOUNT_ID` are set ([REPO-SETUP.md](REPO-SETUP.md) §5).
-- Production: not deployed yet, for the same reason. Shubham decided on 2026-12-05 that missing
-  deploys do not hold up any phase. Until the secrets are set, a gate checklist can be walked on a
-  local build (`npm run build && npm run preview`).
+Since 2026-12-13 hosting is Cloudflare Workers (DECISIONS D-042, [DEPLOY.md](DEPLOY.md)):
+`main` deploys to staging, pull requests to previews, and production changes only through
+**Actions → Release**.
+
+- Staging (https://triya-board-staging.openengtools.com) and PR previews: **skipped: secrets not
+  configured** until `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set.
+- Production (https://triya-board.openengtools.com): not released yet. The first run of the
+  Release workflow creates it, as `v1.0.0-rc.1`.
+- Shubham decided on 2026-12-05 that missing deploys do not hold up any phase. Until the secrets
+  are set, a gate checklist can be walked on a local build (`npm run build && npm run preview`).
 
 ## Blocked
 

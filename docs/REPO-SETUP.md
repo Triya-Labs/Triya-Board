@@ -67,31 +67,22 @@ And under **Settings → Advanced Security** (or "Code security"):
       `.github/workflows/`; without workflow access that push is refused. Check under
       Organisation settings → GitHub Apps → Claude → Configure.
 
-## 5. Cloudflare Pages
+## 5. Cloudflare (staging, previews and the release button)
 
-In the Cloudflare dashboard:
+Hosting moved from Cloudflare Pages to Cloudflare Workers on 2026-12-13 (DECISIONS D-042). The
+full step-by-step guide is [DEPLOY.md](DEPLOY.md). In short:
 
-- [ ] **Workers & Pages → Create → Pages → Direct Upload.** Project name: **`triya-board`**.
-      Production branch: `main`. (Do not connect the Git repository; GitHub Actions uploads the
-      build that passed the tests.)
-- [ ] **Project → Custom domains → Set up a domain:** `triya-board.openengtools.com`. If the
-      `openengtools.com` zone is on Cloudflare the DNS record is created for you. Otherwise add a
-      CNAME `triya-board` → `triya-board.pages.dev` at your DNS provider.
-- [ ] **My Profile → API Tokens → Create Token → Custom token.** Permission:
-      **Account · Cloudflare Pages · Edit**. Nothing else. Copy the token.
-- [ ] Note your **Account ID** (Workers & Pages overview, right-hand side).
-- [ ] Keep everything that injects scripts or tracks visitors **off** for this hostname:
-      Web Analytics, Rocket Loader, Email Address Obfuscation, Zaraz. The product promises no
-      tracking (PRV-1), and the app's content security policy blocks injected scripts anyway.
+- [ ] `openengtools.com` is an active zone in your Cloudflare account.
+- [ ] No DNS record exists yet for `triya-board` or `triya-board-staging`, and no Pages project
+      holds `triya-board.openengtools.com`.
+- [ ] An API token from the **Edit Cloudflare Workers** template, limited to your account and the
+      `openengtools.com` zone.
+- [ ] GitHub secrets **`CLOUDFLARE_API_TOKEN`** and **`CLOUDFLARE_ACCOUNT_ID`**.
+- [ ] Optional: GitHub environment `production` limited to `main`, with yourself as a required
+      reviewer.
 
-Back in GitHub → Settings → Secrets and variables → Actions:
-
-- [ ] Secret **`CLOUDFLARE_API_TOKEN`**: the token.
-- [ ] Secret **`CLOUDFLARE_ACCOUNT_ID`**: the account id.
-
-Preview deployments appear at `https://<branch>.triya-board.pages.dev`. They are public, which is
-fine for an open-source project, and they are separate origins, so they never see data stored on
-the production site.
+Staging then deploys on every push to `main`; production deploys when you run **Actions →
+Release**.
 
 ## 6. Later, not needed to start
 
@@ -102,5 +93,5 @@ the production site.
 ## How to check it worked
 
 After Phase 0's PR opens you should see: two checks named `verify` and `e2e` running, a preview
-link from Cloudflare (if section 5 is done), "Auto-merge enabled" on the PR, and the PR merging by
-itself once both checks are green.
+link from Cloudflare in the Deploy run's summary (if section 5 is done), "Auto-merge enabled" on
+the PR, and the PR merging by itself once both checks are green.

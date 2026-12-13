@@ -46,7 +46,7 @@ export async function serveDist(): Promise<DistServer> {
       response.writeHead(403).end();
       return;
     }
-    // Unknown paths get index.html, as on Cloudflare Pages.
+    // Unknown paths get index.html, as on Cloudflare Workers (wrangler.jsonc).
     if (!existsSync(file) || statSync(file).isDirectory()) {
       file = join(DIST, "index.html");
     }

@@ -1,0 +1,206 @@
+# Release: deploys one version to production, https://triya-board.openengtools.com
+# (docs/DEPLOY.md "Releasing", DECISIONS D-042).
+#
+# Actions → Release → Run workflow → Run workflow. With the version left empty it releases the
+# version in package.json on main. Give a version that is already tagged to deploy that release
+# again, for example to go back to an earlier one.
+#
+#   1. Works out the version and its tag, v<version>. A new tag is made on main's latest commit,
+#      and only if package.json there carries that version. An existing tag must be on main.
+#   2. Builds that commit and runs the whole suite against the build: check, e2e, PDF fidelity.
+#   3. Creates the tag and its GitHub release, if they are new.
+#   4. Uploads the build that was tested to the production Worker.
+#
+# Unlike the Deploy workflow, this one fails when the Cloudflare secrets are missing: someone
+# asked for a release and must hear that it did not happen.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          Version to release, without the v (for example 1.0.0). Empty: the version in package.json
+          on main.
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+# One release at a time; a release is never cancelled half-way.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  WRANGLER_VERSION: "4.173.1"
+  WRANGLER_SEND_METRICS: "false"
+  VITE_FEEDBACK_EMAIL: ${{ vars.VITE_FEEDBACK_EMAIL }}
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.version.outputs.sha }}
+      new_tag: ${{ steps.version.outputs.new_tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - name: Run from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error title=Release::Run the Release workflow from main (the 'Use workflow from' box)."
+          exit 1
+      - name: Check for Cloudflare secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error title=Release::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set (docs/DEPLOY.md)."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Work out the version, tag and commit
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          requested=$(printf '%s' "$REQUESTED" | tr -d '[:space:]')
+          requested=${requested#v}
+          if [ -z "$requested" ]; then
+            version=$(node -p "require('./package.json').version")
+          else
+            version=$requested
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error title=Release::'$version' is not a version like 1.0.0 or 1.0.0-rc.1."
+            exit 1
+          fi
+          tag="v$version"
+
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            sha=$(git rev-parse "$tag^{commit}")
+            new_tag=false
+            if ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA"; then
+              echo "::error title=Release::$tag is not on main. Only merged, tested code is released."
+              exit 1
+            fi
+            echo "Deploying the existing release $tag ($sha) again."
+          else
+            sha=$GITHUB_SHA
+            new_tag=true
+            on_main=$(node -p "require('./package.json').version")
+            if [ "$on_main" != "$version" ]; then
+              echo "::error title=Release::package.json on main says $on_main, not $version. Change the version in a pull request first, or leave the version empty."
+              exit 1
+            fi
+            echo "Releasing $tag from main at $sha (a new tag)."
+          fi
+
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "sha=$sha"
+            echo "new_tag=$new_tag"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release $tag"
+            echo "- Commit: $sha"
+            echo "- New tag: $new_tag"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: release
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Add yourself as a required reviewer of this environment (Settings → Environments →
+    # production) for a second "are you sure" before anything is uploaded.
+    environment:
+      name: production
+      url: https://triya-board.openengtools.com
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The build these tests run against is the build that ships (DECISIONS D-003).
+      - run: npm run check
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit
+      - run: npm run e2e
+      - name: PDF fidelity suite
+        run: npx playwright test --config playwright.golden.config.ts
+      - name: Upload the PDF fidelity report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-report-${{ needs.prepare.outputs.tag }}
+          path: golden-report/
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Upload the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ needs.prepare.outputs.tag }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      # Tag first, deploy second: if the upload fails, running the workflow again with the same
+      # version finds the tag and deploys that commit.
+      - name: Create the tag and the GitHub release
+        if: needs.prepare.outputs.new_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=(--target "$SHA" --title "$TAG" --generate-notes)
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "${flags[@]}"
+      - name: Deploy to production
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: ${{ env.WRANGLER_VERSION }}
+          # An empty --env is the top level of wrangler.jsonc: the production Worker.
+          command: >-
+            deploy
+            --env=
+            --tag ${{ needs.prepare.outputs.tag }}
+            --message "Release ${{ needs.prepare.outputs.tag }} (${{ needs.prepare.outputs.sha }})"
+      - name: Report the release
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          {
+            echo "### $TAG is live"
+            echo "- https://triya-board.openengtools.com"
+            echo "- Commit $SHA"
+          } >> "$GITHUB_STEP_SUMMARY"

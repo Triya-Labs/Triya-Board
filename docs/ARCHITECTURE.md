@@ -42,7 +42,7 @@ network (PRV-1).
 └───────────────────────────────────────────────────────────────────────────────────────┘
         │ static files only
         ▼
-  Cloudflare Pages  →  https://triya-board.openengtools.com   (PR previews on *.pages.dev)
+  Cloudflare Workers (static assets)  →  https://triya-board.openengtools.com   (staging, PR previews)
 ```
 
 ## 2. Technology choices
@@ -59,12 +59,12 @@ network (PRV-1).
 | PDF input | `pdfjs-dist` | Lazy-loaded with its worker, see §9 |
 | Zip | fflate **0.8.3** | Streaming zip on export, whole-file unzip on import, on the main thread (D-034) |
 | App state | Zustand | UI state only; persistent data goes through repositories |
-| Routing | wouter | Path routes; Cloudflare Pages serves `index.html` for unknown paths |
+| Routing | wouter | Path routes; the host serves `index.html` for unknown paths |
 | Unit tests | Vitest + fake-indexeddb | |
 | End-to-end | Playwright (Chromium, plus WebKit with an iPad profile) | |
 | Lint/format | Biome | |
 | Package manager | npm, with committed `package-lock.json` | |
-| Hosting | Cloudflare Pages, direct upload from GitHub Actions | Decision by Shubham, 2026-12-05 |
+| Hosting | Cloudflare Workers static assets, uploaded from GitHub Actions | Cloudflare by Shubham, 2026-12-05; Workers, staging and release button 2026-12-13 (D-042) |
 
 Phase 0 installs the latest stable version of each tool, pins exact versions, and records them in
 [DECISIONS.md](DECISIONS.md). Adding a runtime dependency later needs a line in DECISIONS.md saying
@@ -205,7 +205,7 @@ The stock package can reach the network. Each path is closed, and the closure is
 
 Two enforcement layers sit on top:
 
-1. **Content Security Policy.** Shipped twice: as `public/_headers` for Cloudflare Pages, and as a
+1. **Content Security Policy.** Shipped twice: as `public/_headers` for Cloudflare Workers, and as a
    `<meta http-equiv>` tag added to `index.html` at build time, so self-hosted copies get it too.
    `config/csp.ts` is the single source and a unit test keeps the two identical. The policy:
    `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self';
@@ -968,10 +968,18 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
 
 - `npm run build` produces a fully static `dist/`.
 - GitHub Actions runs lint, type-check, unit tests, build and end-to-end tests on every PR.
-- Deploys use `cloudflare/wrangler-action` with `pages deploy dist --project-name=triya-board`.
-  Pushes to `main` run the whole suite again on the merged commit and then deploy that build to
-  production. PR branches from this repository deploy previews on `*.pages.dev` (D-018).
-- Preview deployments are separate origins, so they never see production data.
+- Hosting is Cloudflare Workers with static assets only (`wrangler.jsonc`, D-042): no Worker
+  script, Workers Logs off, `public/_headers` read for the security headers, unknown paths
+  answered with `index.html`. Setup and day-to-day use: `docs/DEPLOY.md`.
+- Three environments, all deployed with `cloudflare/wrangler-action` and a pinned Wrangler:
+  - **Staging** (`triya-board-staging.openengtools.com`, Worker `triya-board-staging`): every push
+    to `main` runs the whole suite again on the merged commit and then deploys that build.
+  - **PR previews**: a pull request from this repository uploads a version of the staging Worker
+    with the alias `pr-<number>`, served on `workers.dev`. Staging itself is not changed.
+  - **Production** (`triya-board.openengtools.com`, Worker `triya-board`): only the Release
+    workflow, started by hand with a version. It tags `v<version>` on `main` (or reuses the tag),
+    runs the whole suite on that commit and deploys the tested build.
+- Each environment and each preview is a separate origin, so none sees another's stored boards.
 - The deploy job is skipped when the Cloudflare secrets are missing, so forks and early phases stay
   green.
 - Self-hosting: copy `dist/` to any static host that serves `index.html` for unknown paths.

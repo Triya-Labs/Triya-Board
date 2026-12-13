@@ -1,7 +1,7 @@
 /**
  * The Content Security Policy (ARCHITECTURE §4.3, PRV-1).
  *
- * It ships twice: as an HTTP header in `public/_headers` (Cloudflare Pages) and as a
+ * It ships twice: as an HTTP header in `public/_headers` (Cloudflare Workers) and as a
  * `<meta http-equiv>` tag injected into `index.html` at build time, so self-hosted copies get it
  * too. `config/csp.test.ts` fails when the two drift apart.
  *

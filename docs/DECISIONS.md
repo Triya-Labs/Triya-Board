@@ -1096,3 +1096,33 @@ Phase 12 (PERF-1, PRV-2, PRV-3, STO-7, PRD §2 and §8). ARCHITECTURE §11 and �
   requires every listed icon to be a PNG; the SVG icon stays as the page's favicon.
 - **Third-party notices** are generated from `package-lock.json` (`scripts/notices.ts`), and a
   unit test fails when they are stale, so a new runtime dependency cannot arrive unlisted.
+
+### D-042 · 2026-12-13 · Cloudflare Workers, a staging site, and a release button
+
+Asked for by Shubham: "setup staging on cloudflare worker (staging with main branch) and add
+readymade easy click action to deploy release version on triya-board.openengtools.com". Changes
+D-003 (Pages) and D-018 (push to `main` deploys production). Guide: `docs/DEPLOY.md`.
+
+- **Workers static assets instead of Pages.** Nothing had been deployed to Pages (the secrets were
+  never set), so the move cost nothing. Cloudflare steers new static sites to Workers, and one
+  `wrangler.jsonc` gives named environments, per-PR preview addresses and versioned deployments
+  with rollback. The site stays assets only: no Worker script, so no code of ours runs on
+  Cloudflare, and Workers Logs are off (PRV-1). `public/_headers` is unchanged; Wrangler 4.173.1
+  was run locally against the build to confirm the headers on every path, including the
+  `index.html` fallback for app routes, and offline start through the service worker.
+- **`main` goes to staging, not production.** Production now changes only when someone clicks
+  Release. That keeps the colleague trial (PRD §8) on a site that moves when Shubham decides, while
+  `main` still gets a live, fully tested deploy on every merge.
+- **The release button** (`release.yml`, `workflow_dispatch`): the version defaults to
+  `package.json` on `main`; a new tag is only made when `package.json` says that version, and an
+  existing tag must be on `main`. It runs the whole suite on that commit and deploys the build it
+  tested (D-003 still holds), creating the tag and GitHub release before the upload so a failed
+  upload can simply be run again. Running it with an older version redeploys that release.
+  Unlike the Deploy workflow it fails when the secrets are missing.
+- **Names.** Workers `triya-board` and `triya-board-staging`; staging at
+  `triya-board-staging.openengtools.com` (a one-level name, easy to type on an iPad); PR previews
+  `pr-<number>-triya-board-staging.<subdomain>.workers.dev`. Production and staging are not
+  served on `workers.dev`, so no second origin collects boards.
+- **Wrangler is not a dependency.** The workflows pin it (`WRANGLER_VERSION`), and
+  `wrangler-action` installs it. `config/wrangler.test.ts` checks the configuration's
+  invariants: assets only, the production host, staging on another Worker and host, logs off.
