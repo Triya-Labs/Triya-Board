@@ -15,7 +15,7 @@ server, and nothing ever leaves the device.
 
 Also: `docs/PLAN.md` (all phases), `docs/REQUIREMENTS.md` (ID → phase → test),
 `docs/DECISIONS.md` (why things are the way they are), `docs/TESTING.md`,
-`docs/DATA-FORMAT.md`, `docs/MILESTONES.md`, `docs/REPO-SETUP.md`.
+`docs/DATA-FORMAT.md`, `docs/MILESTONES.md`, `docs/REPO-SETUP.md`, `docs/DEPLOY.md`.
 
 When documents disagree: PRD, then ARCHITECTURE, then the phase file. Fix the lower one in your PR.
 
@@ -100,6 +100,8 @@ matches. PDFs are always light on white.
 - If the phase ends at a milestone gate (after phases 2, 6, 9, 12), open the gate issue. Since
   2026-12-05 the gates do not pause development (DECISIONS D-002): the next phase starts anyway.
 - A missing or skipped Cloudflare deploy does not hold up a phase.
+- `main` deploys to staging; production changes only when Shubham runs the Release workflow
+  (`docs/DEPLOY.md`). Never start a release yourself.
 
 ## When to stop and ask Shubham
 

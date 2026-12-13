@@ -1,9 +1,12 @@
-# Deploys to Cloudflare Pages (docs/ARCHITECTURE.md §13, docs/REPO-SETUP.md §5).
+# Deploys to Cloudflare Workers (docs/DEPLOY.md, docs/ARCHITECTURE.md §13, DECISIONS D-042).
 #
-#   pull request  ->  preview at https://<branch>.triya-board.pages.dev
-#   push to main  ->  production at https://triya-board.openengtools.com
+#   pull request  ->  preview at https://pr-<number>-triya-board-staging.<account>.workers.dev
+#   push to main  ->  staging at https://triya-board-staging.openengtools.com
 #
-# Production runs the whole test suite first and then uploads the very build it tested.
+# Production is not deployed from here. It is deployed by the Release workflow (release.yml),
+# one click on a tagged version.
+#
+# Staging runs the whole test suite first and then uploads the very build it tested.
 # When the Cloudflare secrets are not configured, the deploy steps report
 # "skipped: secrets not configured" and the job still succeeds.
 name: Deploy
@@ -17,7 +20,9 @@ permissions:
   contents: read
 
 env:
-  PAGES_PROJECT: triya-board
+  # The Wrangler release every deploy uses. Raise it deliberately, in a pull request.
+  WRANGLER_VERSION: "4.173.1"
+  WRANGLER_SEND_METRICS: "false"
   # The address "Send feedback" writes to (PRV-3), baked in at build time. Without it the app
   # shows no feedback item. Set it under Settings → Secrets and variables → Actions → Variables.
   VITE_FEEDBACK_EMAIL: ${{ vars.VITE_FEEDBACK_EMAIL }}
@@ -32,9 +37,6 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions:
-      contents: read
-      deployments: write
     concurrency:
       group: deploy-preview-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -44,17 +46,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          HEAD_REF: ${{ github.head_ref }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=Deploy::skipped: secrets not configured"
-            echo "Preview deploy **skipped: secrets not configured** (see docs/REPO-SETUP.md §5)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Preview deploy **skipped: secrets not configured** (see docs/DEPLOY.md)." >> "$GITHUB_STEP_SUMMARY"
           fi
-          # A branch name is someone's text. Reduce it to safe characters before it goes near a command.
-          echo "branch=$(printf '%s' "$HEAD_REF" | tr -c 'A-Za-z0-9._/-' '-')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         if: steps.cloudflare.outputs.configured == 'true'
       - uses: actions/setup-node@v7
@@ -66,43 +65,45 @@ jobs:
         if: steps.cloudflare.outputs.configured == 'true'
       - run: npm run build
         if: steps.cloudflare.outputs.configured == 'true'
-      - name: Deploy preview
+      # A version of the staging Worker with an address of its own. It is uploaded, not deployed:
+      # staging itself keeps serving main.
+      - name: Upload the preview
         id: deploy
         if: steps.cloudflare.outputs.configured == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: >-
-            pages deploy dist
-            --project-name=${{ env.PAGES_PROJECT }}
-            --branch=${{ steps.cloudflare.outputs.branch }}
-            --commit-hash=${{ github.event.pull_request.head.sha }}
-            --commit-dirty=true
+            versions upload
+            --env staging
+            --preview-alias pr-${{ github.event.pull_request.number }}
+            --message "PR #${{ github.event.pull_request.number }} at ${{ github.event.pull_request.head.sha }}"
       - name: Report the preview address
         if: steps.cloudflare.outputs.configured == 'true'
         env:
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
-          ALIAS_URL: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+          OUTPUT: ${{ steps.deploy.outputs.command-output }}
         run: |
+          alias_url=$(printf '%s\n' "$OUTPUT" | sed -n 's/.*Version Preview Alias URL: *\(https:[^ ]*\).*/\1/p' | head -n 1)
+          version_url=$(printf '%s\n' "$OUTPUT" | sed -n 's/.*Version Preview URL: *\(https:[^ ]*\).*/\1/p' | head -n 1)
           {
-            echo "### Preview deployed"
-            echo "- This build: $DEPLOYMENT_URL"
-            echo "- Branch address: $ALIAS_URL"
+            echo "### Preview uploaded"
+            echo "- Pull request address (follows the latest push): ${alias_url:-see the log above}"
+            echo "- This build: ${version_url:-see the log above}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  production:
-    name: production
+  staging:
+    name: staging
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: read
-      deployments: write
-    # Deployments to production never overlap and are never cancelled half-way.
+    environment:
+      name: staging
+      url: https://triya-board-staging.openengtools.com
+    # Deployments to staging never overlap and are never cancelled half-way.
     concurrency:
-      group: deploy-production
+      group: deploy-staging
       cancel-in-progress: false
     steps:
       - name: Check for Cloudflare secrets
@@ -116,7 +117,7 @@ jobs:
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=Deploy::skipped: secrets not configured"
-            echo "Production deploy **skipped: secrets not configured** (see docs/REPO-SETUP.md §5)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Staging deploy **skipped: secrets not configured** (see docs/DEPLOY.md)." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -151,27 +152,22 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
-      - name: Deploy to production
-        id: deploy
+      - name: Deploy to staging
         if: steps.cloudflare.outputs.configured == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          wranglerVersion: ${{ env.WRANGLER_VERSION }}
           command: >-
-            pages deploy dist
-            --project-name=${{ env.PAGES_PROJECT }}
-            --branch=main
-            --commit-hash=${{ github.sha }}
-            --commit-dirty=true
-      - name: Report the production address
+            deploy
+            --env staging
+            --message "main at ${{ github.sha }}"
+      - name: Report the staging address
         if: steps.cloudflare.outputs.configured == 'true'
-        env:
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
           {
-            echo "### Production deployed"
-            echo "- https://triya-board.openengtools.com"
-            echo "- This build: $DEPLOYMENT_URL"
+            echo "### Staging deployed"
+            echo "- https://triya-board-staging.openengtools.com"
+            echo "- main at ${GITHUB_SHA}"
           } >> "$GITHUB_STEP_SUMMARY"

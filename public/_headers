@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers. See docs/ARCHITECTURE.md §4.3.
+# Response headers, read by Cloudflare Workers static assets. See docs/ARCHITECTURE.md §4.3.
 # The Content-Security-Policy line must match config/csp.ts (checked by config/csp.test.ts).
 
 /*

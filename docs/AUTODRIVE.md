@@ -52,8 +52,9 @@ Then check three things before writing code:
 6. If the phase ends at a gate: open an issue from the "Milestone gate" template, paste the
    checklist from MILESTONES.md, assign it to `shubhs650`, label it `milestone-gate` (create the
    label if it does not exist), and set the gate to "waiting" in STATUS.md. Do not wait for it.
-7. Watch CI. Fix real failures. When the PR has merged, confirm that `main` is green. The deploy
-   reports "skipped: secrets not configured" until the Cloudflare secrets are set, which is fine.
+7. Watch CI. Fix real failures. When the PR has merged, confirm that `main` is green. The staging
+   deploy reports "skipped: secrets not configured" until the Cloudflare secrets are set, which is
+   fine. Never run the Release workflow: production releases are Shubham's click (docs/DEPLOY.md).
 8. Stop. Do not start the next phase in the same session.
 
 Enable auto-merge only after the last push: a push to the branch turns auto-merge off again, and

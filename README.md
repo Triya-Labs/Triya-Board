@@ -109,7 +109,8 @@ Copy `dist/` to any static host. Three things matter:
 - **Unknown paths fall back to `/index.html`.** The app handles its own routes.
 
 `dist/_headers` holds the security headers, including the Content Security Policy that stops the
-page from talking to any other origin. Cloudflare Pages and Netlify read that file as it is. On
+page from talking to any other origin. Cloudflare Workers, Cloudflare Pages and Netlify read that
+file as it is. On
 another host, set the same headers in its own configuration. The policy is also in the page as a
 `<meta>` tag, so the app stays locked down even if the headers are missing.
 
@@ -135,6 +136,7 @@ no feedback control is shown.
 | [Milestone gates](docs/MILESTONES.md) | Hands-on checks between phases |
 | [Autodrive](docs/AUTODRIVE.md) | How a Claude session runs a phase |
 | [Repository setup](docs/REPO-SETUP.md) | GitHub and Cloudflare settings |
+| [Deploying](docs/DEPLOY.md) | Staging, PR previews and the release button on Cloudflare Workers |
 | [Contributing](CONTRIBUTING.md) | How to run, test and change the code |
 | [Third-party notices](THIRD-PARTY-NOTICES.md) | Dependencies, fonts and their licences |
 | [CLAUDE.md](CLAUDE.md) | Working rules for Claude sessions |
