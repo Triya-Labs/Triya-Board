@@ -25,6 +25,13 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
   });
 
   test("the canvas menu offers only local actions", async ({ page }) => {
+    // The menu also has "Send feedback" when the build carries a feedback address
+    // (VITE_FEEDBACK_EMAIL, PRV-3, covered in prv-3-about.spec.ts). Stand in for a build without
+    // one, so this list does not depend on how the build under test was configured.
+    await page.addInitScript(() => {
+      (window as unknown as { __triyaFeedbackEmail: string }).__triyaFeedbackEmail = "";
+    });
+    await openEditor(page, new URL(page.url()).pathname);
     await openMainMenu(page);
     const menu = page.getByTestId("dropdown-menu").first();
     const labels = (await menu.locator("button, a").allInnerTexts()).map(
