@@ -82,7 +82,7 @@ full step-by-step guide is [DEPLOY.md](DEPLOY.md). In short:
       reviewer.
 
 Staging then deploys on every push to `main`; production deploys when you run **Actions →
-Release**.
+Release** from a `v*` tag.
 
 ## 6. Later, not needed to start
 

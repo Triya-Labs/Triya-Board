@@ -1,15 +1,16 @@
-# Release: deploys one version to production, https://triya-board.openengtools.com
+# Release: deploys one tagged version to production, https://triya-board.openengtools.com
 # (docs/DEPLOY.md "Releasing", DECISIONS D-042).
 #
-# Actions → Release → Run workflow → Run workflow. With the version left empty it releases the
-# version in package.json on main. Give a version that is already tagged to deploy that release
-# again, for example to go back to an earlier one.
+# Production is deployed only from a tag named v<version>, never from a branch.
 #
-#   1. Works out the version and its tag, v<version>. A new tag is made on main's latest commit,
-#      and only if package.json there carries that version. An existing tag must be on main.
-#   2. Builds that commit and runs the whole suite against the build: check, e2e, PDF fidelity.
-#   3. Creates the tag and its GitHub release, if they are new.
-#   4. Uploads the build that was tested to the production Worker.
+#   1. Make the tag, for example on GitHub: Releases → Draft a new release → Choose a tag →
+#      type v1.0.0 → target main → Publish release.
+#   2. Actions → Release → Run workflow → "Use workflow from" → Tags → v1.0.0 → Run workflow.
+#
+# The run checks that the tag is named like v1.0.0 or v1.0.0-rc.1, that package.json at the tag
+# carries that version, and that the tagged commit is on main. Then it builds that commit, runs the
+# whole suite against the build (check, e2e, PDF fidelity) and uploads that very build to the
+# production Worker. Running it again from an older tag puts that release back.
 #
 # Unlike the Deploy workflow, this one fails when the Cloudflare secrets are missing: someone
 # asked for a release and must hear that it did not happen.
@@ -17,14 +18,6 @@ name: Release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: >-
-          Version to release, without the v (for example 1.0.0). Empty: the version in package.json
-          on main.
-        required: false
-        default: ""
-        type: string
 
 permissions:
   contents: read
@@ -45,17 +38,25 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      tag: ${{ steps.version.outputs.tag }}
-      sha: ${{ steps.version.outputs.sha }}
-      new_tag: ${{ steps.version.outputs.new_tag }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
+      tag: ${{ steps.tag.outputs.tag }}
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
-      - name: Run from main only
-        if: github.ref != 'refs/heads/main'
+      - name: Run from a v* tag only
+        id: tag
+        env:
+          REF: ${{ github.ref }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          echo "::error title=Release::Run the Release workflow from main (the 'Use workflow from' box)."
-          exit 1
+          set -euo pipefail
+          tag=${REF#refs/tags/}
+          if [ "$REF_TYPE" != "tag" ] || ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error title=Release::Releases run only from a tag like v1.0.0 or v1.0.0-rc.1. In 'Use workflow from', open the Tags tab and pick one (this run used '$REF')."
+            exit 1
+          fi
+          {
+            echo "tag=$tag"
+            echo "sha=$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
       - name: Check for Cloudflare secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -68,57 +69,24 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - name: Work out the version, tag and commit
-        id: version
+      - name: Check the tag against package.json and main
         env:
-          REQUESTED: ${{ inputs.version }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
-          requested=$(printf '%s' "$REQUESTED" | tr -d '[:space:]')
-          requested=${requested#v}
-          if [ -z "$requested" ]; then
-            version=$(node -p "require('./package.json').version")
-          else
-            version=$requested
-          fi
-          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error title=Release::'$version' is not a version like 1.0.0 or 1.0.0-rc.1."
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error title=Release::package.json at $TAG says $version. Tag the commit whose package.json carries ${TAG#v}."
             exit 1
           fi
-          tag="v$version"
-
-          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
-            sha=$(git rev-parse "$tag^{commit}")
-            new_tag=false
-            if ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA"; then
-              echo "::error title=Release::$tag is not on main. Only merged, tested code is released."
-              exit 1
-            fi
-            echo "Deploying the existing release $tag ($sha) again."
-          else
-            sha=$GITHUB_SHA
-            new_tag=true
-            on_main=$(node -p "require('./package.json').version")
-            if [ "$on_main" != "$version" ]; then
-              echo "::error title=Release::package.json on main says $on_main, not $version. Change the version in a pull request first, or leave the version empty."
-              exit 1
-            fi
-            echo "Releasing $tag from main at $sha (a new tag)."
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error title=Release::$TAG points at a commit that is not on main. Only merged, tested code is released."
+            exit 1
           fi
-
-          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
           {
-            echo "version=$version"
-            echo "tag=$tag"
-            echo "sha=$sha"
-            echo "new_tag=$new_tag"
-            echo "prerelease=$prerelease"
-          } >> "$GITHUB_OUTPUT"
-          {
-            echo "### Release $tag"
-            echo "- Commit: $sha"
-            echo "- New tag: $new_tag"
+            echo "### Release $TAG"
+            echo "- Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
@@ -126,13 +94,11 @@ jobs:
     needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # Add yourself as a required reviewer of this environment (Settings → Environments →
-    # production) for a second "are you sure" before anything is uploaded.
+    # Settings → Environments → production can add a required reviewer (a second "are you
+    # sure") and limit deployments to tags matching v*.
     environment:
       name: production
       url: https://triya-board.openengtools.com
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -167,21 +133,6 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
-      # Tag first, deploy second: if the upload fails, running the workflow again with the same
-      # version finds the tag and deploys that commit.
-      - name: Create the tag and the GitHub release
-        if: needs.prepare.outputs.new_tag == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-          SHA: ${{ needs.prepare.outputs.sha }}
-          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
-        run: |
-          set -euo pipefail
-          flags=(--target "$SHA" --title "$TAG" --generate-notes)
-          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
-          gh release create "$TAG" "${flags[@]}"
       - name: Deploy to production
         uses: cloudflare/wrangler-action@v4
         with:

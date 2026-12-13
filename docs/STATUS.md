@@ -51,8 +51,8 @@ Since 2026-12-13 hosting is Cloudflare Workers (DECISIONS D-042, [DEPLOY.md](DEP
 
 - Staging (https://triya-board-staging.openengtools.com) and PR previews: **skipped: secrets not
   configured** until `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set.
-- Production (https://triya-board.openengtools.com): not released yet. The first run of the
-  Release workflow creates it, as `v1.0.0-rc.1`.
+- Production (https://triya-board.openengtools.com): not released yet. Releases run only from a
+  `v*` tag; the first will be `v1.0.0-rc.1`, and its Release run creates the production Worker.
 - Shubham decided on 2026-12-05 that missing deploys do not hold up any phase. Until the secrets
   are set, a gate checklist can be walked on a local build (`npm run build && npm run preview`).
 
