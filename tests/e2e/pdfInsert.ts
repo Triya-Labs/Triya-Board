@@ -104,7 +104,8 @@ export type InsertModeName = "reference" | "background";
 export async function chooseMode(page: Page, mode: InsertModeName): Promise<void> {
   const button = page.getByTestId(`insert-mode-${mode}`);
   await press(page, button);
-  await expect(button).toHaveAttribute("aria-pressed", "true");
+  // A radio group (UI-14).
+  await expect(button).toHaveAttribute("aria-checked", "true");
 }
 
 /** Chooses these pages, by number, in the open dialog. */

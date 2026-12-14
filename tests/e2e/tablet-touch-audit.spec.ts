@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { touchDrag } from "./annotations.ts";
-import { chooseFromPdfMenu, drawShape, openEditor, openMainMenu, waitForCanvas } from "./canvas.ts";
+import { drawShape, openEditor, openMainMenu, waitForCanvas } from "./canvas.ts";
+import { closeDock } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
   createBoard,
@@ -166,11 +167,13 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     await press(page, page.getByTestId("paper-confirm"));
     await check.dialog("author question", page.getByTestId("author-dialog"));
     await press(page, page.getByTestId("author-skip"));
+    await closeDock(page);
     await drawShape(page, "rectangle", { x: 0.5, y: 0.45 }, { x: 0.6, y: 0.55 });
 
     const sheetList = await openSheetList(page);
     await check.targets("sheet list", sheetList);
-    await chooseFromPdfMenu(page, "sheets");
+    await check.targets("dock tabs", page.locator(".sidebar-triggers"));
+    await closeDock(page);
     await expect(sheetList).toHaveCount(0);
 
     await startIssue(page);
@@ -267,12 +270,12 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     await openEditor(page);
     const panel = await openLibrary(page);
     await check.targets("library", panel);
-    // The open library covers the right of the bottom bar on an upright iPad, so the backup
-    // status, always on screen (STO-3), is under the library too.
-    const statusInLibrary = page.getByTestId("library-backup-status");
-    await expect(statusInLibrary).toBeInViewport({ ratio: 1 });
-    await check.targets("backup status in the library", statusInLibrary);
-    await press(page, page.getByTestId("sidebar-close"));
+    // The open dock covers the right of the bottom bar on an upright iPad, so the backup
+    // status, always on screen (STO-3), is under the dock too.
+    const statusInDock = page.getByTestId("dock-backup-status");
+    await expect(statusInDock).toBeInViewport({ ratio: 1 });
+    await check.targets("backup status in the dock", statusInDock);
+    await closeDock(page);
     await expect(libraryPanel(page)).toHaveCount(0);
 
     await check.targets("backup status", page.getByTestId("backup-status"));

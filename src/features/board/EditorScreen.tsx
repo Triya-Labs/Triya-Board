@@ -508,7 +508,7 @@ function BoardEditor({
         topRight={toolsView?.topRight}
         footer={toolsView?.footer}
         canvasLayer={toolsView?.canvasLayer}
-        libraryPanel={toolsView?.libraryPanel}
+        dock={toolsView?.dock}
         onReady={handleReady}
         loadingFallback={<Skeleton />}
         errorFallback={

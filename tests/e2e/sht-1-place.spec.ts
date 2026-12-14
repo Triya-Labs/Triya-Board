@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { boardPath, drawShape, elementTypes, openEditor, openMainMenu } from "./canvas.ts";
+import { closeDock } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import type { Orientation, PaperSize } from "./sheets.ts";
@@ -132,20 +133,25 @@ test.describe("SHT-1, SHT-2: placing sheets", () => {
     }
   });
 
-  test("a sheet can be placed from the canvas menu, where the board bar is not shown", async ({
+  test("a sheet can be placed from the canvas menu's Sheets (n), where the board bar is not shown", async ({
     page,
   }) => {
     await openEditor(page);
     await openMainMenu(page);
-    await press(page, page.getByTestId("menu-add-sheet"));
+    await expect(page.getByTestId("menu-sheets")).toContainText("Sheets (0)");
+    await press(page, page.getByTestId("menu-sheets"));
+    await expect(page.getByTestId("sheet-panel")).toBeVisible();
+    await press(page, page.getByTestId("sheet-add"));
     await expect(paperDialog(page)).toBeVisible();
     await press(page, page.getByTestId("paper-confirm"));
     await skipAuthorPrompt(page);
     await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(1);
+    await expect(page.getByTestId("sheet-item")).toHaveCount(1);
+    await expect(page.getByTestId("dock-tab-sheets")).toContainText("Sheets (1)");
 
+    await closeDock(page);
     await openMainMenu(page);
-    await press(page, page.getByTestId("menu-sheets"));
-    await expect(page.getByTestId("sheet-panel")).toBeVisible();
+    await expect(page.getByTestId("menu-sheets")).toContainText("Sheets (1)");
   });
 
   test("the chooser can be left without placing anything", async ({ page }) => {

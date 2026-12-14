@@ -136,7 +136,8 @@ test.describe("TTL-3: the author's name", () => {
     for (const sheet of [first, second]) {
       await expect.poll(async () => (await stripFields(page, sheet.id)).author).toBe("S. Patil");
     }
-    await expect(page.getByTestId("strip-author")).toContainText("Drawn by S. Patil");
+    // The line as the strip prints it (UI-12).
+    await expect(page.getByTestId("strip-author-line")).toHaveText("Drawn by: S. Patil");
     await expect.poll(() => storedAuthor(page)).toBe("S. Patil");
 
     // Changed: the dialog starts from the name as it is.

@@ -1369,6 +1369,64 @@ no frame is a blank page (UI-20).
   this board once something is drawn. Its buttons are Add a sheet… and Insert PDF pages….
 - It is not shown in a read-only window.
 
+### D-060 · 2026-12-14 · The dock is Excalidraw's own sidebar, with a tab per view (UI-11)
+
+- The dock is Excalidraw's `DefaultSidebar` with our tabs *Library*, *Sheets (n)* and
+  *Revisions* and Excalidraw's own *Find*, which already lives in that sidebar. The stock
+  library tab is not offered (it links to the online library, PRV-1): a request for it opens our
+  Library tab instead. Everything goes through public props: `docked`/`onDock` for the pin,
+  `Sidebar.TabTrigger` and `Sidebar.Tab`, `DefaultSidebar.Trigger` for the launcher, and
+  `UIOptions.dockedSidebarBreakpoint` set to `DOCK_MIN_CANVAS_WIDTH_PX` (1229, Excalidraw's own
+  default, now in `limits.ts`). No patch and no deep import.
+- Our tabs' bodies are mounted with Radix's `forceMount` (a prop `Sidebar.Tab` hands through), so
+  a tab keeps its scroll and state when another is shown; Excalidraw's CSS hides the inactive
+  ones, which takes them out of the tab order too.
+- The width is `--tb-dock-panel-w` (340 px) plus Excalidraw's own padding, set by overriding
+  `--right-sidebar-width` in `dock.css` (the one `!important`: Excalidraw writes the variable
+  inline).
+- Rules that do not need React live in `src/excalidraw/dock.ts` (mode, tab names, labels,
+  remembered state) and are unit tested; `Dock.tsx` renders and watches.
+
+### D-061 · 2026-12-14 · Docked, the rail moves left of the dock; over the canvas, it goes under it
+
+- Pinned and wide enough, the dock sits beside the canvas: `--tb-dock-w` is set on the root to
+  the dock's measured width, and the annotation rail sits 12 px to its left. Unpinned, or pinned
+  on a canvas too narrow to dock (every iPad), the dock lies over the canvas and the rail hides
+  under it, as it did under the library before (`dockOver` in the annotations controller). The
+  phase allowed either for the overlay; moving the rail across the canvas for a panel that
+  closes on the next tap would move the user's tools under their finger.
+
+### D-062 · 2026-12-14 · The dock's tab and pin are remembered per device; it never closes by itself
+
+- `settings.dock` holds `{ tab, pinned }` (a new settings key, not a format change: settings
+  stay on the device). The launcher opens the tab shown last; "Sheets (n)" in the PDF menu and
+  the main menu and the first-use cue open the Sheets tab.
+- The dock stays as the user left it after Add sheet or Fit to drawing. Closing it after placing
+  a sheet was tried and dropped: it broke the flow of placing several sheets in a row.
+- Opening or closing it from code while a pointer is down on the canvas waits for the pointer to
+  come up, so the canvas never resizes under a stroke.
+
+### D-063 · 2026-12-14 · A board's strip follows its project until another option is chosen
+
+- The Sheets tab shows where the strip comes from: "Project default · Minimal", or "Chosen for
+  this board · project default is Minimal" with "Reset to project default". Choosing the option
+  already in force changes nothing, so it cannot turn into an override by accident; choosing
+  another one is the override. There is no separate "Override" switch: the radio group is it.
+- The author line is previewed as it prints ("Drawn by: S. Patil"), in the tab and in the author
+  dialog, with where the name is kept (TTL-3).
+
+### D-064 · 2026-12-14 · Escape and focus in the dock; dialogs over it stay inside
+
+- Over the canvas the dock pushes a layer on the kit's stack (D-053), so Escape closes a menu or
+  dialog opened over it first, then the dock, then an annotation tool. Docked, Escape leaves it.
+- Opening the dock from outside it moves focus to the tab's first useful control (Add sheet,
+  or the tab's heading, which has `tabIndex=-1`); closing it puts focus back where it came from.
+- Excalidraw closes its sidebar on a pointer down outside it unless the target is inside
+  `[data-prevent-outside-click]`. The kit's Dialog backdrop and Popover carry that attribute, so
+  a dialog or menu opened from the dock does not close the dock under it.
+- "Fit to drawing" is disabled on a board with nothing but sheets on it, with the reason under
+  it; the old toast for that case stays for a board whose content is all on sheets already.
+
 ### D-065 · 2026-12-14 · The Explorer replaces the project tree and its action sheets (TREE-1 … TREE-8)
 
 - `src/features/projects/` is retired. Its project dialog moved to `src/features/explorer/`; the

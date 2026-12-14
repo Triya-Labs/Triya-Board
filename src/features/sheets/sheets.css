@@ -1,75 +1,98 @@
-/* The sheet list: a panel over the right edge of the canvas, between the two toolbars. */
+/* The dock's Sheets tab (UI-12): the next step on top, the list, then the board's title strip. */
 .tb-sheets {
-  position: absolute;
-  top: 72px;
-  right: 12px;
-  z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-sizing: border-box;
-  width: min(360px, calc(100% - 24px));
-  max-height: calc(100% - 72px - 84px);
-  padding: 12px;
-  overflow-y: auto;
-  border: 1px solid var(--tb-border);
-  border-radius: var(--tb-radius);
-  background: var(--tb-island-bg);
-  box-shadow: var(--tb-island-shadow);
+  gap: var(--tb-space-3);
+  padding-bottom: var(--tb-space-4);
   color: var(--tb-text);
   font-family: var(--tb-font);
 }
 
-.tb-sheets__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tb-sheets__header h2 {
-  margin: 0 0 0 4px;
-  font-size: 1.125rem;
-}
-
 .tb-sheets__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tb-space-2);
 }
 
-.tb-sheets__empty {
-  margin: 0 4px 4px;
+.tb-sheets__actions .tb-button {
+  min-width: 0;
+  padding-inline: var(--tb-space-2);
+}
+
+.tb-sheets__reason,
+.tb-sheets__empty,
+.tb-sheets__hint {
+  margin: 0;
   color: var(--tb-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+.tb-sheets__reason {
+  grid-column: 1 / -1;
 }
 
 .tb-sheets__list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--tb-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A row: the handle on the left; the sheet's number and paper, then its controls. */
 .tb-sheets__item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 6px;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "handle jump"
+    "handle actions";
+  gap: var(--tb-space-1);
+  padding: var(--tb-space-1);
   border: 1px solid var(--tb-border);
-  border-radius: var(--tb-radius);
+  border-radius: var(--tb-radius-sm);
   background: var(--tb-surface);
+}
+
+.tb-sheets__item[data-dragging] {
+  z-index: 1;
+  box-shadow: var(--tb-island-shadow);
+  background: var(--tb-island-bg);
+}
+
+.tb-sheets__handle {
+  display: flex;
+  grid-area: handle;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  color: var(--tb-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* By touch the handle is a full finger wide (D-050). */
+@media (pointer: coarse) {
+  .tb-sheets__handle {
+    width: var(--tb-target);
+  }
+}
+
+.tb-sheets__item[data-dragging] .tb-sheets__handle {
+  cursor: grabbing;
 }
 
 /* The whole first row is the target that brings the sheet into view. */
 .tb-sheets__jump {
   display: flex;
+  grid-area: jump;
   align-items: center;
-  gap: 12px;
-  min-height: var(--tb-target);
-  padding: 4px 8px;
+  gap: var(--tb-space-3);
+  min-width: 0;
+  min-height: var(--tb-control-h);
+  padding: var(--tb-space-1) var(--tb-space-2);
   border: 0;
   border-radius: var(--tb-radius-xs);
   background: transparent;
@@ -78,6 +101,10 @@
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.tb-sheets__jump:hover {
+  background: var(--tb-surface-hover);
 }
 
 .tb-sheets__jump:focus-visible {
@@ -90,12 +117,13 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--tb-bg);
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--tb-border);
-  font-weight: 600;
+  border-radius: var(--tb-radius-round);
+  background: var(--tb-bg);
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
 }
 
 .tb-sheets__text {
@@ -105,12 +133,15 @@
 }
 
 .tb-sheets__label {
-  font-weight: 600;
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
+  overflow-wrap: anywhere;
 }
 
 .tb-sheets__note {
   color: var(--tb-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
 }
 
 .tb-sheets__note--warning {
@@ -119,71 +150,145 @@
 
 .tb-sheets__item-actions {
   display: flex;
-  gap: 6px;
+  grid-area: actions;
+  align-items: center;
+  gap: var(--tb-space-1);
 }
 
-.tb-sheets__item-actions .tb-button {
-  padding: 0 12px;
+.tb-sheets__spacer {
+  flex: 1 1 auto;
 }
 
-.tb-sheets__icon-button {
+/* The paper as a chip that opens the paper chooser: "A3 · L". */
+.tb-sheets__chip {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 0;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: var(--tb-control-h);
+  padding: 0 var(--tb-space-2) 0 var(--tb-space-3);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-round);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  font: inherit;
+  font-size: var(--tb-text-sm);
+  white-space: nowrap;
 }
 
-/* Pushes the remove button away from the others, so it is not hit by mistake. */
-.tb-sheets__item-actions .tb-button--danger-quiet {
-  margin-left: auto;
+.tb-sheets__chip:not(.tb-sheets__chip--button) {
+  padding-right: var(--tb-space-3);
+  color: var(--tb-text-muted);
 }
 
-/* The title strip's choices, under the sheet list. */
+.tb-sheets__chip--button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-sheets__chip--button:hover {
+  border-color: var(--tb-accent);
+}
+
+.tb-sheets__chip--button:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-sheets__chip--button svg {
+  transform: rotate(90deg);
+}
+
+/* The arrows are the chevron, turned. */
+.tb-sheets__up svg {
+  transform: rotate(-90deg);
+}
+
+.tb-sheets__down svg {
+  transform: rotate(90deg);
+}
+
+.tb-sheets__remove {
+  color: var(--tb-danger);
+}
+
+.tb-sheets__insert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.tb-sheets__insert .tb-sheets__hint {
+  padding-left: var(--tb-space-3);
+}
+
+/* The board's title strip, under the sheet list. */
 .tb-strip {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 10px;
+  gap: var(--tb-space-2);
+  padding-top: var(--tb-space-3);
   border-top: 1px solid var(--tb-border);
 }
 
-.tb-strip__choice {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  min-width: 0;
+.tb-strip__heading {
   margin: 0;
-  padding: 0;
-  border: 0;
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
 }
 
-.tb-strip__choice legend {
-  margin: 0 0 6px 4px;
-  padding: 0;
-  font-weight: 600;
-}
-
-.tb-strip__option {
-  min-width: 0;
-  padding-inline: 6px;
-  font-size: 0.875rem;
-  line-height: 1.2;
-}
-
-.tb-strip__option[aria-pressed="true"] {
-  border-color: var(--tb-accent);
-  box-shadow: inset 0 0 0 1px var(--tb-accent);
-  background: var(--tb-selected-bg);
-  color: var(--tb-selected-fg);
+.tb-strip__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tb-space-1) var(--tb-space-2);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
 }
 
 .tb-strip__note {
-  margin: 2px 4px;
+  margin: 0;
   color: var(--tb-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
 }
 
-.tb-strip__row {
-  justify-content: flex-start;
-  text-align: left;
+/* The author line, as the strip prints it. */
+.tb-strip__author {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tb-space-2);
+  padding: var(--tb-space-1) var(--tb-space-1) var(--tb-space-1) var(--tb-space-3);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-xs);
+  background: var(--tb-paper);
+}
+
+.tb-strip__author-line,
+.tb-author__preview-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--tb-on-paper);
+  font-size: var(--tb-text-sm);
+}
+
+/* The author dialog's preview of the line. */
+.tb-author__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: var(--tb-space-2) var(--tb-space-3);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-xs);
+  background: var(--tb-paper);
+}
+
+.tb-author__preview-label {
+  color: var(--tb-on-paper);
+  opacity: 0.7;
+  font-size: var(--tb-text-xs);
 }

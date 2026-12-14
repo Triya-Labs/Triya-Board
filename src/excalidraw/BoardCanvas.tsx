@@ -4,6 +4,7 @@ import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model"
 import type { Theme } from "@/core/theme";
 import type { IconName } from "@/ui/icons";
 import type { CanvasApi } from "./canvasApi";
+import type { DockContent } from "./Dock";
 import type { CanvasComponent } from "./loader";
 import { loadedBoardCanvas, preloadBoardCanvas } from "./loader";
 
@@ -68,10 +69,11 @@ export interface BoardCanvasProps {
    */
   readonly canvasLayer?: ReactNode;
   /**
-   * The library panel (LIB-1, LIB-2), shown in the canvas's sidebar behind its "Library"
-   * button. Excalidraw's own library panel is never shown (PRV-1).
+   * The dock (UI-11): the right-hand sidebar with the Library (LIB-1, LIB-2), Sheets and
+   * Revisions tabs, beside Excalidraw's own Find. Excalidraw's own library panel is never shown
+   * (PRV-1).
    */
-  readonly libraryPanel?: ReactNode;
+  readonly dock?: DockContent;
   /**
    * Called once the canvas shows `initialScene` and can be driven from outside. Changes from
    * this moment on are the user's.

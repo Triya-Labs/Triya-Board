@@ -255,7 +255,7 @@ export function AnnotationsUi({ controller, canvas, readOnly }: AnnotationsUiPro
 
 function ToolRail({ controller }: { readonly controller: AnnotationsController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  if (state.sidebarOpen) return null;
+  if (state.dockOver) return null;
   const offerRenumber = state.tool === "balloon" || state.balloonSelected;
   const changes = state.renumberChanges;
   return (

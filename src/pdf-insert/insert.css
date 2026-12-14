@@ -90,50 +90,33 @@
   align-self: stretch;
 }
 
-.tb-insert__modes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.tb-insert__modes legend {
-  margin-bottom: 8px;
-  padding: 0;
-  color: var(--tb-text-muted);
-  font-size: 0.875rem;
-}
-
-.tb-insert__mode-row {
+/* How the pages go on the board (IN-4): a radio group, the two options side by side where the
+   dialog is wide enough. */
+.tb-insert__modes .tb-radio-group[data-look="list"] .tb-radio-group__options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
 }
 
-.tb-insert__mode {
-  display: flex;
-  flex-direction: column;
+.tb-insert__modes .tb-radio {
   align-items: flex-start;
-  gap: 2px;
-  padding: 10px 12px;
-  text-align: left;
+  padding-block: var(--tb-space-2);
 }
 
-.tb-insert__mode[aria-pressed="true"] {
-  border-color: var(--tb-accent);
-  box-shadow: 0 0 0 2px var(--tb-accent);
+/* What inserting will do, before anything is written. */
+.tb-insert__summary {
+  margin: 0;
+  padding: var(--tb-space-2) var(--tb-space-3);
+  border-radius: var(--tb-radius-xs);
+  background: var(--tb-surface);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
 }
 
-.tb-insert__mode-label {
-  font-weight: 600;
-}
-
-.tb-insert__mode-hint {
+.tb-insert__count {
+  display: block;
+  margin-top: 2px;
   color: var(--tb-text-muted);
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--tb-text-sm);
 }
 
 .tb-insert__crop {

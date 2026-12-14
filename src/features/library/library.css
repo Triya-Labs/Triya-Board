@@ -1,12 +1,10 @@
-/* The library panel (LIB-1, LIB-2), inside the canvas's sidebar. */
+/* The library panel (LIB-1, LIB-2, UI-13): the dock's Library tab. The tab scrolls as a whole. */
 .tb-library {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--tb-space-3);
   box-sizing: border-box;
-  height: 100%;
-  padding: 4px 2px 16px;
-  overflow-y: auto;
+  padding: 0 0 var(--tb-space-4);
   color: var(--tb-text);
   font-family: var(--tb-font);
 }
@@ -95,12 +93,19 @@
   height: auto;
 }
 
+/* Up to two lines, so "PRELIMINARY stamp" is read whole; the full name is in the tooltip and
+   the button's name. */
 .tb-library__name {
+  display: -webkit-box;
+  min-height: calc(2 * var(--tb-leading-xs));
   overflow: hidden;
-  font-size: 0.8125rem;
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .tb-library__more {

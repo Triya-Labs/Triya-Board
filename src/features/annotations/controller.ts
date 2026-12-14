@@ -55,8 +55,11 @@ export interface AnnotationsState {
   readonly renumberChanges: number;
   /** Whether a balloon is selected: "Renumber balloons" is then offered beside the rail. */
   readonly balloonSelected: boolean;
-  /** Whether Excalidraw's sidebar is open, which the strip would be in the way of. */
-  readonly sidebarOpen: boolean;
+  /**
+   * Whether the dock lies over the canvas (UI-11, D-060). The rail hides under it then; beside
+   * the canvas, the dock leaves the rail its place 12 px to its left.
+   */
+  readonly dockOver: boolean;
 }
 
 /** Where the grid and snap toggles are remembered: on this device, for every board. */
@@ -156,7 +159,7 @@ export function createAnnotationsController(
     canRenumber: false,
     renumberChanges: 0,
     balloonSelected: false,
-    sidebarOpen: canvas.getAppState().openSidebar !== null,
+    dockOver: canvas.dockMode() === "overlay",
   };
   const update = (changes: Partial<AnnotationsState>) => {
     state = { ...state, ...changes };
@@ -198,13 +201,12 @@ export function createAnnotationsController(
   const stopWatching = canvas.onChange(() => {
     if (disposed) return;
     const tool = kindOfTool(canvas.getActiveTool().type);
-    const appState = canvas.getAppState();
-    const sidebarOpen = appState.openSidebar !== null;
+    const dockOver = canvas.dockMode() === "overlay";
     const aids = readAids();
     const aidsChanged = aids.grid !== state.aids.grid || aids.snap !== state.aids.snap;
     if (tool !== null && tool !== state.tool) warmUp();
-    if (tool !== state.tool || sidebarOpen !== state.sidebarOpen || aidsChanged) {
-      update({ tool, sidebarOpen, aids });
+    if (tool !== state.tool || dockOver !== state.dockOver || aidsChanged) {
+      update({ tool, dockOver, aids });
     }
     // Excalidraw's own controls (its context menu, its shortcuts) change them too.
     if (aidsChanged && aidsKnown) options.aids?.save(aids);

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { andWaitForSave, drawShape, openEditor, selectTool, waitForCanvas } from "./canvas.ts";
+import { closeDock } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
   createBoard,
@@ -220,7 +221,8 @@ test.describe("TTL-1, TTL-2: every sheet carries a title strip", () => {
     await expect.poll(numbers).toEqual(["2 of 3", "3 of 3", "1 of 3"]);
 
     // The second sheet (now the last) is removed: its strip goes with it, and the others count
-    // to two.
+    // to two. (The canvas's Undo and Redo are outside the dock, which closes on a tap outside.)
+    await openSheetList(page);
     await press(page, sheetRow(page, 3).getByTestId("sheet-remove"));
     await expect.poll(numbers).toEqual(["2 of 2", undefined, "1 of 2"]);
     expect(await stripOf(page, second.id)).toEqual({});
@@ -570,12 +572,13 @@ test.describe("TTL-1: which strip a board carries", () => {
     await skipAuthorPrompt(page);
     await expect.poll(async () => (await stripFields(page, sheet.id)).project).toBe("Plant");
     await expect(page.getByTestId("strip-follows-project")).toHaveCount(0);
-    // …and can go back to its project's.
-    await expect(page.getByTestId("strip-use-project")).toContainText("None");
+    // …and can go back to its project's (UI-12: "Reset to project default").
+    await expect(page.getByTestId("strip-source")).toContainText("project default is None");
     await press(page, page.getByTestId("strip-use-project"));
     await expect.poll(() => stripParts(page)).toEqual([]);
     await expect(page.getByTestId("strip-follows-project")).toBeVisible();
-    await press(page, page.getByTestId("sheet-panel-close"));
+    await expect(page.getByTestId("strip-source")).toHaveText("Project default · None");
+    await closeDock(page);
 
     // The project changes its mind: the board, which follows it, has the strip when opened.
     await leaveBoard(page);

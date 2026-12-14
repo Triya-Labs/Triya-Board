@@ -51,8 +51,9 @@ test.describe("PRD §2: the five tablet flows, by touch and pencil, without a ke
     });
 
     await test.step("2. Place a sheet", async () => {
-      await page.getByTestId("main-menu-trigger").tap();
-      await page.getByTestId("menu-add-sheet").tap();
+      // "Sheets (0)" in the menu opens the dock's Sheets tab, with "Add sheet" on top (UI-12).
+      await menuItem("sheets");
+      await page.getByTestId("sheet-add").tap();
       await expect(page.getByTestId("paper-dialog")).toBeVisible();
       await page.getByTestId("paper-size-A4").tap();
       await page.getByTestId("paper-orientation-landscape").tap();
@@ -62,6 +63,8 @@ test.describe("PRD §2: the five tablet flows, by touch and pencil, without a ke
       await page.getByTestId("author-skip").tap();
       await expect(page.getByTestId("author-dialog")).toHaveCount(0);
       await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(1);
+      await page.locator(".sidebar.triya-dock").getByTestId("sidebar-close").tap();
+      await expect(page.locator(".sidebar.triya-dock")).toHaveCount(0);
     });
 
     await test.step("3. Issue a revision", async () => {

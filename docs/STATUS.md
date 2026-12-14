@@ -2,10 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** wave 1 of the redesign ([REDESIGN.md](REDESIGN.md) §7): Phases 14 (editor layout), 16
-(Explorer core) and 18 (board thumbnails), in parallel threads. Phase 13 (design foundation) has
-landed and Shubham approved the look at gate U1 on 2026-12-14
-([#30](https://github.com/Triya-Labs/Triya-Board/issues/30)).
+**Next:** Phase 20 (output and safety), then Phase 22 ([REDESIGN.md](REDESIGN.md) §7). Phases 13 to
+19 and 21 have landed; Phase 15 (the dock) and Phase 17 end at gate U2, which is waiting for
+Shubham's look (it does not pause anything).
 
 Before that cycle: gate M4, the hands-on check before the private trial
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has
@@ -33,7 +32,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | done | [#22](https://github.com/Triya-Labs/Triya-Board/pull/22) | 2026-12-07 |
 | 13 | [Design foundation](phases/phase-13-design-foundation.md) | done | [#31](https://github.com/Triya-Labs/Triya-Board/pull/31) | 2026-12-14 |
 | 14 | [Editor layout](phases/phase-14-editor-layout.md) | done | [#35](https://github.com/Triya-Labs/Triya-Board/pull/35) | 2026-12-14 |
-| 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | not started | | |
+| 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | done | [#42](https://github.com/Triya-Labs/Triya-Board/pull/42) | 2026-12-14 |
 | 16 | [Explorer core](phases/phase-16-explorer-core.md) | done | [#34](https://github.com/Triya-Labs/Triya-Board/pull/34) | 2026-12-14 |
 | 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | done | [#36](https://github.com/Triya-Labs/Triya-Board/pull/36) | 2026-12-14 |
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | done | [#33](https://github.com/Triya-Labs/Triya-Board/pull/33) | 2026-12-14 |
@@ -57,7 +56,7 @@ checked it.
 | M3 | 9 | waiting | [#17](https://github.com/Triya-Labs/Triya-Board/issues/17) | |
 | M4 | 12 | waiting | [#21](https://github.com/Triya-Labs/Triya-Board/issues/21) | |
 | U1 | 13 | passed | [#30](https://github.com/Triya-Labs/Triya-Board/issues/30) | 2026-12-14 |
-| U2 | 15, 17 | not reached | | |
+| U2 | 15, 17 | waiting | [#43](https://github.com/Triya-Labs/Triya-Board/issues/43) | |
 | U3 | 22 | not reached | | |
 
 ## Deploys
@@ -117,10 +116,11 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 84.2 kB of its 85 kB size budget (3.4 of 4 kB CSS) after Phase 13 added the
-  design tokens, the start-up skeleton and the theme script; Phase 12 had moved the board's tools
-  and the background services out of it. Anything new on the home screen or the editor should still
-  be loaded on demand. (Phase 4 to Phase 11; Phase 12; Phase 13)
+- The app shell is at 84.8 kB of its 85 kB size budget (3.5 of 4 kB CSS) after Phase 15 added the
+  dock; Phase 13 added the design tokens, the start-up skeleton and the theme script, and Phase 12
+  had moved the board's tools and the background services out of it. Anything new on the home
+  screen or the editor should still be loaded on demand. (Phase 4 to Phase 11; Phase 12; Phase 13;
+  Phase 15)
 - Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
   (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
   made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)
