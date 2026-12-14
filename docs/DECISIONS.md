@@ -1340,6 +1340,9 @@ Phase 18, with Shubham's Q6 default: thumbnails are kept on the device only.
   Not on storage's critical level (STO-5). Boards over 3 000 elements get an empty picture row
   for that draft, so they are not tried again until they change. Measured: 40 to 70 ms for a
   board of 1 000 shapes and three sheets on the development machine.
+- **The storage meter counts them by construction.** It reads the browser's estimate for the whole
+  site (`navigator.storage.estimate()` in `storageGate.ts`), which includes every IndexedDB
+  table, so the pictures' bytes are in the STO-5 numbers without code of their own.
 - **Home makes missing pictures** 1.5 s after it is shown, most recently opened boards first, at
   most ten a visit, one at a time, each in a quiet moment, and stops when Home goes. It loads the
   canvas chunk (precached) only when there is a picture to draw. A start that goes straight to a
