@@ -151,3 +151,41 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | PRD §2 | English only | all | done | No translation layer; every string is English (Phase 12 audit) |
 | PRD §8 | MIT licence, open source, self-hostable | 0, 12 | done | `LICENSE`, About shows "MIT licence" and the source link (`tests/e2e/prv-3-about.spec.ts`), `README.md` (self-host, browsers, privacy, limits), `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md` kept current by `scripts/notices.test.ts`. Installable: `tests/e2e/prv-2-installable.spec.ts` |
 | PRD §9 | Zero unrecoverable data-loss incidents | all | manual | Storage, Trash and migration tests, `tests/e2e/sto-7-upgrade.spec.ts`, "Reload to update" saves first (`tests/e2e/update-prompt.spec.ts`). An outcome measured after release |
+
+## Beyond the PRD: 1.1
+
+Work Shubham asked for on 2026-12-14 that the PRD does not list. Defined in
+[REDESIGN.md](REDESIGN.md) §7; the PRD stays as it is and wins where the two touch.
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| UI-1 | One token set bound to Excalidraw's variables; no look values outside it | 13 | planned | |
+| UI-2 | Shared component kit used by every Triya Board screen | 13 | planned | |
+| UI-3 | Control size matches Excalidraw with a mouse, 44 px by touch (Q1) | 13 | planned | |
+| UI-4 | No overlap between surfaces at six viewports, any panel state | 13, 14, 15, 20 | planned | |
+| UI-5 | Board island: home, breadcrumb, inline title, status chip | 14 | planned | |
+| UI-6 | Bottom bar holds board actions only; compact backup status | 14 | planned | |
+| UI-7 | Annotation rail matches Excalidraw; one active tool | 14 | planned | |
+| UI-8 | Canvas menu with icons and groups; "Reset the canvas" removed (Q7) | 14 | planned | |
+| UI-9 | Toasts bottom-centre, with action and Undo | 13, 14 | planned | |
+| UI-10 | Docked inspector: Sheets, Revisions, Library tabs | 15 | planned | |
+| UI-11 | One dialog layout; nothing truncated at six viewports | 13, 15 | planned | |
+| UI-12 | Home workspace: header, two panes, cards, register, filters, theme switch | 19 | planned | |
+| UI-13 | Board thumbnails, stored on the device only (Q6) | 18 | planned | |
+| UI-14 | No blank or theme flash at start-up | 13 | planned | |
+| UI-15 | Light/dark parity, AA contrast, reduced motion | 13, 21 | planned | |
+| UI-16 | Keyboard shortcuts panel | 21 | planned | |
+| TREE-1 | Explorer rows, chips, counts, highlight, sort switch | 16 | planned | |
+| TREE-2 | Inline create and rename | 16 | planned | |
+| TREE-3 | Multi-select by mouse, keyboard and touch | 16 | planned | |
+| TREE-4 | Move many in one transaction, clash warning, Undo | 16 | planned | |
+| TREE-5 | Delete many to the Trash in one transaction, Undo | 16 | planned | |
+| TREE-6 | Keyboard: ARIA tree pattern, cut and paste | 16 | planned | |
+| TREE-7 | Context menu by right-click, "…" and long-press | 16 | planned | |
+| TREE-8 | Filter and type-ahead | 16 | planned | |
+| TREE-9 | Drag and drop by mouse, finger and pencil | 17 | planned | |
+| TREE-10 | Drop a `.excalidraw` file on a folder to import it there | 17 | planned | |
+| TREE-11 | Live tree across windows | 16 | planned | |
+| TREE-12 | 5 000 boards stay responsive | 16 | planned | |
+| TREE-13 | Duplicate board (Q4) | 16 | planned | |
+| TREE-14 | Explorer panel in the editor, breadcrumb reveal, quick open (Q5) | 20 | planned | |

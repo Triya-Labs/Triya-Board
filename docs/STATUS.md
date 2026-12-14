@@ -2,11 +2,14 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Gate M4, the hands-on check before the private trial
-([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the plan has landed;
-the app is release candidate 1.0.0-rc.1. Gates M1, M2 and M3 are still open for Shubham's
-hands-on check. Two things need Shubham before the trial: the feedback address (Actions variable
-`VITE_FEEDBACK_EMAIL`) and the Cloudflare setup in [DEPLOY.md](DEPLOY.md) (zone, token, secrets).
+**Next:** Shubham's approval of the second cycle, the UI redesign and the Explorer
+([REDESIGN.md](REDESIGN.md), phases 13–21). Once approved, Phase 13 (design foundation) starts;
+phases after it run in parallel threads by the waves in REDESIGN.md §6.
+
+Before that cycle: gate M4, the hands-on check before the private trial
+([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has
+landed; the app is release candidate 1.0.0-rc.1. Gates M1, M2 and M3 are still open for Shubham's
+hands-on check.
 
 ## Phases
 
@@ -27,6 +30,15 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | done | [#19](https://github.com/Triya-Labs/Triya-Board/pull/19) | 2026-12-06 |
 | 11 | [Library](phases/phase-11-library.md) | done | [#20](https://github.com/Triya-Labs/Triya-Board/pull/20) | 2026-12-07 |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | done | [#22](https://github.com/Triya-Labs/Triya-Board/pull/22) | 2026-12-07 |
+| 13 | [Design foundation](phases/phase-13-design-foundation.md) | not started | | |
+| 14 | [Canvas chrome](phases/phase-14-canvas-chrome.md) | not started | | |
+| 15 | [Docked inspector and dialogs](phases/phase-15-inspector.md) | not started | | |
+| 16 | [Explorer core](phases/phase-16-explorer-core.md) | not started | | |
+| 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | not started | | |
+| 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | not started | | |
+| 19 | [Home workspace](phases/phase-19-home-workspace.md) | not started | | |
+| 20 | [Explorer in the editor, quick open](phases/phase-20-explorer-in-editor.md) | not started | | |
+| 21 | [Consistency pass and 1.1 readiness](phases/phase-21-polish.md) | not started | | |
 
 ## Milestone gates
 
@@ -42,6 +54,9 @@ checked it.
 | M2 | 6 | waiting | [#13](https://github.com/Triya-Labs/Triya-Board/issues/13) | |
 | M3 | 9 | waiting | [#17](https://github.com/Triya-Labs/Triya-Board/issues/17) | |
 | M4 | 12 | waiting | [#21](https://github.com/Triya-Labs/Triya-Board/issues/21) | |
+| U1 | 13 | not reached | | |
+| U2 | 15, 17 | not reached | | |
+| U3 | 21 | not reached | | |
 
 ## Deploys
 

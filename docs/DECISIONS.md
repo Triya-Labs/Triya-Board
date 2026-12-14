@@ -1149,3 +1149,21 @@ fixed with the limit kept.
 - **What stays true.** On the very first visit, drawing in the first seconds competes with that
   download. It is listed under known issues in STATUS.md. The start-up checks still measure cold
   first visits, where registering waits until the canvas is up (ARCHITECTURE §11).
+
+### D-044 · 2026-12-14 · A second cycle for the UI and the Explorer, run in parallel threads
+
+After Phase 12 Shubham found the app's own UI basic and inconsistent next to Excalidraw, and
+asked for a robust IDE-style folder tree. Plan: [REDESIGN.md](REDESIGN.md), phases 13 to 21.
+
+- **The PRD is not changed.** New work has IDs of its own (UI-n, TREE-n) in REQUIREMENTS.md.
+  HOME-3 stays: a third-party audit's idea of landing new users on Home was not taken.
+- **Look values are bound to Excalidraw's CSS variables**, not copied from them, so a library
+  upgrade carries the look along and Excalidraw stays unmodified.
+- **The Explorer keeps the stored format.** Order stays automatic (name, number or last change)
+  unless Shubham asks for manual order (REDESIGN Q3); many-item moves and deletes are new
+  single-transaction repository calls.
+- **Phases run in parallel threads** where they own different folders. Decision numbers are
+  reserved per phase (REDESIGN §6.1) so parallel PRs do not collide; STATUS.md rows are edited
+  only by their own phase.
+- **Gate U1 can pause** autodrive after Phase 13 for Shubham to approve the look (REDESIGN Q2);
+  U2 and U3 do not pause, as D-002.
