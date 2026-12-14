@@ -18,8 +18,9 @@ calls unchanged.
 
 1. **Pointer-based drag** (not the HTML drag API): mouse starts after 6 px; touch and pencil after
    a 400 ms long-press without moving; one item or the whole selection.
-2. **While dragging**: ghost ("SP-001 Site plan" or "3 items"); target highlight for "into",
-   line for "here" at the folder's level; folders open after 600 ms of hovering; auto-scroll near
+2. **While dragging**: ghost ("SP-001 Site plan" or "3 items"); the target place highlighted as
+   a block with its contents (a board stands for its folder; no line between rows, since the
+   order is automatic: D-070); folders open after 600 ms of hovering; auto-scroll near
    the list's edges; "not allowed" over invalid targets (Phase 16's validity rules); Esc, a second
    finger or a drop outside cancels.
 3. **Drop** runs the same one-transaction move as "Move to…", with the toast and Undo.

@@ -638,6 +638,11 @@ editor too. It replaced `features/projects` (D-065).
   visible, once per frame at most; folds, focus and selection are kept by id.
 - **Scale** (TREE-12): rows are drawn in a window from 200 rows on; the keyboard's row is kept
   by key, so it survives rows being unmounted.
+- **Drag and drop** (TREE-9, D-070): pointer events through a pure gesture machine
+  (`dragGesture.ts`) and a hook (`dragTree.tsx`). Validity is `planMove`, the drop is the same
+  `moveItems` as "Move to…". While a drag is under way its pointer events stop at the window, so
+  nothing behind the Explorer sees them. Files dropped on a row go to that row's place
+  (TREE-10, D-071), read from the row's `data-drop-*` attributes by the window drop listener.
 
 ## 8. PDF output (OUT-1 … OUT-5)
 
@@ -830,8 +835,9 @@ disk; they are still stored once in the browser.
 - Import reads the same layout and **always creates copies with new ids**. It never merges. The
   zip is read whole (`unzipSync`), checked, shown as a summary, and written by
   `storage.imports.importExport()` in one transaction (D-035).
-- A plain `.excalidraw` file, dropped or picked, becomes a new board in Unfiled with no sheets,
-  number or revisions, titled from the file's name and shown centred on its drawing. A file that
+- A plain `.excalidraw` file, dropped or picked, becomes a new board in Unfiled (or, dropped on
+  an Explorer row, in that row's project or folder: TREE-10, D-071) with no sheets, number or
+  revisions, titled from the file's name and shown centred on its drawing. A file that
   is not a drawing is refused with a message and creates nothing. A drop is taken by a capture
   listener on `window` before the canvas sees it, because the canvas would load the file into the
   open board (D-023).

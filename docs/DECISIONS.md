@@ -1380,6 +1380,56 @@ when the original had a number, and no revisions, in one transaction.
   library re-reads on the `triya-changes` channel and when the page becomes visible again,
   coalesced to one read per frame. Folds, focus and selection are kept by id.
 
+### D-070 · 2026-12-14 · Explorer drag and drop is a pointer gesture over the move plan (TREE-9)
+
+- **Pointer events, not the HTML drag API**, so a mouse, a finger and a pencil behave the same,
+  iPad Safari included. The gesture is a pure state machine
+  (`features/explorer/dragGesture.ts`: idle → pressed → armed → dragging); the hook
+  `useTreeDrag` (`dragTree.tsx`) feeds it the page's events and draws what it decides. A mouse
+  drag starts after `TREE_DRAG_MOUSE_PX` (6). A finger or pencil holds still
+  (`LONG_PRESS_SLOP_PX`) for `TREE_DRAG_HOLD_MS` (400): the row lifts ("armed"), and the next
+  move past the slop drags it. Moving earlier is a scroll and lets the row go.
+- **The long-press menu stays** (Phase 16): at 500 ms it opens as before, so a finger that holds
+  and lets go gets the menu; a finger that holds and moves on drags, and the menu closes. This is
+  how iOS treats a long press on a file too.
+- **The drag owns its events.** From the press to the end, the hook listens on the window in the
+  capture phase; while a row is armed or dragging, moves and the release stop there, so nothing
+  else on the page (Excalidraw, once Phase 21 puts the Explorer in the editor) sees them. A
+  blocking `touchmove` listener on the list, present from the start, holds the page still under
+  an armed finger, which would otherwise scroll and end in `pointercancel`. A second pointer, Esc,
+  `pointercancel` and the window losing focus cancel.
+- **Validity is `planMove`**, the same plan as "Move to…" and paste, checked when the target
+  changes, never per move; the drop calls the same `moveItems` (one transaction, the clash toast,
+  Undo). A refused drop says why in a toast and writes nothing. A drop where the items already
+  are, or outside the tree, does nothing and says nothing.
+- **What is drawn.** A ghost by the pointer (beside a mouse, above a finger) names the item or
+  "3 boards" and where it would go, or "Not allowed: …" (it is a polite live region). The target
+  is drawn as one block: the project or folder row and every row inside it, as a file explorer
+  does. A board under the pointer stands for the place it is in. The phase file's "line for here"
+  is left out on purpose: the order is automatic (Q3), so a line between rows would promise a
+  position that the drop does not keep. A folded project or folder held under the pointer opens
+  after `TREE_DRAG_OPEN_MS` (600). The list scrolls within `TREE_DRAG_EDGE_PX` (48) of the edge
+  of its window, up to `TREE_DRAG_SCROLL_PX` (18) a frame, and only towards rows out of sight, so
+  dropping on the last row of a short tree never scrolls the page under the pointer.
+- Projects are not dragged (a project is a root). The pointer moves only the ghost and a hit test
+  (`elementFromPoint`); React draws again when the target changes.
+
+### D-071 · 2026-12-14 · A drawing file dropped on the Explorer goes to that folder (TREE-10)
+
+- Each tree row carries `data-drop-project`, `data-drop-folder` and `data-drop-name`: a project
+  or folder row names itself, a board row the place it is in. The window's capture drop listener
+  of D-023 (`useDroppedFiles`) still takes every drop first; it hands the drop's target element to
+  the lazily loaded Home module (`dropPlaceOf`), so the app shell does not grow.
+- `boards.importScene` takes an optional place (an additive field; no format change). It must
+  still be there, or the file is reported and nothing is created. Otherwise EXP-5 holds: no
+  sheets, number or revisions.
+- Dropped on a row, the new boards stay in the tree, announced in a toast ("“Pump room” was added
+  to Incoming", with Open for a single one): the person is putting things in order. Dropped
+  anywhere else, a single file still opens at once and several go to Unfiled. Zips still go
+  through the import preview of the Backup dialog.
+- While files are dragged over the tree, the target block shows as for a drag inside the tree,
+  and a folded folder opens after the same 600 ms.
+
 ### D-075 · 2026-12-14 · Board thumbnails are raster pictures in a cache table of their own (UI-19)
 
 Phase 18, with Shubham's Q6 default: thumbnails are kept on the device only.

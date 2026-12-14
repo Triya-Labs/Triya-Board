@@ -189,8 +189,8 @@ Work Shubham asked for on 2026-12-14 that the PRD does not list. Defined in
 | TREE-6 | Keyboard: ARIA tree pattern, cut and paste | 16 | done | `src/core/explorer/explorer.test.ts` (keyboard reducer), `tests/e2e/tree-6-keyboard.spec.ts`, `tests/e2e/tree-3-select-move.spec.ts` (Ctrl+X, Ctrl+V) |
 | TREE-7 | Row menu by right-click, "…" and long-press | 16 | done | `tests/e2e/tree-2-inline.spec.ts` ("TREE-7": right-click, long press on the iPad), Shift+F10 in `tree-6-keyboard.spec.ts`, touch audit in `tablet-touch-audit.spec.ts` |
 | TREE-8 | Filter and type-ahead | 16 | done | `src/core/explorer/explorer.test.ts` (filter, type-ahead), `tests/e2e/tree-6-keyboard.spec.ts` |
-| TREE-9 | Drag and drop by mouse, finger and pencil | 17 | planned | |
-| TREE-10 | Drop a `.excalidraw` file on a folder to import it there | 17 | planned | |
+| TREE-9 | Drag and drop by mouse, finger and pencil | 17 | done | `src/features/explorer/dragGesture.test.ts` (thresholds, long press, cancel paths, edge scrolling), `tests/e2e/tree-9-drag.spec.ts` (mouse on the desktop, finger only on the iPad: into another project with the clash warning and Undo, a folder with its contents, into its own child refused, hover to open, edge scrolling, Esc and drops outside), D-070 |
+| TREE-10 | Drop a `.excalidraw` file on a folder to import it there | 17 | done | `tests/e2e/tree-9-drag.spec.ts` ("TREE-10": on a folder, then beside the tree to Unfiled), `src/storage/organise.test.ts` (import into a place; a place gone is refused), D-071 |
 | TREE-11 | Live tree across windows | 16 | done | `tests/e2e/tree-11-live.spec.ts`, D-069 |
 | TREE-12 | 5 000 boards stay responsive | 16 | done | `src/core/explorer/explorer.test.ts` ("scale": 5 000 boards, 1 000 folders, 20 deep), virtual rows from 200 (D-065) |
 | TREE-13 | Duplicate board (Q4) | 16 | done | `src/storage/explorer.test.ts` (duplicate), `tests/e2e/tree-3-select-move.spec.ts` ("TREE-13"), D-068 |

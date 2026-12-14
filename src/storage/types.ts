@@ -123,6 +123,9 @@ export interface SceneToImport {
   readonly appState: PersistedAppState;
   /** The images the elements use, keyed by the file ids the elements carry. */
   readonly files: readonly StoredFile[];
+  /** Where the board goes (TREE-10): Unfiled when left out. */
+  readonly projectId?: string;
+  readonly folderId?: string | null;
 }
 
 export interface BoardChanges {
@@ -173,8 +176,9 @@ export interface BoardsRepository {
    */
   numbersInProject(projectId: string): Promise<UsedNumber[]>;
   /**
-   * Creates a board in Unfiled from a drawing, with its images, in one transaction (EXP-5). The
-   * board has no number and no revisions.
+   * Creates a board from a drawing, with its images, in one transaction (EXP-5): in Unfiled, or
+   * in the place the scene names (TREE-10), which must still be there. The board has no number
+   * and no revisions.
    */
   importScene(scene: SceneToImport): Promise<BoardRecord>;
   /** Records that the board was opened now. */

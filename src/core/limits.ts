@@ -102,6 +102,18 @@ export const TREE_UNDO_STEPS = 20;
 export const TREE_VIRTUAL_FROM_ROWS = 200;
 export const TREE_OVERSCAN_ROWS = 30;
 
+/**
+ * Drag and drop in the Explorer (TREE-9, REDESIGN.md §6.2). A mouse drag starts after this many
+ * pixels; a finger or pencil first holds still (LONG_PRESS_SLOP_PX) for TREE_DRAG_HOLD_MS. A
+ * folded folder held under a drag opens after TREE_DRAG_OPEN_MS. Within TREE_DRAG_EDGE_PX of the
+ * list's visible top or bottom it scrolls, up to TREE_DRAG_SCROLL_PX a frame.
+ */
+export const TREE_DRAG_MOUSE_PX = 6;
+export const TREE_DRAG_HOLD_MS = 400;
+export const TREE_DRAG_OPEN_MS = 600;
+export const TREE_DRAG_EDGE_PX = 48;
+export const TREE_DRAG_SCROLL_PX = 18;
+
 /** Search shows at most this many boards, and this much canvas text around a match (SRCH-1). */
 export const SEARCH_MAX_RESULTS = 100;
 export const SEARCH_SNIPPET_CHARS = 80;
