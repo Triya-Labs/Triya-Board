@@ -5,6 +5,7 @@ import {
   interactiveCanvas,
   openEditor,
   openMainMenu,
+  waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
@@ -25,13 +26,15 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
   });
 
   test("the canvas menu offers only local actions", async ({ page }) => {
-    // The menu also has "Send feedback" when the build carries a feedback address
-    // (VITE_FEEDBACK_EMAIL, PRV-3, covered in prv-3-about.spec.ts). Stand in for a build without
-    // one, so this list does not depend on how the build under test was configured.
+    // Whether a build has "Send feedback" depends on the address it was built with (PRV-3, the
+    // VITE_FEEDBACK_EMAIL variable). The menu is checked as a build with an address shows it, so
+    // the result does not depend on how the repository's variables are set.
     await page.addInitScript(() => {
-      (window as unknown as { __triyaFeedbackEmail: string }).__triyaFeedbackEmail = "";
+      (window as unknown as { __triyaFeedbackEmail: string }).__triyaFeedbackEmail =
+        "feedback@example.com";
     });
-    await openEditor(page, new URL(page.url()).pathname);
+    await page.reload();
+    await waitForCanvas(page);
     await openMainMenu(page);
     const menu = page.getByTestId("dropdown-menu").first();
     const labels = (await menu.locator("button, a").allInnerTexts()).map(
@@ -51,6 +54,7 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       "Hand-drawn style",
       "Dark mode",
       "About Triya Board",
+      "Send feedback",
       "Export image...",
       "Find on canvas",
       "Help",

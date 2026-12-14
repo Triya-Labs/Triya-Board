@@ -92,6 +92,10 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   on a cold start on the development machine. The Phase 2 build was no faster with the same
   board, so this is the storage read of Phase 1 and not the sheets, whose code is fetched after
   the first paint. The second PERF-1 check holds it to +10 %. (Phase 3)
+- On the very first visit the app downloads everything for offline use (about 27 MB) once the
+  canvas is up. Drawing in the seconds that takes does more work per frame than later: on the
+  development machine about 10 % more than plain Excalidraw, against 10 to 20 % less afterwards.
+  The drawing check measures later visits (D-043). (Phase 12, found 2026-12-13)
 - Until a board is issued, the date on its title strip is today's date. A board opened on a later
   day has the date rewritten on every strip, which saves its draft once without the person having
   changed anything. From its first revision on the strip shows the date of issue and this no

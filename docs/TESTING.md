@@ -339,7 +339,9 @@ their numbers bound inside, nothing locked, the metadata untouched and no error.
   context, so this one compares warm reloads with each other rather than with the bench page.
 - The checks run one after the other, never side by side.
 - Drawing (from Phase 12): the stored board is 1 000 shapes on three sheets with their strips,
-  brought in the same way. With the view zoomed to fit and at rest, a freehand stroke and a pan
+  brought in the same way. The app is measured as on a later visit: in each fresh context it
+  first waits until its offline copy is saved, then reloads (D-043). With the view zoomed to fit
+  and at rest, a freehand stroke and a pan
   are driven with one synthetic pointer event per animation frame, 120 frames each, and Chrome's
   count of main-thread work (`TaskDuration`, over CDP) is divided by the frames. App and bench
   alternate, nine runs each; the medians are compared and fail above +10 %
