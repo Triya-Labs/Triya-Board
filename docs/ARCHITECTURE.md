@@ -278,7 +278,10 @@ Notes:
 `pagehide`. One transaction writes the draft, any new blobs, the board's `searchText`, `draftHash`
 and `updatedAt`. `draftHash` is computed over user content only (generated strip and stamp elements
 are excluded, told by their `customData.triya.kind`), so "Draft – changes since Rev X" (REV-9) is
-`draftHash !== issuedHash`. `searchText` leaves them out the same way: a strip's "TITLE" and
+`draftHash !== issuedHash`. Values Excalidraw writes interchangeably are written one way first:
+an empty `boundElements` list counts as `null`. A save keeps a hash in the form used before that
+rule when it equals the board's `issuedHash`, so revisions issued earlier still match (D-046).
+`searchText` leaves them out the same way: a strip's "TITLE" and
 "NTS" are not what a board says.
 
 Excalidraw's `onChange` also fires for things that are not stored, such as the selection. The

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canonicalDraftContent, extractSearchText, referencedFileIds } from "./draftContent";
+import {
+  canonicalDraftContent,
+  extractSearchText,
+  legacyDraftContent,
+  referencedFileIds,
+} from "./draftContent";
 import type { StoredElement } from "./model";
 
 const rectangle: StoredElement = {
@@ -29,6 +34,14 @@ const text: StoredElement = {
 };
 
 describe("canonicalDraftContent", () => {
+  it("reads an empty list of bound elements as null, as Excalidraw writes either (D-046)", () => {
+    const unbound = { ...rectangle, boundElements: null };
+    const emptied = { ...rectangle, boundElements: [] };
+    expect(canonicalDraftContent([emptied, text])).toBe(canonicalDraftContent([unbound, text]));
+    const bound = { ...rectangle, boundElements: [{ type: "text", id: "t1" }] };
+    expect(canonicalDraftContent([bound])).not.toBe(canonicalDraftContent([unbound]));
+  });
+
   it("ignores edit counters, timestamps and ordering keys", () => {
     const touched: StoredElement = {
       ...rectangle,
@@ -118,5 +131,17 @@ describe("referencedFileIds", () => {
         image("d", "f3", true),
       ]),
     ).toEqual(["f1", "f2"]);
+  });
+});
+
+describe("legacyDraftContent", () => {
+  it("is the text before D-046, given only where it differs from today's", () => {
+    expect(legacyDraftContent([rectangle, text])).toBeUndefined();
+    expect(legacyDraftContent([{ ...rectangle, boundElements: null }])).toBeUndefined();
+    const emptied = { ...rectangle, boundElements: [] };
+    const legacy = legacyDraftContent([emptied, text]);
+    expect(legacy).toBeDefined();
+    expect(legacy).not.toBe(canonicalDraftContent([emptied, text]));
+    expect(legacy).toContain('"boundElements":[]');
   });
 });
