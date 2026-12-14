@@ -152,8 +152,9 @@ tick **Restrict creations**, **Restrict updates** and **Restrict deletions**.
 ## 5. First staging deploy
 
 Staging deploys itself on the next push to `main`, for example when this pull request merges.
-If the secrets were added after that, start it by hand: **Actions → Deploy → the latest run on
-`main` → Re-run all jobs**.
+To deploy `main` to staging by hand (for example after adding the secrets): **Actions → Deploy →
+Run workflow** (on the right, above the list of runs) → leave *Use workflow from* on `main` →
+**Run workflow**. Re-running an earlier run (open it → **Re-run jobs**) works too.
 
 The `staging` job takes about 30–40 minutes: it runs `npm run check`, the end-to-end tests and the
 PDF fidelity suite against the build, then uploads that build. Its summary names the address. On

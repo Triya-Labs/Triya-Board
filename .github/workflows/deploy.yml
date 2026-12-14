@@ -2,6 +2,7 @@
 #
 #   pull request  ->  preview at https://pr-<number>-triya-board-staging.<account>.workers.dev
 #   push to main  ->  staging at https://triya-board-staging.openengtools.com
+#   Run workflow  ->  the same, by hand, from main
 #
 # Production is not deployed from here. It is deployed by the Release workflow (release.yml),
 # one click on a tagged version.
@@ -15,6 +16,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Actions → Deploy → Run workflow (from main): deploys main to staging again by hand.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -102,7 +105,9 @@ jobs:
 
   staging:
     name: staging
-    if: github.event_name == 'push'
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment:
