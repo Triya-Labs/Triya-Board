@@ -50,7 +50,7 @@ test.describe("TREE-6: the keyboard walks the tree", () => {
 
   test("arrows, Home and End, folding, type-ahead and Enter", async ({ page }) => {
     await makePlant(page);
-    expect(await treeOutline(page)).toEqual(PLANT);
+    await expect.poll(() => treeOutline(page)).toEqual(PLANT);
 
     await enterTree(page);
     expect(await focusedRow(page)).toBe("project:Unfiled");
@@ -116,7 +116,7 @@ test.describe("TREE-6: the keyboard walks the tree", () => {
     await expect.poll(() => focusedRow(page)).not.toBe("");
     await page.keyboard.press("ControlOrMeta+z");
     await expect(treeRow(page, "folder", "Alpha")).toBeVisible();
-    expect(await treeOutline(page)).toEqual(PLANT);
+    await expect.poll(() => treeOutline(page)).toEqual(PLANT);
   });
 
   test("Escape in a menu or the filter gives the keyboard back to the tree", async ({ page }) => {
@@ -156,7 +156,7 @@ test.describe("TREE-1: filter and order", () => {
     await expect(page.getByTestId("explorer-no-match")).toBeVisible();
     await press(page, page.getByTestId("explorer-filter-close"));
     await expect(input).toHaveCount(0);
-    expect(await treeOutline(page)).toEqual(PLANT);
+    await expect.poll(() => treeOutline(page)).toEqual(PLANT);
 
     // "Last changed" puts the folder with the newest board first.
     await press(page, page.getByTestId("explorer-sort"));

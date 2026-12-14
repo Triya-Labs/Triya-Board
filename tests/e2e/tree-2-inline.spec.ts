@@ -71,10 +71,10 @@ test.describe("TREE-2: inline create and rename", () => {
     await expect(page.getByTestId("board-title")).toHaveText("Flange");
 
     await gotoHome(page);
-    expect(await treeOutline(page)).toEqual(NESTED);
+    await expect.poll(() => treeOutline(page)).toEqual(NESTED);
     await page.reload();
     await expect(page.getByTestId("home")).toBeVisible();
-    expect(await treeOutline(page)).toEqual(NESTED);
+    await expect.poll(() => treeOutline(page)).toEqual(NESTED);
   });
 
   test("project → folder → sub-folder → board by touch only; intact after a reload", async ({
@@ -91,10 +91,10 @@ test.describe("TREE-2: inline create and rename", () => {
     await waitForCanvas(page);
     await leaveBoard(page);
 
-    expect(await treeOutline(page)).toEqual(NESTED);
+    await expect.poll(() => treeOutline(page)).toEqual(NESTED);
     await page.reload();
     await expect(page.getByTestId("home")).toBeVisible();
-    expect(await treeOutline(page)).toEqual(NESTED);
+    await expect.poll(() => treeOutline(page)).toEqual(NESTED);
     expect((await forbidden()).keys).toEqual([]);
   });
 

@@ -67,7 +67,7 @@ test.describe("TREE-3, TREE-4: select several and move them in one go", () => {
   test("three boards with Move to…, then Undo puts them back", async ({ page }, testInfo) => {
     const touch = testInfo.project.name === "webkit-ipad";
     await plant(page);
-    expect(await treeOutline(page)).toEqual(BEFORE);
+    await expect.poll(() => treeOutline(page)).toEqual(BEFORE);
 
     await selectThree(page, touch);
     await press(page, page.getByTestId("selection-move"));
@@ -166,6 +166,8 @@ test.describe("TREE-15: Move to… with nowhere to go", () => {
     await expect(dialog.getByTestId("move-confirm")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
-    expect(await treeOutline(page)).toEqual(["Unfiled", "  [Drafts]", "    Untitled sketch"]);
+    await expect
+      .poll(() => treeOutline(page))
+      .toEqual(["Unfiled", "  [Drafts]", "    Untitled sketch"]);
   });
 });

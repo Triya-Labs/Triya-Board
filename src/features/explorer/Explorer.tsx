@@ -1278,7 +1278,9 @@ export function Explorer({
               data-testid="explorer-select"
               onClick={() => {
                 setSelectMode((current) => !current);
-                if (selectMode) setSelection(NO_SELECTION);
+                // Leaving clears the ticks. Entering starts with none, unless several rows were
+                // already chosen: the row last made or opened is not a choice to tick.
+                if (selectMode || selection.keys.size <= 1) setSelection(NO_SELECTION);
               }}
             >
               <Icon name="check" />
