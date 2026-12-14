@@ -1340,6 +1340,11 @@ Phase 18, with Shubham's Q6 default: thumbnails are kept on the device only.
   Not on storage's critical level (STO-5). Boards over 3 000 elements get an empty picture row
   for that draft, so they are not tried again until they change. Measured: 40 to 70 ms for a
   board of 1 000 shapes and three sheets on the development machine.
+- **The maker's code is fetched when the open board's page is first idle, never by a save.**
+  Chrome leaves a new service worker waiting for good when the page fetches code in the moment
+  after "Reload to update" asks it to take over, and that button starts with a save. Found by
+  `update-prompt.spec.ts` on PR 33; it holds for any code fetched then, so other lazy loads that
+  can follow a save should do the same.
 - **The storage meter counts them by construction.** It reads the browser's estimate for the whole
   site (`navigator.storage.estimate()` in `storageGate.ts`), which includes every IndexedDB
   table, so the pictures' bytes are in the STO-5 numbers without code of their own.

@@ -1,12 +1,13 @@
 import { useEffect } from "react";
-import { noteDraftSaved } from "./afterSave";
+import { noteDraftSaved, preloadThumbnailMaker } from "./afterSave";
 import type { SavedDraft } from "./maker";
 import { quietWatch } from "./quiet";
 
 /**
  * The editor's part of board thumbnails (UI-19): from the moment the board's tools are up it
  * watches the pointer, so that the first picture already knows whether a stroke is under way, and
- * after each save it asks for the board's picture, which is made once the page is quiet.
+ * after each save it asks for the board's picture, which is made once the page is quiet. The maker's
+ * code is fetched when the page is first idle, never by a save.
  */
 export function useBoardThumbnail({
   storage,
@@ -25,6 +26,7 @@ export function useBoardThumbnail({
 }): void {
   useEffect(() => {
     quietWatch();
+    preloadThumbnailMaker();
   }, []);
 
   useEffect(() => {
