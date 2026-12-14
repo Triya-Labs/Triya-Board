@@ -2,10 +2,10 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** **U1 waiting — wave 1 paused.** Phase 13 (design foundation) has landed and gate U1
-([#30](https://github.com/Triya-Labs/Triya-Board/issues/30)) is open: Shubham approves the new look
-from the screenshots in the thread or the gallery before Phases 14, 16 and 18 (wave 1 of
-[REDESIGN.md](REDESIGN.md) §7) start in parallel threads.
+**Next:** wave 1 of the redesign ([REDESIGN.md](REDESIGN.md) §7): Phases 14 (editor layout), 16
+(Explorer core) and 18 (board thumbnails), in parallel threads. Phase 13 (design foundation) has
+landed and Shubham approved the look at gate U1 on 2026-12-14
+([#30](https://github.com/Triya-Labs/Triya-Board/issues/30)).
 
 Before that cycle: gate M4, the hands-on check before the private trial
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has
@@ -56,7 +56,7 @@ checked it.
 | M2 | 6 | waiting | [#13](https://github.com/Triya-Labs/Triya-Board/issues/13) | |
 | M3 | 9 | waiting | [#17](https://github.com/Triya-Labs/Triya-Board/issues/17) | |
 | M4 | 12 | waiting | [#21](https://github.com/Triya-Labs/Triya-Board/issues/21) | |
-| U1 | 13 | waiting (pauses wave 1) | [#30](https://github.com/Triya-Labs/Triya-Board/issues/30) | |
+| U1 | 13 | passed | [#30](https://github.com/Triya-Labs/Triya-Board/issues/30) | 2026-12-14 |
 | U2 | 15, 17 | not reached | | |
 | U3 | 22 | not reached | | |
 
