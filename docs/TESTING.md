@@ -18,6 +18,23 @@ collected at the four gates in [MILESTONES.md](MILESTONES.md).
 CI runs `check` in the `verify` job, and `e2e` followed by the PDF fidelity suite in the `e2e`
 job. Both jobs are required to merge.
 
+A `changes` job runs first and decides what the pull request needs (DECISIONS D-045,
+`scripts/ci-changes.ts`):
+
+| The pull request changes | `verify` | `e2e` |
+| --- | --- | --- |
+| Only documentation: Markdown outside the code folders, `LICENSE`, issue templates | skipped | skipped |
+| A document that code names in a string, such as `docs/DATA-FORMAT.md` | runs | skipped |
+| Anything else: code, tests, configuration, lockfile, workflows | runs | runs |
+
+GitHub counts a skipped job as a passed check, so a documentation PR merges within a minute. The
+code folders are `src/`, `tests/`, `scripts/`, `config/`, `bench/` and `public/`: a README there
+counts as code. When `changes` cannot list the files or fails, both jobs run in full. The same
+rule keeps a documentation-only PR from building a preview and a documentation-only push to `main`
+from testing and deploying staging again (the app on staging is already that one). A test that
+reads a document by a path built at run time, not written out in a string, is not seen: name the
+file in a string.
+
 To run the end-to-end tests on a machine that has its own Chromium, set
 `PW_CHROMIUM_EXECUTABLE=/path/to/chromium`. WebKit comes from `npx playwright install webkit`.
 CI uses Playwright's own Chromium build: its headless shell for `e2e`, its full browser for

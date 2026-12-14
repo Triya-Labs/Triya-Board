@@ -1,0 +1,68 @@
+# Works out which CI work a change needs (DECISIONS D-045, scripts/ci-changes.ts). Check out the
+# repository with `fetch-depth: 2` first.
+#
+#   pull request   the files the pull request changes (the test merge commit against its base)
+#   push           the files the push changes (the commit before the push against the new one)
+#
+# Whenever the changed files cannot be listed, both answers are "true": the whole suite runs.
+name: Changes
+description: Which CI work a change needs.
+outputs:
+  verify:
+    description: "true when lint, type-check, unit tests and build must run"
+    value: ${{ steps.needs.outputs.verify }}
+  e2e:
+    description: "true when the browser suites, the PDF fidelity suite and the deploys must run"
+    value: ${{ steps.needs.outputs.e2e }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+    - id: needs
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        BEFORE: ${{ github.event.before }}
+      run: |
+        set -uo pipefail
+        base=""
+        case "$EVENT" in
+          pull_request)
+            # actions/checkout checks out the test merge commit; its first parent is the base.
+            base=$(git rev-parse -q --verify HEAD^1) || base="" ;;
+          push)
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+              git cat-file -e "$BEFORE^{commit}" 2> /dev/null \
+                || git fetch -q --no-tags --depth=1 origin "$BEFORE" \
+                || true
+              git cat-file -e "$BEFORE^{commit}" 2> /dev/null && base=$BEFORE
+            fi ;;
+        esac
+        if [ -n "$base" ] && changed=$(git diff --name-only "$base" HEAD); then
+          needs=$(printf '%s\n' "$changed" | node scripts/ci-changes.ts) || needs=""
+        else
+          changed=""
+          needs=""
+        fi
+        if [ -z "$needs" ]; then
+          echo "::notice title=Changes::Could not list the changed files; running everything."
+          needs=$'verify=true\ne2e=true'
+        fi
+        printf '%s\n' "$needs" >> "$GITHUB_OUTPUT"
+        {
+          echo "### Changes"
+          echo '```'
+          printf '%s\n' "$needs"
+          echo '```'
+          if [ "$needs" = $'verify=false\ne2e=false' ]; then
+            echo "Documentation only: the checks pass without running the tests."
+          elif [ "$needs" = $'verify=true\ne2e=false' ]; then
+            echo "Documentation that tests read: \`verify\` runs, \`e2e\` passes without running."
+          fi
+          echo "<details><summary>Changed files</summary>"
+          echo
+          printf '%s\n' "${changed:-(could not list)}" | sed 's/^/- /'
+          echo "</details>"
+        } >> "$GITHUB_STEP_SUMMARY"

@@ -6,8 +6,8 @@ logs (DECISIONS D-042). Three kinds of address come out of this repository:
 | What | Address | When it updates | Workflow |
 | --- | --- | --- | --- |
 | **Production** | https://triya-board.openengtools.com | Only when someone clicks **Release** | `.github/workflows/release.yml` |
-| **Staging** | https://triya-board-staging.openengtools.com | Every push to `main`, after the whole suite passed | `.github/workflows/deploy.yml`, job `staging` |
-| **PR preview** | `https://pr-<number>-triya-board-staging.<your-subdomain>.workers.dev` | Every push to a pull request from this repository | `.github/workflows/deploy.yml`, job `preview` |
+| **Staging** | https://triya-board-staging.openengtools.com | Every push to `main` that changes the app, after the whole suite passed | `.github/workflows/deploy.yml`, job `staging` |
+| **PR preview** | `https://pr-<number>-triya-board-staging.<your-subdomain>.workers.dev` | Every push to a pull request from this repository that changes the app | `.github/workflows/deploy.yml`, job `preview` |
 
 Each address is its own origin, so boards stored on one are never seen by another. Keep real work
 on production only: staging and previews are for trying builds.

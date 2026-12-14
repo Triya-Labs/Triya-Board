@@ -967,13 +967,16 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
 ## 13. Build, deploy, environments
 
 - `npm run build` produces a fully static `dist/`.
-- GitHub Actions runs lint, type-check, unit tests, build and end-to-end tests on every PR.
+- GitHub Actions runs lint, type-check, unit tests, build and end-to-end tests on every PR that
+  changes code. A PR that changes documentation only passes both checks without running them
+  (D-045, `scripts/ci-changes.ts`).
 - Hosting is Cloudflare Workers with static assets only (`wrangler.jsonc`, D-042): no Worker
   script, Workers Logs off, `public/_headers` read for the security headers, unknown paths
   answered with `index.html`. Setup and day-to-day use: `docs/DEPLOY.md`.
 - Three environments, all deployed with `cloudflare/wrangler-action` and a pinned Wrangler:
   - **Staging** (`triya-board-staging.openengtools.com`, Worker `triya-board-staging`): every push
-    to `main` runs the whole suite again on the merged commit and then deploys that build.
+    to `main` that changes code runs the whole suite again on the merged commit and then deploys
+    that build. A documentation-only push leaves staging as it is (D-045).
   - **PR previews**: a pull request from this repository uploads a version of the staging Worker
     with the alias `pr-<number>`, served on `workers.dev`. Staging itself is not changed.
   - **Production** (`triya-board.openengtools.com`, Worker `triya-board`): only the Release
