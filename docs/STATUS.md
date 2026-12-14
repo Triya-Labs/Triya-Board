@@ -33,7 +33,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | done | [#22](https://github.com/Triya-Labs/Triya-Board/pull/22) | 2026-12-07 |
 | 13 | [Design foundation](phases/phase-13-design-foundation.md) | done | [#31](https://github.com/Triya-Labs/Triya-Board/pull/31) | 2026-12-14 |
 | 14 | [Editor layout](phases/phase-14-editor-layout.md) | done | [#35](https://github.com/Triya-Labs/Triya-Board/pull/35) | 2026-12-14 |
-| 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | done | PR_LINK | 2026-12-14 |
+| 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | done | [#42](https://github.com/Triya-Labs/Triya-Board/pull/42) | 2026-12-14 |
 | 16 | [Explorer core](phases/phase-16-explorer-core.md) | done | [#34](https://github.com/Triya-Labs/Triya-Board/pull/34) | 2026-12-14 |
 | 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | done | [#36](https://github.com/Triya-Labs/Triya-Board/pull/36) | 2026-12-14 |
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | done | [#33](https://github.com/Triya-Labs/Triya-Board/pull/33) | 2026-12-14 |
@@ -57,7 +57,7 @@ checked it.
 | M3 | 9 | waiting | [#17](https://github.com/Triya-Labs/Triya-Board/issues/17) | |
 | M4 | 12 | waiting | [#21](https://github.com/Triya-Labs/Triya-Board/issues/21) | |
 | U1 | 13 | passed | [#30](https://github.com/Triya-Labs/Triya-Board/issues/30) | 2026-12-14 |
-| U2 | 15, 17 | waiting | ISSUE_LINK | |
+| U2 | 15, 17 | waiting | [#43](https://github.com/Triya-Labs/Triya-Board/issues/43) | |
 | U3 | 22 | not reached | | |
 
 ## Deploys
