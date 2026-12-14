@@ -34,7 +34,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 13 | [Design foundation](phases/phase-13-design-foundation.md) | done | [#31](https://github.com/Triya-Labs/Triya-Board/pull/31) | 2026-12-14 |
 | 14 | [Editor layout](phases/phase-14-editor-layout.md) | not started | | |
 | 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | not started | | |
-| 16 | [Explorer core](phases/phase-16-explorer-core.md) | in progress | | |
+| 16 | [Explorer core](phases/phase-16-explorer-core.md) | done | [#34](https://github.com/Triya-Labs/Triya-Board/pull/34) | 2026-12-14 |
 | 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | not started | | |
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | not started | | |
 | 19 | [Home workspace](phases/phase-19-home-workspace.md) | not started | | |
