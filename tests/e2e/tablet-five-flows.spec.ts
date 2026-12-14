@@ -51,7 +51,8 @@ test.describe("PRD §2: the five tablet flows, by touch and pencil, without a ke
     });
 
     await test.step("2. Place a sheet", async () => {
-      await page.getByTestId("add-sheet").tap();
+      await page.getByTestId("main-menu-trigger").tap();
+      await page.getByTestId("menu-add-sheet").tap();
       await expect(page.getByTestId("paper-dialog")).toBeVisible();
       await page.getByTestId("paper-size-A4").tap();
       await page.getByTestId("paper-orientation-landscape").tap();

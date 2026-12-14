@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { DOUBLE_CLICK_WAIT_MS, ISLAND_FULL_ROOM_PX } from "@/core/limits";
 import { watchTopRow } from "@/excalidraw";
+import type { SaveStatus } from "./saveStatus";
+import { describeStatus } from "./saveStatus";
 
-export type SaveStatus = "saved" | "saving" | "error";
+export type { SaveStatus } from "./saveStatus";
 
 export interface DocumentIslandProps {
   readonly title: string;
@@ -41,17 +43,6 @@ export interface DocumentIslandProps {
 const UPRIGHT = "(max-width: 900px) and (orientation: portrait)";
 
 /** The status in one word, and its colour (UI-5). */
-function describeStatus({
-  readOnly,
-  saveStatus,
-  draftSince,
-}: Pick<DocumentIslandProps, "readOnly" | "saveStatus" | "draftSince">): [string, string] {
-  if (readOnly) return ["Read-only", "muted"];
-  if (saveStatus === "saving") return ["Saving…", "muted"];
-  if (saveStatus === "error") return ["Could not save", "danger"];
-  if (draftSince !== null) return [`Draft · since Rev ${draftSince}`, "attention"];
-  return ["Saved", "ok"];
-}
 
 /**
  * The document island (UI-5): the way Home, where the board lives, its number and title, and

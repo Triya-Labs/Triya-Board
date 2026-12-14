@@ -162,13 +162,13 @@ Work Shubham asked for on 2026-12-14 that the PRD does not list. Defined in
 | UI-1 | One token set bound to Excalidraw's variables; no look values outside it | 13 | done | `scripts/lint-css-tokens.ts` + `scripts/cssTokens.test.ts`, `src/ui/tokens.test.ts`, `tests/e2e/ui-tokens.spec.ts` (D-051) |
 | UI-2 | Shared component kit used by every Triya Board screen | 13 | in progress | Phase 13: the kit (`src/ui/kit/`), `src/ui/kit/logic.test.ts`, `src/ui/kit/layers.test.ts`, `src/ui/icons.test.ts`, the gallery `tests/e2e/ui-gallery.spec.ts` (touch sizes, keys, menu, toasts). Screens adopt it in Phases 14–21 |
 | UI-3 | 36 px controls with a mouse, 40 px fields, 44 px by touch (Q1) | 13 | done | `tests/e2e/ui-tokens.spec.ts` ("UI-3", both projects), `src/ui/tokens.test.ts`, `minTarget` in `tests/e2e/touchAudit.ts` (D-050) |
-| UI-4 | No overlap between surfaces at the seven viewports, any panel state, long titles | 13, 14, 15, 21 | in progress | Phase 13: toasts against Excalidraw's toolbar, menu, bottom row, the board bar and the annotation tools, 70-character title, `tests/e2e/ui-zones.spec.ts`; layout tokens in `src/ui/tokens.css` |
-| UI-5 | Document island: Home, breadcrumb, number and title, status with save popover | 14 | planned | |
-| UI-6 | PDF output menu top-right; view group bottom-right | 14 | planned | |
-| UI-7 | Annotation rail: Excalidraw look, one active tool, tooltips, instruction line | 14 | planned | |
-| UI-8 | Main menu: icons, groups, named; "Reset the canvas" removed (Q7) | 14 | planned | |
-| UI-9 | Toasts bottom-centre, with action and Undo | 13, 14 | in progress | Phase 13: bottom-centre toasts with an action, polite live region, errors stay (`tests/e2e/ui-zones.spec.ts`, `tests/e2e/ui-gallery.spec.ts`). Undo on tree changes: Phase 16 |
-| UI-10 | First-use cue on a blank board | 14 | planned | |
+| UI-4 | No overlap between surfaces at the seven viewports, any panel state, long titles | 13, 14, 15, 21 | in progress | Phase 13: toasts against Excalidraw's toolbar, menu, bottom row, the board bar and the annotation tools, 70-character title, `tests/e2e/ui-zones.spec.ts`; layout tokens in `src/ui/tokens.css`. Phase 14: the document island, PDF menu, view group, rail, first-use cue and instruction line against Excalidraw's controls at the seven viewports, with the sidebar open and docked (`tests/e2e/ui-zones.spec.ts`, D-055). The dock: Phase 15 |
+| UI-5 | Document island: Home, breadcrumb, number and title, status with save popover | 14 | done | `tests/e2e/ui-5-document-island.spec.ts`, `tests/e2e/sto-6-one-editor.spec.ts` (D-055, D-056) |
+| UI-6 | PDF output menu top-right; view group bottom-right | 14 | done | `tests/e2e/ui-6-output-view.spec.ts`, `tests/e2e/can-2-style.spec.ts`, `tests/e2e/tablet-touch-audit.spec.ts` (D-055) |
+| UI-7 | Annotation rail: Excalidraw look, one active tool, tooltips, instruction line | 14 | done | `tests/e2e/ui-7-rail.spec.ts`, `tests/e2e/ui-tokens.spec.ts`, `src/smart/annotations.test.ts` (`renumberCount`) (D-058) |
+| UI-8 | Main menu: icons, groups, named; "Reset the canvas" removed (Q7) | 14 | done | `tests/e2e/ui-8-menu.spec.ts`, `tests/e2e/prv-1-lockdown.spec.ts` (D-057) |
+| UI-9 | Toasts bottom-centre, with action and Undo | 13, 14 | in progress | Phase 13: bottom-centre toasts with an action, polite live region, errors stay (`tests/e2e/ui-zones.spec.ts`, `tests/e2e/ui-gallery.spec.ts`). Phase 14: editor toasts move above the annotation instruction line (`tests/e2e/ui-zones.spec.ts`). Undo on tree changes: Phase 16 |
+| UI-10 | First-use cue on a blank board | 14 | done | `tests/e2e/ui-10-first-use.spec.ts` (D-059) |
 | UI-11 | One dock with one active view; pin; Escape order and focus | 15 | planned | |
 | UI-12 | Sheets tab: one entry, paper chips with picture, strip inheritance | 15 | planned | |
 | UI-13 | Library tab: starter first when empty; Add selection needs a selection | 15 | planned | |

@@ -44,11 +44,9 @@ export async function waitForCanvasOnScreen(page: Page): Promise<void> {
 export async function waitForCanvas(page: Page): Promise<void> {
   await waitForCanvasOnScreen(page);
   await expect(page.getByTestId("editor")).toHaveAttribute("data-role", /^(editor|viewer)$/);
-  // The sheet tools are fetched after the canvas has painted (PERF-1). The board is only all
-  // there, canvas menu included, when they have arrived.
-  await expect(page.getByTestId("toggle-sheets")).toBeEnabled();
-  // The revision tools arrive with them, and bring their entries of the canvas menu.
-  await expect(page.getByTestId("toggle-revisions")).toBeEnabled();
+  // The sheet and revision tools are fetched after the canvas has painted (PERF-1). The board is
+  // only all there, canvas menu included, when they have arrived: the PDF menu waits for both.
+  await expect(page.getByTestId("pdf-menu")).toBeEnabled();
   // And the board's title strip data is read a moment after that (TTL-2). From then on a new
   // sheet gets its strip in the same step, and the author is asked for at once (TTL-3).
   await expect(page.getByTestId("strip-ready")).toBeAttached();
@@ -219,6 +217,31 @@ export async function elementTypes(page: Page): Promise<string[]> {
 export async function openMainMenu(page: Page): Promise<void> {
   await press(page, page.getByTestId("main-menu-trigger"));
   await expect(page.getByTestId("dropdown-menu").first()).toBeVisible();
+}
+
+/** The drawing style the view group shows as chosen: "Clean" or "Hand-drawn" (CAN-2, UI-6). */
+export const styleShown = (page: Page): Locator =>
+  page.getByTestId("style-toggle").locator('[role="radio"][aria-checked="true"]');
+
+/** Chooses a drawing style in the view group: one press (CAN-2, UI-6). */
+export async function chooseStyle(page: Page, style: "clean" | "hand-drawn"): Promise<void> {
+  await press(page, page.getByTestId("style-toggle").locator(`[data-value="${style}"]`));
+  await expect(page.getByTestId("view-group")).toHaveAttribute("data-style", style);
+}
+
+/** Chooses an entry of the canvas menu by its id: `menu-<id>` (UI-8). */
+export async function chooseFromMainMenu(page: Page, id: string): Promise<void> {
+  await openMainMenu(page);
+  await press(page, page.getByTestId(`menu-${id}`));
+}
+
+/** Chooses an entry of the PDF menu at the top right (UI-6). */
+export async function chooseFromPdfMenu(
+  page: Page,
+  item: "download" | "issue" | "sheets" | "revisions",
+): Promise<void> {
+  await press(page, page.getByTestId("pdf-menu"));
+  await press(page, page.getByTestId(`menu-pdf-${item}`));
 }
 
 /**

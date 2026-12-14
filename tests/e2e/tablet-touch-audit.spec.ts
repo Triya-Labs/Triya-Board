@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { touchDrag } from "./annotations.ts";
-import { drawShape, openEditor, openMainMenu, waitForCanvas } from "./canvas.ts";
+import { chooseFromPdfMenu, drawShape, openEditor, openMainMenu, waitForCanvas } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
   createBoard,
@@ -140,6 +140,16 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     await openEditor(page);
     await waitForRevisions(page);
     await check.targets("board bar", page.getByTestId("board-bar"));
+    await check.targets("document island", page.getByTestId("document-island"));
+    await check.targets("PDF menu", page.getByTestId("pdf-menu"));
+    await press(page, page.getByTestId("pdf-menu"));
+    await check.targets("PDF menu items", page.getByTestId("pdf-menu-list"));
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pdf-menu-list")).toHaveCount(0);
+    await press(page, page.getByTestId("save-status"));
+    await check.targets("status popover", page.getByTestId("status-popover"));
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("status-popover")).toHaveCount(0);
 
     await openPaperChooser(page);
     await check.dialog("sheet placement", page.getByTestId("paper-dialog"));
@@ -150,7 +160,8 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
 
     const sheetList = await openSheetList(page);
     await check.targets("sheet list", sheetList);
-    await press(page, page.getByTestId("toggle-sheets"));
+    await chooseFromPdfMenu(page, "sheets");
+    await expect(sheetList).toHaveCount(0);
 
     await startIssue(page);
     await check.dialog("issue dialog", page.getByTestId("issue-dialog"));
@@ -207,7 +218,7 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     expect(check.problems).toEqual([]);
   });
 
-  test("upright, the board's bar is a row of its own below the canvas: the title can be read, nothing runs off or covers the drawing", async ({
+  test("upright, the document island is in a row of its own below the canvas: the title can be read, nothing runs off or covers the drawing", async ({
     page,
   }) => {
     await openEditor(page);
@@ -216,18 +227,22 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
       { width: 810, height: 1080 },
     ]) {
       await page.setViewportSize(window);
-      const bar = page.getByTestId("board-bar");
-      await expect(bar).toBeInViewport({ ratio: 1 });
+      const island = page.getByTestId("document-island");
+      await expect(island).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("pdf-menu")).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId("backup-status")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("view-group")).toBeInViewport({ ratio: 1 });
       const title = await page.getByTestId("board-title").boundingBox();
       expect(title?.width ?? 0).toBeGreaterThan(160);
       // Below the canvas, not over it: under Excalidraw's own bottom row (zoom, undo and help)
       // and under the canvas itself, so it covers nothing of the drawing.
-      const barBox = await bar.boundingBox();
-      const help = await page.locator(".help-icon").boundingBox();
-      const canvas = await page.getByTestId("board-canvas").boundingBox();
-      expect(barBox?.y ?? 0).toBeGreaterThanOrEqual((help?.y ?? 0) + (help?.height ?? 0));
-      expect(barBox?.y ?? 0).toBeGreaterThanOrEqual((canvas?.y ?? 0) + (canvas?.height ?? 0));
+      for (const row of [island, page.getByTestId("pdf-menu")]) {
+        const box = await row.boundingBox();
+        const help = await page.locator(".help-icon").boundingBox();
+        const canvas = await page.getByTestId("board-canvas").boundingBox();
+        expect(box?.y ?? 0).toBeGreaterThanOrEqual((help?.y ?? 0) + (help?.height ?? 0));
+        expect(box?.y ?? 0).toBeGreaterThanOrEqual((canvas?.y ?? 0) + (canvas?.height ?? 0));
+      }
     }
   });
 

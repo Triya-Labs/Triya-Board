@@ -41,7 +41,7 @@ import type { PrintRuntime } from "./printTools";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
 import type { MeasuredText } from "./textMeasurer";
 import { createTextMeasurer } from "./textMeasurer";
-import { nameMenuButton } from "./topRow";
+import { focusMenuButton, nameMenuButton } from "./topRow";
 import type { BinaryFiles } from "./types";
 
 /** Turns a stored draft into what Excalidraw's `initialData` expects. */
@@ -309,7 +309,10 @@ function CanvasMenuGroupItems({
           data-testid={`menu-${item.id}`}
           icon={<Icon name={item.icon} />}
           shortcut={item.shortcut}
-          onSelect={item.onSelect}
+          onSelect={() => {
+            focusMenuButton();
+            item.onSelect();
+          }}
         >
           {item.label}
         </MainMenu.Item>

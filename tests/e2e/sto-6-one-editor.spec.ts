@@ -3,7 +3,8 @@ import { boardPath, drawShape, elementTypes, openEditor, waitForCanvas } from ".
 import { expect, press, test } from "./fixtures.ts";
 
 const role = (page: Page) => page.getByTestId("editor");
-const banner = (page: Page) => page.getByTestId("read-only-banner");
+/** The document island's status while it says "Read-only", with "Take over editing here". */
+const banner = (page: Page) => page.locator('[data-testid="save-status"][data-state="read-only"]');
 
 test.describe("STO-6: a board has one editor at a time on a device", () => {
   test("a second window on the same board is read-only", async ({ page, context }) => {
@@ -20,7 +21,9 @@ test.describe("STO-6: a board has one editor at a time on a device", () => {
     await expect(second.getByTestId("take-over")).toHaveText("Take over editing here");
     // It shows the board, and nothing can be drawn on it: there are no drawing tools.
     await expect(second.locator('[data-testid="toolbar-rectangle"]')).toHaveCount(0);
-    await expect(second.getByTestId("style-toggle")).toBeDisabled();
+    for (const style of await second.getByTestId("style-toggle").getByRole("radio").all()) {
+      await expect(style).toBeDisabled();
+    }
     await expect(second.getByTestId("board-title")).toBeDisabled();
     await expect(second.getByTestId("save-status")).toHaveText("Read-only");
   });

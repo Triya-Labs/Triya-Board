@@ -1,0 +1,85 @@
+import { chooseFromPdfMenu, drawShape, openEditor } from "./canvas.ts";
+import { expect, press, test } from "./fixtures.ts";
+
+/*
+ * UI-6: the PDF menu at the top right, before Excalidraw's sidebar button, and the view group at
+ * the right of the bottom row, before Excalidraw's help.
+ */
+
+test.describe("UI-6: the PDF menu and the view group", () => {
+  test("the PDF menu sits before the sidebar button and does what today's actions do", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    const button = page.getByTestId("pdf-menu");
+    const pdf = await button.boundingBox();
+    const sidebar = await page.locator(".default-sidebar-trigger").boundingBox();
+    if (!pdf || !sidebar) throw new Error("Not on screen");
+    const upright = await page.evaluate(
+      () => window.matchMedia("(max-width: 900px) and (orientation: portrait)").matches,
+    );
+    if (!upright) {
+      expect(pdf.x + pdf.width).toBeLessThanOrEqual(sidebar.x);
+      expect(Math.abs(pdf.y - sidebar.y)).toBeLessThan(8);
+    }
+
+    await press(page, button);
+    const list = page.getByTestId("pdf-menu-list");
+    await expect(list.getByRole("menuitem")).toHaveText([
+      "Download draft PDF",
+      "Issue revision…",
+      "Sheets",
+      "Revisions",
+    ]);
+    await expect(list.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    // On a blank board without a sheet, each says what it needs, as the canvas menu's do.
+    await drawShape(page, "rectangle");
+    await chooseFromPdfMenu(page, "issue");
+    await expect(page.getByTestId("no-sheet-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await chooseFromPdfMenu(page, "download");
+    await expect(page.getByTestId("casual-export-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await chooseFromPdfMenu(page, "sheets");
+    await expect(page.getByTestId("sheet-panel")).toBeVisible();
+    await chooseFromPdfMenu(page, "revisions");
+    await expect(page.getByTestId("revision-panel")).toBeVisible();
+    await expect(page.getByTestId("sheet-panel")).toHaveCount(0);
+  });
+
+  test("the view group: style as Clean | Hand-drawn with its state named, then grid and snap", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    const group = page.getByTestId("view-group");
+    const help = await page.locator(".layer-ui__wrapper__footer-right").boundingBox();
+    const box = await group.boundingBox();
+    if (!help || !box) throw new Error("Not on screen");
+    // At the right of the bottom row, before help.
+    expect(box.x + box.width).toBeLessThanOrEqual(help.x);
+    expect(help.x - (box.x + box.width)).toBeLessThan(40);
+
+    const style = page.getByTestId("style-toggle");
+    await expect(style.getByRole("radiogroup")).toHaveAccessibleName("Style");
+    await expect(style.getByRole("radio")).toHaveText(["Clean", "Hand-drawn"]);
+    // Focus names the state: "Style · Clean".
+    await style.getByRole("radio", { name: "Clean" }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("tooltip")).toHaveText("Style · Clean");
+    // Arrow keys choose, as in any radio group.
+    await page.keyboard.press("ArrowRight");
+    await expect(group).toHaveAttribute("data-style", "hand-drawn");
+
+    await expect(group.getByRole("switch")).toHaveText(["Grid", "Snap"]);
+    await press(page, page.getByTestId("toggle-grid"));
+    await expect(page.getByTestId("toggle-grid")).toHaveAttribute("aria-checked", "true");
+    await expect
+      .poll(() => page.evaluate(() => window.__triyaCanvas?.getAppState().gridModeEnabled))
+      .toBe(true);
+  });
+});

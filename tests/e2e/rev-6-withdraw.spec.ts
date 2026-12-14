@@ -57,7 +57,7 @@ test.describe("REV-6: withdrawing the latest revision", () => {
 
     // The strip goes back to Rev A, and the board has changes since Rev A again.
     await expect.poll(async () => (await stripFields(page, sheet.id)).revision).toBe("A");
-    await expect(draftBanner(page)).toHaveText("Draft – changes since Rev A");
+    await expect(draftBanner(page)).toHaveText("Draft · since Rev A");
 
     // The label B is suggested again.
     await startIssue(page);

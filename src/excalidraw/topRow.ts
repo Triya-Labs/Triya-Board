@@ -61,3 +61,13 @@ export function nameMenuButton(container: ParentNode = document): void {
     button.setAttribute("aria-label", "Main menu");
   }
 }
+
+/**
+ * Puts the keyboard on the main menu's button. Excalidraw removes the menu, and the item that
+ * had the keyboard, once an item is chosen; a dialog that item opens then gives the keyboard
+ * back to the button that opened the menu (D-053).
+ */
+export function focusMenuButton(container: ParentNode = document): void {
+  const button = container.querySelector(".main-menu-trigger");
+  if (button instanceof HTMLElement) button.focus({ preventScroll: true });
+}

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { boardPath, dragPointer } from "./canvas.ts";
+import { boardPath, chooseFromMainMenu, chooseFromPdfMenu, dragPointer } from "./canvas.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import { skipAuthorPrompt } from "./strip.ts";
@@ -121,9 +121,9 @@ export async function offeredPaper(page: Page): Promise<string> {
   return ids.map((id) => id.replace(/^paper-(size|orientation)-/, "")).join(" ");
 }
 
-/** Opens the paper chooser for a new sheet, from the board bar. */
+/** Opens the paper chooser for a new sheet, from the canvas menu's Insert group. */
 export async function openPaperChooser(page: Page): Promise<void> {
-  await press(page, page.getByTestId("add-sheet"));
+  await chooseFromMainMenu(page, "add-sheet");
   await expect(paperDialog(page)).toBeVisible();
 }
 
@@ -155,10 +155,10 @@ export async function placeSheet(
   return placed;
 }
 
-/** Opens the sheet list from the board bar. */
+/** Opens the sheet list from the PDF menu. */
 export async function openSheetList(page: Page): Promise<Locator> {
   const panel = page.getByTestId("sheet-panel");
-  if ((await panel.count()) === 0) await press(page, page.getByTestId("toggle-sheets"));
+  if ((await panel.count()) === 0) await chooseFromPdfMenu(page, "sheets");
   await expect(panel).toBeVisible();
   return panel;
 }

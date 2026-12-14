@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { boardPath, drawShape, openEditor } from "./canvas.ts";
+import { boardPath, drawShape, openEditor, openMainMenu } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
   drawnTypes,
@@ -253,7 +253,9 @@ test.describe("SHT-4: the sheet list", () => {
     const second = await context.newPage();
     await openEditor(second, boardPath(page));
     await expect(second.getByTestId("editor")).toHaveAttribute("data-role", "viewer");
-    await expect(second.getByTestId("add-sheet")).toBeDisabled();
+    await openMainMenu(second);
+    await expect(second.getByTestId("menu-add-sheet")).toHaveCount(0);
+    await second.keyboard.press("Escape");
     await openSheetList(second);
     await expect.poll(() => sheetListRows(second)).toEqual(["1 A3 landscape", "2 A4 portrait"]);
     for (const control of ["sheet-add", "sheet-fit", "sheet-up", "sheet-down", "sheet-change"]) {

@@ -238,25 +238,31 @@ export function EditorTools({
     (details: Partial<BoardDetails>) => {
       onTitleEditDone();
       if (!storage || !board) return;
-      if (details.title === board.title && (details.number ?? board.number) === board.number) {
-        return;
-      }
+      // A number taken away arrives as null, which counts as a change.
+      const number = details.number === undefined ? board.number : details.number;
+      if (details.title === board.title && number === board.number) return;
       storage.boards.update(boardId, details).then(onBoardChange, (error: unknown) => {
         console.error("The board could not be renamed", error);
       });
     },
     [storage, board, boardId, onBoardChange, onTitleEditDone],
   );
-  const titleEditor =
-    titleEdit === "inline" && board ? (
-      <InlineEdit
-        value={board.title}
-        label="Board title"
-        testId="title-inline-edit"
-        onCommit={(name) => saveTitle({ title: name })}
-        onCancel={onTitleEditDone}
-      />
-    ) : null;
+  // Memoised: it goes to the editor through `onView`, and a new element there each time would
+  // render the editor again, and this again, without end.
+  const boardTitle = board?.title;
+  const titleEditor = useMemo(
+    () =>
+      titleEdit === "inline" && boardTitle !== undefined ? (
+        <InlineEdit
+          value={boardTitle}
+          label="Board title"
+          testId="title-inline-edit"
+          onCommit={(name) => saveTitle({ title: name })}
+          onCancel={onTitleEditDone}
+        />
+      ) : null,
+    [titleEdit, boardTitle, saveTitle, onTitleEditDone],
+  );
 
   const openInsertPdf = useCallback(() => {
     void import("@/pdf-insert").then(setInsertDialog, (error: unknown) =>
