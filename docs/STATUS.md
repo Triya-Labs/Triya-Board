@@ -39,7 +39,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | done | [#33](https://github.com/Triya-Labs/Triya-Board/pull/33) | 2026-12-14 |
 | 19 | [Home workspace](phases/phase-19-home-workspace.md) | done | [#38](https://github.com/Triya-Labs/Triya-Board/pull/38) | 2026-12-14 |
 | 20 | [Output and safety](phases/phase-20-output-and-safety.md) | not started | | |
-| 21 | [Explorer in the editor, quick open](phases/phase-21-explorer-in-editor.md) | done | [#PR](https://github.com/Triya-Labs/Triya-Board/pull/PR) | 2026-12-14 |
+| 21 | [Explorer in the editor, quick open](phases/phase-21-explorer-in-editor.md) | done | [#41](https://github.com/Triya-Labs/Triya-Board/pull/41) | 2026-12-14 |
 | 22 | [Consistency pass and 1.1 readiness](phases/phase-22-polish.md) | not started | | |
 
 ## Milestone gates
