@@ -26,13 +26,21 @@ async function watchStartUp(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.__themesSeen = [];
     window.__firstFrame = new Promise((resolve) => {
-      requestAnimationFrame(() =>
+      // A frame that comes while the parser is still in the head (WebKit can run one while
+      // `theme.js` loads) has no page to paint yet: the first frame with a body is the first
+      // one the person can see.
+      const look = () => {
+        if (!document.body) {
+          requestAnimationFrame(look);
+          return;
+        }
         resolve({
           theme: document.documentElement.dataset.theme ?? null,
-          background: getComputedStyle(document.body ?? document.documentElement).backgroundColor,
+          background: getComputedStyle(document.body).backgroundColor,
           shown: document.querySelector(".tb-skeleton i, .excalidraw canvas") !== null,
-        }),
-      );
+        });
+      };
+      requestAnimationFrame(look);
     });
     // The root element may not exist yet: watch the whole document for it.
     new MutationObserver(() => {
