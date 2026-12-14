@@ -72,7 +72,7 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | REV-6 | Withdraw latest only; to Trash 30 days; label freed | 5 | done | `tests/e2e/rev-6-withdraw.spec.ts`, `src/storage/revisionsRuntime.test.ts` ("withdrawing"), `src/core/revisions.test.ts` (`withdrawnRestoreProblem`) |
 | REV-7 | Old revisions open read-only; stored PDF exportable | 5 | done | `tests/e2e/rev-7-read-only.spec.ts` (cannot be edited; exported bytes equal the stored PDF), `src/features/revisions/controller.test.ts` ("byte for byte") |
 | REV-8 | Restore into this board; open as new board | 5 | done | `tests/e2e/rev-8-restore.spec.ts`, `src/storage/revisionsRuntime.test.ts` ("restoring an old revision") |
-| REV-9 | "Draft – changes since Rev X"; DRAFT mark on PDFs | 5 | done | `tests/e2e/rev-1-issue.spec.ts` (no banner after issue or reload, banner after a change, DRAFT text on every exported page), `src/pdf/document.test.ts` ("DRAFT"), `src/features/revisions/controller.test.ts` ("Export PDF") |
+| REV-9 | "Draft – changes since Rev X"; DRAFT mark on PDFs | 5 | done | `tests/e2e/rev-1-issue.spec.ts` (no banner after issue or reload, banner after a change, DRAFT text on every exported page), `src/pdf/document.test.ts` ("DRAFT"), `src/features/revisions/controller.test.ts` ("Export PDF"); an empty list of bound elements is not a change, and revisions hashed before that rule still match (D-046, `src/storage/revisionsRuntime.test.ts`, `src/core/draftContent.test.ts`) |
 | REV-10 | Moved board keeps labels and its own sequence | 5 | done | `tests/e2e/rev-3-labels.spec.ts` ("REV-10"), `src/core/revisions.test.ts`, `src/storage/revisionsRuntime.test.ts` ("a board that moves") |
 
 ## 4.8 PDF export

@@ -1,4 +1,9 @@
-import { canonicalDraftContent, extractSearchText, referencedFileIds } from "@/core/draftContent";
+import {
+  canonicalDraftContent,
+  extractSearchText,
+  legacyDraftContent,
+  referencedFileIds,
+} from "@/core/draftContent";
 import { sha256Hex } from "@/core/hash";
 import { NAME_MAX_LENGTH } from "@/core/limits";
 import type {
@@ -445,7 +450,9 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
         // Everything that needs time or hashing happens before the transaction starts, so the
         // transaction itself is nothing but reads and writes.
         const fileIds = referencedFileIds(input.elements);
-        const draftHash = await sha256Hex(canonicalDraftContent(input.elements));
+        const currentHash = await sha256Hex(canonicalDraftContent(input.elements));
+        const legacy = legacyDraftContent(input.elements);
+        const legacyHash = legacy === undefined ? undefined : await sha256Hex(legacy);
         const searchText = extractSearchText(input.elements);
         const time = now();
         const offered = new Map(
@@ -462,6 +469,7 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
         };
 
         const missingFileIds: string[] = [];
+        let draftHash = currentHash;
         await db.transaction("rw", db.boards, db.drafts, db.blobs, async () => {
           // A board in the Trash is saved too: the window that still has it open must not lose
           // what is drawn there, and the copy in the Trash is the one that would be restored.
@@ -480,6 +488,10 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           });
           if (missing.length > 0) await db.blobs.bulkAdd(missing);
 
+          // A revision issued before D-046 was hashed in the older form: a draft that is exactly
+          // that revision keeps its hash, so it does not count as changed.
+          draftHash =
+            legacyHash !== undefined && board.issuedHash === legacyHash ? legacyHash : currentHash;
           await db.drafts.put(draft);
           await db.boards.put({ ...board, searchText, draftHash, updatedAt: time });
         });

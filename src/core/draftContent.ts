@@ -39,16 +39,44 @@ function canonicalJson(value: unknown): string {
 }
 
 /**
- * The text the draft hash is computed over: the user's elements in z-order, without deleted and
- * generated ones and without noise fields. Two drafts with the same text look the same.
+ * Values Excalidraw writes interchangeably for the same thing. An element with nothing bound to
+ * it carries `boundElements: null` or `boundElements: []` depending on how it got there, so the
+ * empty list is read as `null` (DECISIONS D-046).
  */
-export function canonicalDraftContent(elements: readonly StoredElement[]): string {
-  const content = elements
+function withoutEquivalentForms(element: Record<string, unknown>): Record<string, unknown> {
+  const bound = element.boundElements;
+  return Array.isArray(bound) && bound.length === 0 ? { ...element, boundElements: null } : element;
+}
+
+function userContent(elements: readonly StoredElement[]): Record<string, unknown>[] {
+  return elements
     .filter((element) => element.isDeleted !== true && !isGenerated(element))
     .map((element) =>
       Object.fromEntries(Object.entries(element).filter(([key]) => !NOISE_FIELDS.has(key))),
     );
-  return canonicalJson(content);
+}
+
+/**
+ * The text the draft hash is computed over: the user's elements in z-order, without deleted and
+ * generated ones, without noise fields, and with equivalent values written one way. Two drafts
+ * with the same text look the same.
+ */
+export function canonicalDraftContent(elements: readonly StoredElement[]): string {
+  return canonicalJson(userContent(elements).map(withoutEquivalentForms));
+}
+
+/**
+ * The text the draft hash was computed over before D-046, when an empty `boundElements` list and
+ * `null` still counted as different. Revisions issued before then keep a `contentHash` of this
+ * form. `undefined` when it is the same text as `canonicalDraftContent`, which is the case for
+ * every drawing without an empty list.
+ */
+export function legacyDraftContent(elements: readonly StoredElement[]): string | undefined {
+  const content = userContent(elements);
+  const differs = content.some(
+    (element) => Array.isArray(element.boundElements) && element.boundElements.length === 0,
+  );
+  return differs ? canonicalJson(content) : undefined;
 }
 
 /** The text written on the canvas, lower-cased, for search (SRCH-1). */

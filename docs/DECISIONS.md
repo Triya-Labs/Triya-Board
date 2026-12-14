@@ -1209,6 +1209,30 @@ report; a workflow-level `paths` filter would leave them waiting forever.
   job). Caching Playwright's browsers was not added: Playwright advises against it, as restoring
   takes about as long as downloading, and the system packages are installed either way.
 
+### D-046 · 2026-12-14 · An empty list of bound elements is the same as none in the draft hash
+
+Found by the Phase 13 session: the "Draft – changes since Rev X" banner (REV-9) could show when
+nothing had changed. The only difference between the draft and the frozen revision was
+`boundElements: []` against `boundElements: null` on unchanged shapes. Excalidraw writes either
+for "nothing bound", depending on how the element got there, and the draft hash told them apart.
+It made `rev-6-withdraw.spec.ts` flaky on `webkit-ipad` under load (6 of 24 runs on `main`).
+
+- **`canonicalDraftContent` writes an empty `boundElements` as `null`**, so both forms hash the
+  same. Every hash computed from now on uses this form: drafts, new revisions, imports.
+- **Hashes already stored are not rewritten.** Revisions issued before this change keep a
+  `contentHash` of the older text, and issued revisions are not modified. Rehashing them on
+  start-up would mean reading every frozen scene and a stored-format step under §5.5 for what is
+  only a banner.
+- **Instead, a save accepts the older form.** When a drawing has an empty list,
+  `legacyDraftContent` gives the text as it was hashed before. If that hash equals the board's
+  `issuedHash`, the draft is exactly the issued revision and the save stores that hash as
+  `draftHash`, so the board does not count as changed. Otherwise the current hash is stored. The
+  extra hash is only computed when an empty list is present, which is rare.
+- What this leaves: a revision issued before this change can still show a false banner in the
+  case that caused the bug (the draft's list became `null` or `[]` after the issue), until the
+  next revision is issued. That is no worse than before, and it cannot lose data: the banner and
+  the DRAFT mark on a casual export are the only things the comparison drives.
+
 ### D-050 · 2026-12-14 · Control sizes follow the input (Q1)
 
 Shubham approved the plan's default for Q1: 36 px controls with a mouse, 40 px text fields, and

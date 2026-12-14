@@ -1,5 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it } from "vitest";
+import { legacyDraftContent } from "@/core/draftContent";
+import { sha256Hex } from "@/core/hash";
 import type { BoardRecord, StoredElement } from "@/core/model";
 import { nextLabel, schemeSettingsOf } from "@/core/revisions";
 import {
@@ -135,6 +137,64 @@ describe("issuing a revision (REV-1, REV-4)", () => {
       files: [],
     });
     expect(back.draftHash).toBe(issued.issuedHash);
+  });
+
+  it("does not count an empty list of bound elements against null as a change (REV-9, D-046)", async () => {
+    const { storage } = await open();
+    const board = await storage.boards.create();
+    const frozen = [{ ...rectangle("a"), boundElements: null }];
+    const { board: issued } = await storage.revisions.issue(toIssue(board, "A", frozen));
+
+    // Excalidraw writes [] or null for "nothing bound", whichever way the element got there.
+    const resaved = await storage.drafts.save({
+      boardId: board.id,
+      elements: [{ ...rectangle("a"), boundElements: [] }],
+      appState: {},
+      files: [],
+    });
+    expect(resaved.draftHash).toBe(issued.issuedHash);
+    expect((await storage.boards.get(board.id))?.draftHash).toBe(issued.issuedHash);
+  });
+
+  it("still matches a revision hashed before D-046 that a draft is exactly (REV-9)", async () => {
+    const { storage, db } = await open();
+    const board = await storage.boards.create();
+    const frozen = [{ ...rectangle("a"), boundElements: [] }];
+    const { revision } = await storage.revisions.issue(toIssue(board, "A", frozen));
+    // What an older version of the app stored: the hash of the text before D-046.
+    const legacy = legacyDraftContent(frozen);
+    expect(legacy).toBeDefined();
+    const oldHash = await sha256Hex(legacy ?? "");
+    expect(oldHash).not.toBe(revision.contentHash);
+    await db.revisions.put({ ...revision, contentHash: oldHash });
+    const stored = await db.boards.get(board.id);
+    if (!stored) throw new Error("board missing");
+    await db.boards.put({ ...stored, draftHash: oldHash, issuedHash: oldHash });
+
+    const same = await storage.drafts.save({
+      boardId: board.id,
+      elements: frozen,
+      appState: {},
+      files: [],
+    });
+    expect(same.draftHash).toBe(oldHash);
+    expect((await storage.boards.get(board.id))?.draftHash).toBe(oldHash);
+
+    const changed = await storage.drafts.save({
+      boardId: board.id,
+      elements: [...frozen, rectangle("b")],
+      appState: {},
+      files: [],
+    });
+    expect(changed.draftHash).not.toBe(oldHash);
+
+    const back = await storage.drafts.save({
+      boardId: board.id,
+      elements: frozen,
+      appState: {},
+      files: [],
+    });
+    expect(back.draftHash).toBe(oldHash);
   });
 
   it("numbers the revisions of a board in the order they are issued", async () => {
