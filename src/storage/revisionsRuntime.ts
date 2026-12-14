@@ -105,6 +105,17 @@ export function createRevisionsRepository(context: RevisionsContext): RevisionsR
   return {
     listByBoard: (boardId) => liveRevisionsOf(db, boardId),
 
+    async latestLabels() {
+      // Small rows: the frozen board and its PDF are blobs elsewhere, so this stays cheap.
+      const latest = new Map<string, RevisionRecord>();
+      await db.revisions.each((revision) => {
+        if (!isLive(revision)) return;
+        const current = latest.get(revision.boardId);
+        if (!current || current.seq < revision.seq) latest.set(revision.boardId, revision);
+      });
+      return new Map([...latest].map(([boardId, revision]) => [boardId, revision.label]));
+    },
+
     async get(id) {
       const revision = await db.revisions.get(id);
       return revision && isLive(revision) ? revision : undefined;

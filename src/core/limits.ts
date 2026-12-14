@@ -92,6 +92,16 @@ export const NUMBER_MAX_LENGTH = 40;
 /** The project tree indents this many levels; deeper folders stay at the last indent (ORG-1). */
 export const TREE_MAX_INDENT_LEVELS = 8;
 
+/** How many tree changes of this session Undo can take back (REDESIGN.md §6.3). */
+export const TREE_UNDO_STEPS = 20;
+
+/**
+ * The Explorer draws every row up to this many; a longer tree draws only the rows in view and
+ * this many around them (TREE-12).
+ */
+export const TREE_VIRTUAL_FROM_ROWS = 200;
+export const TREE_OVERSCAN_ROWS = 30;
+
 /** Search shows at most this many boards, and this much canvas text around a match (SRCH-1). */
 export const SEARCH_MAX_RESULTS = 100;
 export const SEARCH_SNIPPET_CHARS = 80;

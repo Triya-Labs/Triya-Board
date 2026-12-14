@@ -90,7 +90,7 @@ why, and it must not make network requests.
 │  ├─ pdf-insert/                  PDF page rendering and insert dialog
 │  ├─ format/                      open format reader/writer, zip, import
 │  ├─ mirror/                      folder mirror
-│  ├─ features/                    one folder per screen or feature (home, projects, board, sheets,
+│  ├─ features/                    one folder per screen or feature (home, explorer, board, sheets,
 │  │                               revisions, search, trash, library, backup, settings)
 │  └─ ui/                          shared components, tokens, icons
 ├─ tests/
@@ -618,6 +618,26 @@ days, checked at start-up and daily. Permanent deletion happens only through "Em
 expiry, removes only records that are in the Trash at that moment, and is followed by blob
 garbage collection in the same transaction. An entry of a kind the running version does not know
 is listed and otherwise left alone. Details: D-024.
+
+### 7.6 The Explorer (TREE-1 … TREE-15)
+
+The folder tree on Home (REDESIGN.md §6), in `src/features/explorer/`; Phase 21 puts it in the
+editor too. It replaced `features/projects` (D-065).
+
+- **Pure first.** `core/tree.ts` builds the rows (order, filter, counts, latest change) and the
+  move destinations; `core/explorer/` holds item keys, the selection, the keyboard reducer and
+  the move and trash plans. The component turns their results into state and storage calls.
+- **One transaction per action.** `organise.move` / `putBack` and `trash.trashMany` /
+  `restoreMany` re-read and re-plan inside one read-write transaction and refuse with a typed
+  error (D-066). Folder names are unique per place, without regard to case, checked in storage
+  too (D-067). All go through `trackChanges`, so the backup status, the folder mirror and other
+  windows follow.
+- **Undo** keeps the session's last 20 inverses in memory; undoing a creation moves it to the
+  Trash.
+- **Live** (TREE-11): `useLibrary` re-reads on the `triya-changes` channel and on becoming
+  visible, once per frame at most; folds, focus and selection are kept by id.
+- **Scale** (TREE-12): rows are drawn in a window from 200 rows on; the keyboard's row is kept
+  by key, so it survives rows being unmounted.
 
 ## 8. PDF output (OUT-1 … OUT-5)
 

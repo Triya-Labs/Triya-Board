@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardRecord, FolderRecord, ProjectRecord } from "@/core/model";
 import type { Storage } from "@/storage";
-import { openStorage, rememberLaunch } from "@/storage";
+import { onStoredChange, openStorage, rememberLaunch } from "@/storage";
 import { startup } from "@/ui/startupSignal";
 import { BOARDS_CHANGED_EVENT } from "./openFiles";
 
@@ -15,6 +15,8 @@ export interface Library {
   /** Boards, most recently opened first. */
   readonly recent: readonly BoardRecord[];
   readonly trashCount: number;
+  /** The label of each board's latest revision, by board id (TREE-1). */
+  readonly latestLabels: ReadonlyMap<string, string>;
 }
 
 export type LibraryState =
@@ -23,13 +25,14 @@ export type LibraryState =
   | { readonly status: "ready"; readonly library: Library };
 
 async function read(storage: Storage): Promise<Library> {
-  const [projects, folders, recent, trashCount] = await Promise.all([
+  const [projects, folders, recent, trashCount, latestLabels] = await Promise.all([
     storage.projects.list(),
     storage.folders.listAll(),
     storage.boards.listRecent(),
     storage.trash.count(),
+    storage.revisions.latestLabels(),
   ]);
-  return { storage, projects, folders, boards: recent, recent, trashCount };
+  return { storage, projects, folders, boards: recent, recent, trashCount, latestLabels };
 }
 
 export interface UseLibrary {
@@ -39,6 +42,8 @@ export interface UseLibrary {
   /** The projects and folders folded shut in the tree. */
   readonly collapsed: ReadonlySet<string>;
   readonly toggleCollapsed: (id: string) => void;
+  /** Folds exactly these projects and folders shut, and remembers it. */
+  readonly setCollapsed: (next: ReadonlySet<string>) => void;
 }
 
 /**
@@ -94,29 +99,55 @@ export function useLibrary(onFirstBoard: (boardId: string) => void): UseLibrary 
     };
   }, [reload]);
 
-  // Another window, or a file dropped onto the app, may have changed things.
+  // Another window, or a file dropped onto the app, may have changed things. A change stored
+  // in another window is announced on the `triya-changes` channel, and the tree follows it
+  // while it is visible (TREE-11); a hidden one reads everything when it is shown again.
   useEffect(() => {
+    let frame = 0;
     const refresh = () => {
-      if (document.visibilityState === "visible" && latest.current > 0) void reload();
+      if (document.visibilityState !== "visible" || latest.current === 0 || frame !== 0) return;
+      // Several changes in a row are read once.
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        void reload();
+      });
     };
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener(BOARDS_CHANGED_EVENT, refresh);
+    const stopListening = onStoredChange(refresh);
     return () => {
+      cancelAnimationFrame(frame);
+      stopListening();
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener(BOARDS_CHANGED_EVENT, refresh);
     };
   }, [reload]);
 
-  const toggleCollapsed = useCallback((id: string) => {
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      openStorage()
-        .then((storage) => storage.settings.set("collapsedTreeNodes", [...next]))
-        .catch((error: unknown) => console.error("The tree's state could not be kept", error));
-      return next;
-    });
+  const remember = useCallback((next: ReadonlySet<string>) => {
+    openStorage()
+      .then((storage) => storage.settings.set("collapsedTreeNodes", [...next]))
+      .catch((error: unknown) => console.error("The tree's state could not be kept", error));
   }, []);
 
-  return { state, reload, collapsed, toggleCollapsed };
+  const toggleCollapsed = useCallback(
+    (id: string) => {
+      setCollapsed((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        remember(next);
+        return next;
+      });
+    },
+    [remember],
+  );
+
+  const setFolded = useCallback(
+    (next: ReadonlySet<string>) => {
+      setCollapsed(next);
+      remember(next);
+    },
+    [remember],
+  );
+
+  return { state, reload, collapsed, toggleCollapsed, setCollapsed: setFolded };
 }

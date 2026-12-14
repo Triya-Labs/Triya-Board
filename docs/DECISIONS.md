@@ -1310,6 +1310,76 @@ no frame is a blank page (UI-20).
   the bench page, the PERF-1 baseline, is byte for byte what it was; the app's production build
   has no gallery (`ui-gallery.spec.ts` checks `dist`).
 
+### D-065 · 2026-12-14 · The Explorer replaces the project tree and its action sheets (TREE-1 … TREE-8)
+
+- `src/features/projects/` is retired. Its project dialog moved to `src/features/explorer/`; the
+  tree, the action sheet and the name dialog are gone. Home shows `<Explorer>` where the tree
+  was; Home's layout stays Phase 19's.
+- The logic is pure and lives beside `core/tree.ts`: `core/explorer/items.ts` (item keys
+  `kind:id`), `selection.ts` (single, toggle, range, siblings; pruned by id after a refresh),
+  `keyboard.ts` (the WAI-ARIA tree pattern as a reducer from a key press to one command, plus
+  type-ahead that resets after 700 ms) and `plan.ts` (move and trash plans). The component only
+  turns commands into state and storage calls.
+- One row has the keyboard (roving `tabindex`), kept by key, not by element, because rows are
+  virtualised from 200 rows on (`TREE_VIRTUAL_FROM_ROWS`, 30 rows of overscan), measured against
+  the window's scroll. A new item's field is a row of its own under its parent.
+- The row menu is the kit Menu, opened by right-click, Shift+F10 or the context-menu key, the
+  "…" button, and a long-press by finger or pencil (the kit's `LongPress`). Select mode (a
+  toolbar button) gives touch the same multi-select as Ctrl- and Shift-click; the selection bar
+  offers Move to…, Move to Trash and, for one item, Export.
+- Test ids that kept their meaning were kept (`tree-project`, `tree-folder`, `tree-board`,
+  `data-id`, `data-name`, `data-depth`, `tree-toggle`, `tree-link`, `tree-actions`, the dialogs'
+  ids). Menu items are `menu-<action>` in `tree-menu`.
+
+### D-066 · 2026-12-14 · Many items move or go to the Trash in one transaction; Undo is an inverse
+
+- Storage gains `organise.move(items, to)` and `organise.putBack(places)`, and
+  `trash.trashMany(items)` and `trash.restoreMany(entryIds)`, each one read-write transaction
+  that re-reads the items and the destination and runs the same pure plan again on that fresh
+  data. A refusal is a typed error (`ItemNotFoundError`, `BoardNotFoundError`,
+  `InvalidMoveError`, `NameTakenError`) and writes nothing. All four go through `trackChanges`.
+- A folder selected with something inside it moves once, carrying its contents; a project can be
+  a destination but is never moved. The result lists the board numbers already used in the
+  destination project, which the toast names (ORG-3: a warning, never a block).
+- Undo is the inverse, not a snapshot: a move is undone by `putBack` with the exact previous
+  places, a delete by restoring the Trash entries it made (newest first), a rename by renaming
+  back. Undoing something new (a folder, a project, a duplicate) moves it to the Trash, because
+  nothing is destroyed outside the Trash. The last `TREE_UNDO_STEPS` (20) changes of the session
+  are kept, in memory only; Ctrl+Z in the tree and each toast's Undo take the newest.
+- One Explorer toast is shown at a time: a newer change replaces it, and it goes when the
+  Explorer does, so toasts do not pile up over the tree.
+
+### D-067 · 2026-12-14 · Two folders in one place cannot share a name; boards can
+
+A second live folder with the same name (trimmed, any case) in the same project or folder is
+refused, as a file system would refuse it: by the inline field before anything is written, and
+by storage inside the transaction (`NameTakenError`) for create, rename and moves, so another
+window cannot slip one in. Duplicates that already exist stay as they are; nothing is renamed or
+migrated, so the stored format is unchanged. Board titles may repeat, since boards are told apart
+by their numbers.
+
+### D-068 · 2026-12-14 · A new board is named in place and takes the next free number
+
+A new board's title is typed in place in the tree, beside the number it will get (the project's
+next free number, DOC-2) and where it goes ("SK-001 is the next free number · in Sketches"). The
+board opens once it is named. Another number is set afterwards in "Title and number…", which
+still warns about a number in use (DOC-3); the old dialog that asked for both up front is gone.
+Each project row has its own "New board" button. **Duplicate** (TREE-13, Q4) copies the draft and
+its pictures into a new board beside the original, titled "… (copy)", with the next free number
+when the original had a number, and no revisions, in one transaction.
+
+### D-069 · 2026-12-14 · Order, filter, chips and the live tree need no format change
+
+- The order (name, number, last changed) is the settings key `explorerSort`; an unknown value
+  reads as name order. Unfiled stays first under every order and folders come before boards.
+- The filter matches names without regard to case, keeps the path to each match open and shows
+  everything inside a matching project or folder.
+- Revision chips (`Rev B`, `Draft · since Rev B`) come from `revisions.latestLabels()`, one pass
+  over the revisions table when the library is read.
+- The tree follows changes from another window (TREE-11; closes the Phase 2 known issue): the
+  library re-reads on the `triya-changes` channel and when the page becomes visible again,
+  coalesced to one read per frame. Folds, focus and selection are kept by id.
+
 ### D-075 · 2026-12-14 · Board thumbnails are raster pictures in a cache table of their own (UI-19)
 
 Phase 18, with Shubham's Q6 default: thumbnails are kept on the device only.
@@ -1362,4 +1432,3 @@ Phase 18, with Shubham's Q6 default: thumbnails are kept on the device only.
   mode through `--tb-picture-filter`, Excalidraw's own `invert(93%) hue-rotate(180deg)`, so one
   light picture serves both themes. A picture made in another window replaces the shown one at
   once (a `BroadcastChannel`, `triya-thumbnails`, that carries only a board id).
-

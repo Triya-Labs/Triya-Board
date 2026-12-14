@@ -94,22 +94,36 @@ test.describe("HOME-1: the home shows recent boards, the project tree and Quick 
       await expectTouchTarget(page, id);
     }
 
-    // The actions of a row, and the dialogs they lead to.
-    await press(page, treeRow(page, "folder", "Area 1").getByTestId("tree-actions"));
-    for (const id of ["action-new-board", "action-rename", "action-move", "action-delete"]) {
+    for (const id of [
+      "tree-new-board",
+      "explorer-new-folder",
+      "explorer-new-board",
+      "explorer-collapse-all",
+      "explorer-sort",
+      "explorer-filter",
+      "explorer-select",
+    ]) {
       await expectTouchTarget(page, id);
     }
-    await expectTouchTarget(page, "action-close");
-    await press(page, page.getByTestId("action-move"));
-    for (const id of ["move-destination", "move-confirm"]) await expectTouchTarget(page, id);
+
+    // The menu of a row, and the dialogs and fields it leads to.
+    await press(page, treeRow(page, "folder", "Area 1").getByTestId("tree-actions"));
+    for (const id of ["menu-new-board", "menu-rename", "menu-move", "menu-delete"]) {
+      await expectTouchTarget(page, id);
+    }
+    await press(page, page.getByTestId("menu-move"));
+    for (const id of ["move-destination", "move-confirm", "move-new-folder"]) {
+      await expectTouchTarget(page, id);
+    }
     await press(page, page.getByTestId("move-dialog").getByRole("button", { name: "Cancel" }));
 
     await press(page, treeRow(page, "folder", "Area 1").getByTestId("tree-actions"));
-    await press(page, page.getByTestId("action-new-board"));
-    for (const id of ["rename-input", "number-input", "rename-save"]) {
+    await press(page, page.getByTestId("menu-new-board"));
+    for (const id of ["inline-edit-input", "inline-edit-keep", "inline-edit-cancel"]) {
       await expectTouchTarget(page, id);
     }
-    await press(page, page.getByTestId("rename-dialog").getByRole("button", { name: "Cancel" }));
+    await press(page, page.getByTestId("inline-edit-cancel"));
+    await expect(page.getByTestId("tree-new")).toHaveCount(0);
 
     await press(page, page.getByTestId("new-project"));
     for (const id of [

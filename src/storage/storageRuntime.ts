@@ -4,6 +4,7 @@ import {
   legacyDraftContent,
   referencedFileIds,
 } from "@/core/draftContent";
+import { planMove } from "@/core/explorer/plan";
 import { sha256Hex } from "@/core/hash";
 import { NAME_MAX_LENGTH } from "@/core/limits";
 import type {
@@ -16,11 +17,11 @@ import type {
   StoredFile,
 } from "@/core/model";
 import { DEFAULT_BOARD_TITLE, UNFILED_PROJECT_ID } from "@/core/model";
-import { normaliseNumber } from "@/core/numbering";
+import { normaliseNumber, numberClashes, suggestNextNumber } from "@/core/numbering";
 import { DEFAULT_REVISION_SCHEME, isRevisionScheme, parseCustomLabels } from "@/core/revisions";
 import { DEFAULT_STRIP_VARIANT, isStripVariant } from "@/core/strip";
 import { DEFAULT_STYLE_MODE, isStyleMode, styleAppState } from "@/core/style";
-import { folderSubtree } from "@/core/tree";
+import { folderSubtree, sameFolderName } from "@/core/tree";
 import { createBackupRuntime } from "./backupRuntime";
 import { blobRecord, storedFile } from "./blobRecords";
 import { trackChanges } from "./changeTracking";
@@ -29,6 +30,7 @@ import {
   BuiltInProjectError,
   InvalidMoveError,
   ItemNotFoundError,
+  NameTakenError,
 } from "./errors";
 import type { TriyaDatabase } from "./generations";
 import { CURRENT_GENERATION, GENERATIONS, openCurrentDatabase } from "./generations";
@@ -42,6 +44,8 @@ import { createTrashEntryWriter, createTrashRepository } from "./trashRuntime";
 import type {
   BoardChanges,
   DraftToSave,
+  ItemPlace,
+  MoveResult,
   NewBoard,
   NewFolder,
   NewProject,
@@ -189,6 +193,56 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
     return board && board.trashedAt === null ? board : undefined;
   };
 
+  /**
+   * Refuses a folder name another live folder in the same place has (REDESIGN.md §6.3). Must run
+   * inside a transaction over folders.
+   */
+  const assertFolderNameFree = async (
+    place: Place,
+    name: string,
+    exceptId?: string,
+  ): Promise<void> => {
+    const siblings = await db.folders.where("projectId").equals(place.projectId).toArray();
+    const taken = siblings.some(
+      (folder) =>
+        folder.id !== exceptId &&
+        folder.trashedAt === null &&
+        folder.parentId === place.folderId &&
+        sameFolderName(folder.name, name),
+    );
+    if (taken) throw new NameTakenError(name);
+  };
+
+  /**
+   * Puts a folder into a place, and everything below it into the folder's new project. What is
+   * below goes by the parent links, whether in the Trash or not: what is restored later must find
+   * itself in the project its folder is in by then. Must run inside a transaction over folders
+   * and boards; the place is checked already.
+   */
+  const placeFolder = async (folder: FolderRecord, place: Place, time: number) => {
+    const everyFolder = await db.folders.toArray();
+    const inside = folderSubtree(everyFolder, [], folder.id).folderIds;
+    if (place.folderId !== null && inside.includes(place.folderId)) {
+      throw new InvalidMoveError("A folder cannot be moved into itself");
+    }
+    if (place.projectId !== folder.projectId || place.folderId !== folder.parentId) {
+      await assertFolderNameFree(place, folder.name, folder.id);
+    }
+    const moved: FolderRecord = {
+      ...folder,
+      projectId: place.projectId,
+      parentId: place.folderId,
+      updatedAt: time,
+    };
+    await db.folders.put(moved);
+    if (place.projectId !== folder.projectId) {
+      const below = inside.filter((folderId) => folderId !== folder.id);
+      await db.folders.where("id").anyOf(below).modify({ projectId: place.projectId });
+      await db.boards.where("folderId").anyOf(inside).modify({ projectId: place.projectId });
+    }
+    return moved;
+  };
+
   const backup = createBackupRuntime({ db, now });
 
   const storage: Storage = {
@@ -267,12 +321,14 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
             projectId: input.projectId,
             folderId: input.parentId ?? null,
           });
+          const name = normaliseName(input.name, DEFAULT_FOLDER_NAME);
+          await assertFolderNameFree(place, name);
           const time = now();
           const folder: FolderRecord = {
             id: newId(),
             projectId: place.projectId,
             parentId: place.folderId,
-            name: normaliseName(input.name, DEFAULT_FOLDER_NAME),
+            name,
             // Kept for a later "reorder by hand"; until then the tree orders folders by name.
             sortKey: String(time).padStart(15, "0"),
             createdAt: time,
@@ -298,11 +354,13 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
       async rename(id, name) {
         return db.transaction("rw", db.folders, async () => {
           const folder = await liveFolder(id);
-          const renamed: FolderRecord = {
-            ...folder,
-            name: normaliseName(name, DEFAULT_FOLDER_NAME),
-            updatedAt: now(),
-          };
+          const wanted = normaliseName(name, DEFAULT_FOLDER_NAME);
+          await assertFolderNameFree(
+            { projectId: folder.projectId, folderId: folder.parentId },
+            wanted,
+            folder.id,
+          );
+          const renamed: FolderRecord = { ...folder, name: wanted, updatedAt: now() };
           await db.folders.put(renamed);
           return renamed;
         });
@@ -311,27 +369,7 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
         return db.transaction("rw", db.projects, db.folders, db.boards, async () => {
           const folder = await liveFolder(id);
           const place = await livePlace(to);
-          // Everything below the folder by its parent links, whether in the Trash or not: what
-          // is restored later must find itself in the project its folder is in by then.
-          const everyFolder = await db.folders.toArray();
-          const inside = folderSubtree(everyFolder, [], id).folderIds;
-          if (place.folderId !== null && inside.includes(place.folderId)) {
-            throw new InvalidMoveError("A folder cannot be moved into itself");
-          }
-          const time = now();
-          const moved: FolderRecord = {
-            ...folder,
-            projectId: place.projectId,
-            parentId: place.folderId,
-            updatedAt: time,
-          };
-          await db.folders.put(moved);
-          if (place.projectId !== folder.projectId) {
-            const below = inside.filter((folderId) => folderId !== id);
-            await db.folders.where("id").anyOf(below).modify({ projectId: place.projectId });
-            await db.boards.where("folderId").anyOf(inside).modify({ projectId: place.projectId });
-          }
-          return moved;
+          return placeFolder(folder, place, now());
         });
       },
     },
@@ -400,6 +438,45 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           };
           await db.boards.put(moved);
           return moved;
+        });
+      },
+      async duplicate(id) {
+        const tables = [db.projects, db.folders, db.boards, db.drafts, db.settings];
+        return db.transaction("rw", tables, async () => {
+          const board = await liveBoard(id);
+          if (!board) throw new BoardNotFoundError(id);
+          const draft = await db.drafts.get(id);
+          let number: string | null = null;
+          if (board.number !== null) {
+            const project = await db.projects.get(board.projectId);
+            const used = await db.boards.where("projectId").equals(board.projectId).toArray();
+            number = suggestNextNumber(
+              project?.numberPrefix ?? "",
+              used.flatMap((other) => (other.number === null ? [] : [other.number])),
+            );
+          }
+          const suffix = " (copy)";
+          const copy = await insertBoard(
+            {
+              projectId: board.projectId,
+              folderId: board.folderId,
+              title: `${board.title.slice(0, NAME_MAX_LENGTH - suffix.length)}${suffix}`,
+              number,
+            },
+            newId(),
+            {
+              elements: draft?.elements ?? [],
+              appState: draft?.appState ?? {},
+              fileIds: draft?.fileIds ?? [],
+              draftHash: board.draftHash,
+              searchText: board.searchText,
+            },
+          );
+          // The pictures are stored once, by their content: the copy's draft refers to the same
+          // ones, which keeps them for as long as either board does.
+          const withStrip: BoardRecord = { ...copy, stripVariant: board.stripVariant };
+          await db.boards.put(withStrip);
+          return withStrip;
         });
       },
       async numbersInProject(projectId) {
@@ -556,6 +633,120 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
     library: createLibraryRepository({ db, now, newId }),
 
     thumbnails: createThumbnailsRepository({ db, now }),
+    organise: {
+      async move(items, to) {
+        return db.transaction(
+          "rw",
+          db.projects,
+          db.folders,
+          db.boards,
+          async (): Promise<MoveResult> => {
+            // Checked again here, against the data as it is now (REDESIGN.md §6.3).
+            const place = await livePlace(to);
+            if (items.some((item) => item.kind === "project")) {
+              throw new InvalidMoveError("A project cannot be moved");
+            }
+            for (const item of items) {
+              if (item.kind === "board" && !(await liveBoard(item.id))) {
+                throw new BoardNotFoundError(item.id);
+              }
+              if (item.kind === "folder") await liveFolder(item.id);
+            }
+            const isLive = (record: { readonly trashedAt: number | null }) =>
+              record.trashedAt === null;
+            const projects = (await db.projects.toArray()).filter(isLive);
+            const folders = (await db.folders.toArray()).filter(isLive);
+            const boards = (await db.boards.toArray()).filter(isLive);
+            const plan = planMove({ projects, folders, boards }, items, place);
+            if (!plan.ok) {
+              if (plan.code === "name-taken") throw new NameTakenError(plan.name ?? "");
+              throw new InvalidMoveError(plan.reason);
+            }
+
+            const time = now();
+            const previous: ItemPlace[] = [];
+            const movedBoardIds = new Set<string>();
+            const boardById = new Map(boards.map((board) => [board.id, board]));
+            const folderById = new Map(folders.map((folder) => [folder.id, folder]));
+            for (const folderId of plan.folderIds) {
+              const folder = folderById.get(folderId);
+              if (!folder) continue;
+              previous.push({
+                kind: "folder",
+                id: folder.id,
+                projectId: folder.projectId,
+                folderId: folder.parentId,
+              });
+              await placeFolder(folder, place, time);
+              if (folder.projectId !== place.projectId) {
+                for (const id of folderSubtree(folders, boards, folder.id).boardIds) {
+                  movedBoardIds.add(id);
+                }
+              }
+            }
+            for (const boardId of plan.boardIds) {
+              const board = boardById.get(boardId);
+              if (!board) continue;
+              previous.push({
+                kind: "board",
+                id: board.id,
+                projectId: board.projectId,
+                folderId: board.folderId,
+              });
+              await db.boards.put({
+                ...board,
+                projectId: place.projectId,
+                folderId: place.folderId,
+                updatedAt: time,
+              });
+              if (board.projectId !== place.projectId) movedBoardIds.add(board.id);
+            }
+
+            // A number that is taken in the project the boards went to warns (ORG-3, DOC-3).
+            const clashingNumbers: string[] = [];
+            if (movedBoardIds.size > 0) {
+              const there = await db.boards.where("projectId").equals(place.projectId).toArray();
+              const used = there
+                .filter((board) => !movedBoardIds.has(board.id) && board.number !== null)
+                .map((board) => ({
+                  boardId: board.id,
+                  number: board.number ?? "",
+                  title: board.title,
+                  trashed: board.trashedAt !== null,
+                }));
+              for (const id of movedBoardIds) {
+                const number = boardById.get(id)?.number ?? null;
+                if (numberClashes(number, used).length > 0 && number !== null) {
+                  clashingNumbers.push(number);
+                }
+              }
+            }
+            return { previous, clashingNumbers };
+          },
+        );
+      },
+
+      async putBack(places) {
+        await db.transaction("rw", db.projects, db.folders, db.boards, async () => {
+          const time = now();
+          for (const item of places) {
+            const place = await livePlace(item);
+            if (item.kind === "folder") {
+              await placeFolder(await liveFolder(item.id), place, time);
+            } else {
+              const board = await liveBoard(item.id);
+              if (!board) throw new BoardNotFoundError(item.id);
+              await db.boards.put({
+                ...board,
+                projectId: place.projectId,
+                folderId: place.folderId,
+                updatedAt: time,
+              });
+            }
+          }
+        });
+      },
+    },
 
     close() {
       db.close();

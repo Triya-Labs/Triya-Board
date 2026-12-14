@@ -1,0 +1,292 @@
+/* The Explorer (REDESIGN.md §6): an IDE-style tree on the kit's tokens. */
+.tb-explorer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-2);
+  min-width: 0;
+}
+
+.tb-explorer__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tb-space-2);
+}
+
+.tb-explorer__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tb-space-1);
+}
+
+.tb-explorer__filter {
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-2);
+  padding-left: var(--tb-space-2);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-sm);
+  color: var(--tb-text-muted);
+}
+
+.tb-explorer__filter-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tb-field-h);
+  border: 0;
+  background: transparent;
+  color: var(--tb-text);
+  font: inherit;
+}
+
+.tb-explorer__filter-input:focus-visible {
+  outline: none;
+}
+
+.tb-explorer__filter:focus-within {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-explorer__selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tb-space-2);
+  padding: var(--tb-space-2);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
+}
+
+.tb-explorer__selection-count {
+  margin-right: auto;
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-explorer__tree {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.tb-explorer__row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tb-space-1);
+  box-sizing: border-box;
+  min-height: var(--tb-control-h);
+  border-radius: var(--tb-radius-sm);
+  color: var(--tb-text);
+  /* A long press opens the row menu: no text selection or callout on iPad (Phase 16 pitfall). */
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-explorer__row--project {
+  margin-top: var(--tb-space-1);
+}
+
+.tb-explorer__row--project:first-child {
+  margin-top: 0;
+}
+
+.tb-explorer__row--new,
+.tb-explorer__row--new * {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: auto;
+}
+
+.tb-explorer__row:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: calc(-1 * var(--tb-focus-width));
+}
+
+.tb-explorer__row[data-selected] {
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
+}
+
+.tb-explorer__row[data-cut] {
+  opacity: 0.55;
+}
+
+@media (hover: hover) {
+  .tb-explorer__row:not([data-selected]):hover {
+    background: var(--tb-surface-hover);
+  }
+}
+
+.tb-explorer__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--tb-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--tb-control-h);
+  padding: 0 var(--tb-space-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: inherit;
+}
+
+.tb-explorer__main svg {
+  flex: none;
+  color: var(--tb-text-muted);
+}
+
+.tb-explorer__chevron {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  transition: transform var(--tb-motion-fast);
+}
+
+.tb-explorer__chevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.tb-explorer__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-explorer__row--project .tb-explorer__name {
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-explorer__number {
+  margin-right: var(--tb-space-2);
+  color: var(--tb-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-explorer__badge {
+  flex: none;
+  padding: 0 var(--tb-space-2);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-round);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+}
+
+.tb-explorer__count {
+  flex: none;
+  margin-left: auto;
+  padding-right: var(--tb-space-1);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-explorer__hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-explorer__check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin-left: var(--tb-space-1);
+  border: 1.5px solid var(--tb-border-strong);
+  border-radius: var(--tb-radius-xs);
+}
+
+.tb-explorer__check[data-checked="true"] {
+  border-color: var(--tb-accent);
+  background: var(--tb-accent);
+  color: var(--tb-on-accent);
+}
+
+.tb-explorer__check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tb-explorer__actions,
+.tb-explorer__new-board {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tb-space-1);
+  box-sizing: border-box;
+  min-width: var(--tb-control-h);
+  min-height: var(--tb-control-h);
+  padding: 0 var(--tb-space-1);
+  border: 0;
+  border-radius: var(--tb-radius-sm);
+  background: transparent;
+  color: var(--tb-text-muted);
+  font: inherit;
+  font-size: var(--tb-text-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .tb-explorer__actions:hover,
+  .tb-explorer__new-board:hover {
+    background: var(--tb-surface-mid);
+    color: var(--tb-text);
+  }
+}
+
+.tb-explorer__actions:focus-visible,
+.tb-explorer__new-board:focus-visible,
+.tb-explorer__main:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: calc(-1 * var(--tb-focus-width));
+}
+
+.tb-explorer__row .tb-inline-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tb-explorer__row .tb-inline-edit__input {
+  flex: 1 1 12em;
+}
+
+.tb-explorer__empty {
+  margin: 0;
+  padding: var(--tb-space-3);
+  color: var(--tb-text-muted);
+}
+
+/* States of a row, over the parts above. */
+.tb-explorer__row[data-current] .tb-explorer__name {
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-explorer__row[data-selected] .tb-explorer__main svg {
+  color: inherit;
+}
+
+.tb-explorer__row[data-selected] .tb-explorer__number {
+  color: inherit;
+}
