@@ -14,9 +14,11 @@ export {
   BuiltInProjectError,
   InvalidMoveError,
   ItemNotFoundError,
+  NameTakenError,
   StorageUpgradeError,
   UnsupportedTrashKindError,
 } from "./errors";
+export { onStoredChange } from "./changeSignal";
 export { hasLaunchedBefore, rememberLaunch } from "./launchHint";
 export { requestPersistentStorage } from "./persist";
 export {

@@ -254,7 +254,7 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
     return { projectId: board.projectId, parentId: board.folderId, movedToUnfiled: false };
   };
 
-  return {
+  const repository: TrashRepository = {
     async list() {
       const entries = await db.trash.toArray();
       return entries.sort((a, b) => b.trashedAt - a.trashedAt);
@@ -426,7 +426,38 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
       const time = now();
       return purge((entries) => entries.filter((entry) => entry.expiresAt <= time), false);
     },
+
+    async trashMany(items) {
+      // Each deletion runs inside this one transaction: a failure in any of them undoes all.
+      return db.transaction("rw", db.projects, db.folders, db.boards, db.trash, async () => {
+        const entries: TrashRecord[] = [];
+        for (const item of items) {
+          if (item.kind === "board") entries.push(await repository.trashBoard(item.id));
+          else if (item.kind === "folder") entries.push(await repository.trashFolder(item.id));
+          else entries.push(await repository.trashProject(item.id));
+        }
+        return entries;
+      });
+    },
+
+    async restoreMany(entryIds) {
+      const tables = [
+        db.projects,
+        db.folders,
+        db.boards,
+        db.drafts,
+        db.revisions,
+        db.library,
+        db.trash,
+      ];
+      return db.transaction("rw", tables, async () => {
+        const results: RestoreResult[] = [];
+        for (const id of entryIds) results.push(await repository.restore(id));
+        return results;
+      });
+    },
   };
+  return repository;
 }
 
 type Trashable = BoardRecord | FolderRecord | ProjectRecord;
