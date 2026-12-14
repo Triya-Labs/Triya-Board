@@ -644,6 +644,12 @@ editor too. It replaced `features/projects` (D-065).
   nothing behind the Explorer sees them. Files dropped on a row go to that row's place
   (TREE-10, D-071), read from the row's `data-drop-*` attributes by the window drop listener.
 
+- **In the editor** (TREE-14, Phase 21, D-090 … D-093): `BoardScreen` keeps a side beside the
+  per-board editor, with the Explorer panel (`features/board/ExplorerPanel.tsx`) and quick open
+  (`features/quickopen/`, ranking in `core/quickOpen.ts`). Both are one lazy download on first
+  use; their open state is `features/board/editorExplorer.ts`. Opening a board from them changes
+  only the address, so the old editor saves and lets go of its lock as it does for Home (§5.4).
+
 ## 8. PDF output (OUT-1 … OUT-5)
 
 This is the highest-risk part of the product. The design goal, in priority order: **match the

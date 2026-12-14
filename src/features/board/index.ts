@@ -1,2 +1,2 @@
-export { EditorScreen } from "./EditorScreen";
+export { BoardScreen, EditorScreen } from "./EditorScreen";
 export { firstLaunchBoardId } from "./firstBoard";

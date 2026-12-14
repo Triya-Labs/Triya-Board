@@ -1,0 +1,131 @@
+/*
+ * Quick open (TREE-14): a field with the boards it finds, near the top of the window like an
+ * IDE's, over a dimmed editor. Rows are full-size targets (UI-3).
+ */
+.tb-quick-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--tb-z-dialog);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  box-sizing: border-box;
+  padding: calc(var(--tb-safe-top) + 72px) var(--tb-space-4) var(--tb-space-4);
+  background: var(--tb-backdrop);
+}
+
+.tb-quick {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(600px, 100%);
+  max-height: min(560px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-overlay-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+.tb-quick__field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tb-space-2);
+  margin: var(--tb-space-2);
+  padding: 0 var(--tb-space-3);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-bg);
+  color: var(--tb-text-muted);
+}
+
+.tb-quick__field:focus-within {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-quick__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--tb-field-h);
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--tb-text);
+  font: inherit;
+  font-size: var(--tb-text-md);
+}
+
+.tb-quick__heading {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--tb-space-4) var(--tb-space-1);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+}
+
+.tb-quick__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--tb-space-2) var(--tb-space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.tb-quick__option {
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-3);
+  box-sizing: border-box;
+  min-height: var(--tb-target);
+  padding: var(--tb-space-1) var(--tb-space-3);
+  border-radius: var(--tb-radius-sm);
+  color: var(--tb-text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-quick__option[aria-selected="true"] {
+  background: var(--tb-selected-bg);
+}
+
+.tb-quick__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tb-quick__name,
+.tb-quick__place,
+.tb-quick__snippet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-quick__name {
+  color: var(--tb-text);
+}
+
+.tb-quick__number {
+  margin-right: var(--tb-space-2);
+  font-weight: var(--tb-weight-bold);
+}
+
+.tb-quick__place,
+.tb-quick__snippet {
+  font-size: var(--tb-text-xs);
+}
+
+.tb-quick__option[aria-selected="true"] .tb-quick__name {
+  color: var(--tb-selected-fg);
+}

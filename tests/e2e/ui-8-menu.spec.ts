@@ -9,7 +9,7 @@ import { expect, test } from "./fixtures.ts";
 
 /** Triya Board's own items, by group, in order. */
 const GROUPS = {
-  Board: ["home", "quick-sketch", "rename-inline", "rename-board"],
+  Board: ["home", "quick-sketch", "explorer", "go-to-board", "rename-inline", "rename-board"],
   Insert: ["add-sheet", "fit-sheet", "insert-pdf"],
   Output: ["export-pdf", "issue-revision", "sheets", "revisions"],
   View: ["toggle-style", "toggle-theme"],
