@@ -314,6 +314,8 @@ export interface SettingsMap {
   readonly snapMode: boolean;
   /** Set once the first-use cue on a blank board was dismissed on this device (UI-10). */
   readonly firstUseCueDismissed: boolean;
+  /** The dock's tab shown last and whether it is pinned open (UI-11). */
+  readonly dock: { readonly tab: string; readonly pinned: boolean };
   /** When work was last backed up, and since when it has changes that are not (STO-3). */
   readonly backup: BackupRecord;
   /** The folder the mirror writes to, or null once it was unlinked (STO-2). */

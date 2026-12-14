@@ -12,6 +12,8 @@ export interface RadioOption<Value extends string> {
   /** A second line under the label, in the list look. */
   readonly detail?: ReactNode;
   readonly disabled?: boolean;
+  /** The option's own test id, for the end-to-end tests. */
+  readonly testId?: string;
 }
 
 export interface RadioGroupProps<Value extends string> {
@@ -78,6 +80,7 @@ export function RadioGroup<Value extends string>({
             disabled={option.disabled}
             className="tb-radio"
             data-value={option.value}
+            data-testid={option.testId}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >

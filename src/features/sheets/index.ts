@@ -17,4 +17,5 @@ export type {
 } from "./controller";
 export { createSheetsController } from "./controller";
 export { SheetOverlay } from "./SheetOverlay";
+export { SheetsTab } from "./SheetsTab";
 export { fitSheetAroundContent, SheetsUi } from "./SheetsUi";

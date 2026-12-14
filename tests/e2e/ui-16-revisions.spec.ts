@@ -81,7 +81,7 @@ test.describe("UI-16: the Revisions tab", () => {
     await expect(draftBanner(page)).toHaveText("Draft · since Rev A");
     await expect(draftBanner(page)).toHaveAccessibleName("Draft · since Rev A. Revisions");
     await press(page, draftBanner(page));
-    await expect(page.getByTestId("revisions-tab")).toBeVisible();
+    await expect(page.getByTestId("revision-panel")).toBeVisible();
     await expect(page.getByTestId("status-popover")).toHaveCount(0);
   });
 
@@ -103,6 +103,8 @@ test.describe("UI-16: the Revisions tab", () => {
     const notice = page.getByTestId("notice").filter({ hasText: "Rev B moved to the Trash" });
     await expect(notice).toContainText("30 days");
     await press(page, notice.getByTestId("notice-action"));
+    // The tap on the message closes the dock, as any tap outside it does (UI-11).
+    await openRevisionList(page);
     await expect.poll(() => listedLabels(page)).toEqual(["B", "A"]);
     expect((await storedRevisions(page)).map((revision) => revision.trashedAt)).toEqual([
       null,

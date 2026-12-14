@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { boardPath, chooseFromMainMenu, chooseFromPdfMenu, dragPointer } from "./canvas.ts";
+import { boardPath, chooseFromPdfMenu, dragPointer } from "./canvas.ts";
+import { closeDock, openDockTab } from "./dock.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import { skipAuthorPrompt } from "./strip.ts";
@@ -113,7 +114,7 @@ export const paperDialog = (page: Page): Locator => page.getByTestId("paper-dial
 
 /** Which paper the open chooser offers. */
 export async function offeredPaper(page: Page): Promise<string> {
-  const pressed = paperDialog(page).locator('[aria-pressed="true"]');
+  const pressed = paperDialog(page).locator('[aria-checked="true"]');
   await expect(pressed).toHaveCount(2);
   const ids = await pressed.evaluateAll((buttons) =>
     buttons.map((button) => (button as HTMLElement).dataset.testid ?? ""),
@@ -121,10 +122,16 @@ export async function offeredPaper(page: Page): Promise<string> {
   return ids.map((id) => id.replace(/^paper-(size|orientation)-/, "")).join(" ");
 }
 
-/** Opens the paper chooser for a new sheet, from the canvas menu's Insert group. */
-export async function openPaperChooser(page: Page): Promise<void> {
-  await chooseFromMainMenu(page, "add-sheet");
+/**
+ * Opens the paper chooser for a new sheet: "Add sheet" in the dock's Sheets tab (UI-12).
+ * Returns whether the dock was opened for it, so that it can be closed again afterwards.
+ */
+export async function openPaperChooser(page: Page): Promise<boolean> {
+  const opened = !(await page.getByTestId("sheet-panel").isVisible());
+  await openDockTab(page, "sheets");
+  await press(page, page.getByTestId("sheet-add"));
   await expect(paperDialog(page)).toBeVisible();
+  return opened;
 }
 
 /**
@@ -140,7 +147,7 @@ export async function placeSheet(
   options: { readonly authorPrompt?: "skip" | "leave" } = {},
 ): Promise<SheetOnCanvas> {
   const before = (await sheetsOnCanvas(page)).length;
-  await openPaperChooser(page);
+  const openedDock = await openPaperChooser(page);
   if (paper) {
     await press(page, page.getByTestId(`paper-size-${paper.size}`));
     await press(page, page.getByTestId(`paper-orientation-${paper.orientation}`));
@@ -149,16 +156,28 @@ export async function placeSheet(
   await expect(paperDialog(page)).toHaveCount(0);
   if (options.authorPrompt !== "leave") await skipAuthorPrompt(page);
   await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(before + 1);
+  // The dock was opened only to reach "Add sheet": it goes, as the menu did before it.
+  if (openedDock && options.authorPrompt !== "leave") await closeDock(page);
   const placed = (await sheetsOnCanvas(page)).at(-1);
   if (!placed) throw new Error("The sheet was not placed");
   await sheetInView(page, placed);
   return placed;
 }
 
-/** Opens the sheet list from the PDF menu. */
+/**
+ * Runs "Fit to drawing" from the dock's Sheets tab (UI-12, SHT-5). The dock stays open: the
+ * first sheet on a device may bring the author's question with it (TTL-3).
+ */
+export async function fitToDrawing(page: Page): Promise<void> {
+  await openDockTab(page, "sheets");
+  await expect(page.getByTestId("sheet-fit")).toBeEnabled();
+  await press(page, page.getByTestId("sheet-fit"));
+}
+
+/** Opens the sheet list, the dock's Sheets tab, from the PDF menu. */
 export async function openSheetList(page: Page): Promise<Locator> {
   const panel = page.getByTestId("sheet-panel");
-  if ((await panel.count()) === 0) await chooseFromPdfMenu(page, "sheets");
+  if (!(await panel.isVisible())) await chooseFromPdfMenu(page, "sheets");
   await expect(panel).toBeVisible();
   return panel;
 }

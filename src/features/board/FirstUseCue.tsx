@@ -12,12 +12,15 @@ export interface FirstUseCueProps {
   readonly onInsertPdf: (() => void) | undefined;
 }
 
-/** Whether the cue has a place now: a blank board, the selection tool, no sidebar open. */
+/**
+ * Whether the cue has a place now: a blank board, the selection tool, and no dock over the
+ * canvas. Beside the canvas, the dock leaves the cue room (it is centred in what is left).
+ */
 function wanted(canvas: CanvasApi): boolean {
   if (canvas.getElements().length > 0) return false;
   const appState = canvas.getAppState();
   // Any other tool shows Excalidraw's own hint in the same place.
-  return appState.activeTool.type === "selection" && appState.openSidebar === null;
+  return appState.activeTool.type === "selection" && canvas.dockMode() !== "overlay";
 }
 
 /**

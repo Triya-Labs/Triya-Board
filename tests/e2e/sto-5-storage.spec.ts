@@ -26,6 +26,7 @@ import {
 } from "./pdfInsert.ts";
 import {
   boardWithSheet,
+  closeRevisionList,
   fillIssueDetails,
   openRevisionList,
   previewDialog,
@@ -109,8 +110,9 @@ test.describe("STO-5: storage meter and limits", () => {
     // A revision whose preview was open before storage filled up is refused on confirming, and
     // nothing is issued.
     await mockStorageEstimate(page, { usage: 0.2 * GB, quota: GB });
-    await press(page, page.getByTestId("pdf-menu"));
-    await page.keyboard.press("Escape");
+    // Opening the tab again reads storage again.
+    await closeRevisionList(page);
+    await openRevisionList(page);
     await expect(page.getByTestId("revision-issue")).toBeEnabled();
     await press(page, page.getByTestId("revision-issue"));
     await fillIssueDetails(page);
@@ -131,7 +133,9 @@ test.describe("STO-5: storage meter and limits", () => {
     await expectBackupState(page, "backed-up");
 
     // "Empty Trash", from the refusal and from where issuing is offered, leads to the Trash.
+    await openRevisionList(page);
     await expect(page.getByTestId("revision-empty-trash")).toBeVisible();
+    await closeRevisionList(page);
     await openInsertDialog(page);
     await openPdfInDialog(page, samplePdf([PAGE.A4]), 1);
     await chooseMode(page, "reference");

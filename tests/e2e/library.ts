@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Browser, Locator, Page } from "@playwright/test";
+import { closeDock, openDockTab } from "./dock.ts";
 import type { EgressGuard } from "./fixtures.ts";
 import { EGRESS_MESSAGE, expect, press, test, watchEgress } from "./fixtures.ts";
 import { downloadFrom } from "./revisions.ts";
@@ -13,20 +14,18 @@ export type LibrarySection = "mine" | "starter";
 
 export const libraryPanel = (page: Page): Locator => page.getByTestId("library-panel");
 
-/** Opens the library in the canvas's sidebar and waits until it has read the library. */
+/** Opens the library, the dock's Library tab, and waits until it has read the library. */
 export async function openLibrary(page: Page): Promise<Locator> {
   const panel = libraryPanel(page);
-  if (!(await panel.isVisible())) {
-    await press(page, page.locator(".default-sidebar-trigger"));
-  }
+  if (!(await panel.isVisible())) await openDockTab(page, "library");
   await expect(panel).toBeVisible();
   await expect(panel).not.toHaveAttribute("aria-busy", "true");
   return panel;
 }
 
-/** Closes the sidebar the library is in, with its close button. */
+/** Closes the dock the library is in, with its close button. */
 export async function closeLibrary(page: Page): Promise<void> {
-  await press(page, page.getByTestId("sidebar-close"));
+  await closeDock(page);
   await expect(libraryPanel(page)).toHaveCount(0);
 }
 

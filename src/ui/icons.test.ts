@@ -12,9 +12,12 @@ quick-open explorer pin settings theme-light theme-dark theme-system about feedb
 close more check chevron undo warning info lock grid snap renumber style-clean
 style-hand-drawn`.split(/\s+/);
 
+/** Added after the plan: the dock's Library tab and the sheet list's drag handle (Phase 15). */
+const ADDED = ["library", "drag-handle"];
+
 describe("icons (REDESIGN.md §5.2)", () => {
   it("has every icon the plan needs", () => {
-    expect([...ICON_NAMES].sort()).toEqual([...PLANNED].sort());
+    expect([...ICON_NAMES].sort()).toEqual([...PLANNED, ...ADDED].sort());
   });
 
   it.each(ICON_NAMES)(

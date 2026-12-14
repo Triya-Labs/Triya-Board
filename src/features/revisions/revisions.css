@@ -24,40 +24,6 @@
   top: 112px;
 }
 
-/* The revision list: a panel over the right edge of the canvas, between the two toolbars. */
-.tb-revisions {
-  position: absolute;
-  top: 72px;
-  right: 12px;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-sizing: border-box;
-  width: min(360px, calc(100% - 24px));
-  max-height: calc(100% - 72px - 84px);
-  padding: 12px;
-  overflow-y: auto;
-  border: 1px solid var(--tb-border);
-  border-radius: var(--tb-radius);
-  background: var(--tb-island-bg);
-  box-shadow: var(--tb-island-shadow);
-  color: var(--tb-text);
-  font-family: var(--tb-font);
-}
-
-.tb-revisions__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tb-revisions__header h2 {
-  margin: 0 0 0 4px;
-  font-size: 1.125rem;
-}
-
 .tb-revisions__list {
   display: flex;
   flex-direction: column;
@@ -103,7 +69,9 @@
   gap: 8px;
 }
 
-.tb-revisions__buttons .tb-icon-button {
+/* "…" sits on the summary row, so the buttons below keep to one row in a narrow dock. */
+.tb-revisions__summary .tb-icon-button {
+  flex: none;
   margin-left: auto;
 }
 

@@ -1,4 +1,5 @@
 import { chooseFromPdfMenu, drawShape, openEditor } from "./canvas.ts";
+import { closeDock } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 
 /*
@@ -30,7 +31,8 @@ test.describe("UI-6: the PDF menu and the view group", () => {
       /^Download draft PDF/,
       /^Issue revision…/,
       "Insert PDF…",
-      "Sheets",
+      // The dock's tabs (UI-11), the Sheets one with the board's count (UI-12).
+      "Sheets (0)",
       "Revisions",
     ]);
     await expect(list.getByTestId("menu-pdf-insert-pdf")).toBeFocused();
@@ -48,9 +50,12 @@ test.describe("UI-6: the PDF menu and the view group", () => {
     await page.keyboard.press("Escape");
     await chooseFromPdfMenu(page, "sheets");
     await expect(page.getByTestId("sheet-panel")).toBeVisible();
+    // The dock lies over the top right, the PDF menu with it: closed first, as by a user.
+    await closeDock(page);
     await chooseFromPdfMenu(page, "revisions");
     await expect(page.getByTestId("revision-panel")).toBeVisible();
-    await expect(page.getByTestId("sheet-panel")).toHaveCount(0);
+    // One tab at a time: the sheet list is in the dock still, out of view (UI-11).
+    await expect(page.getByTestId("sheet-panel")).toBeHidden();
   });
 
   test("the view group: style as Clean | Hand-drawn with its state named, then grid and snap", async ({

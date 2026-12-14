@@ -4,7 +4,6 @@ import "./canvas.css";
 import {
   CaptureUpdateAction,
   convertToExcalidrawElements,
-  DefaultSidebar,
   Excalidraw,
   exportToCanvas,
   exportToSvg,
@@ -13,14 +12,14 @@ import {
   MainMenu,
   newElementWith,
   restoreElements,
-  Sidebar,
 } from "@excalidraw/excalidraw";
 import type {
   ExcalidrawImperativeAPI,
   ExcalidrawInitialDataState,
 } from "@excalidraw/excalidraw/types";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sha256Hex } from "@/core/hash";
+import { DOCK_MIN_CANVAS_WIDTH_PX } from "@/core/limits";
 import type { StoredElement } from "@/core/model";
 import type { SceneElement } from "@/core/sheets";
 import { FONT_FAMILY_CLEAN } from "@/core/style";
@@ -34,8 +33,11 @@ import type {
 } from "./BoardCanvas";
 import type { CanvasApi, CanvasTools, SheetPicture } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
+import type { DockWatch } from "./Dock";
+import { Dock, watchDock } from "./Dock";
+import { DOCK_SIDEBAR, sidebarTab } from "./dock";
 import { storedFileToCanvasFile } from "./files";
-import { createLibraryHub, LIBRARY_TAB } from "./library";
+import { createLibraryHub } from "./library";
 import { LOCKDOWN_PROPS } from "./lockdown";
 import type { PrintRuntime } from "./printTools";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
@@ -232,23 +234,14 @@ const CANVAS_TOOLS: CanvasTools = {
   previewSvg,
 };
 
-/** Excalidraw's names for its sidebar and its search tab, which stays as it is. */
-const DEFAULT_SIDEBAR = "default";
-const SEARCH_TAB = "search";
-
-/** A book on a shelf: the library button's icon. */
-const LIBRARY_ICON = (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-    <path
-      d="M4 19V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v14m-5 0h5m0 0V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v12m-5 0h5m0 0 2.6-11.6a1 1 0 0 1 1.2-.8l2.5.6a1 1 0 0 1 .7 1.2L18 19.5m-3-.5h3"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+/**
+ * The canvas's options: the privacy lockdown, and the width from which the dock may sit beside
+ * the canvas (UI-11), which Excalidraw and the app's own layout must agree on.
+ */
+const UI_OPTIONS = {
+  ...LOCKDOWN_PROPS.UIOptions,
+  dockedSidebarBreakpoint: DOCK_MIN_CANVAS_WIDTH_PX,
+};
 
 /**
  * An image's id is the SHA-256 of the file the user chose, so the same picture always gets the
@@ -339,7 +332,7 @@ export default function ExcalidrawCanvas({
   topRight,
   footer,
   canvasLayer,
-  libraryPanel,
+  dock,
   onReady,
 }: BoardCanvasProps) {
   // Excalidraw reads `initialData` once, so the first value is the one that counts.
@@ -348,6 +341,13 @@ export default function ExcalidrawCanvas({
   const announcedCanvas = useRef<CanvasApi | undefined>(undefined);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  // The dock's state as the editor has it, for the canvas API and the dock watch.
+  const dockRef = useRef(dock);
+  dockRef.current = dock;
+  const dockWatch = useRef<DockWatch | undefined>(undefined);
+  const pinned = dock?.pinned ?? false;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the pin changes.
+  useEffect(() => dockWatch.current?.refresh(), [pinned]);
   // Items Excalidraw added by itself while the library panel was closed are kept by the panel,
   // so it is opened for them. Not at once: Excalidraw's "Add to library" sets its view state
   // after the library has changed, from the state it had before, which would close it again.
@@ -365,6 +365,8 @@ export default function ExcalidrawCanvas({
     gone.current = false;
     return () => {
       gone.current = true;
+      dockWatch.current?.stop();
+      dockWatch.current = undefined;
       hideCanvasFromTests(announcedCanvas.current);
     };
   }, []);
@@ -379,22 +381,25 @@ export default function ExcalidrawCanvas({
         if (appState.frameRendering.clip && !gone.current) {
           api.updateFrameRendering({ clip: false });
         }
+        dockWatch.current?.changed();
+      });
+      const canvas = createCanvasApi(api, () => gone.current, CANVAS_TOOLS, library, {
+        pinned: () => dockRef.current?.pinned ?? false,
+      });
+      dockWatch.current?.stop();
+      dockWatch.current = watchDock(
+        canvas,
+        (tab) => dockRef.current?.onTab(tab),
         // The library is Triya Board's panel (ARCHITECTURE §10.5). Excalidraw opens its own tab
         // after a library file is dropped on the canvas, and by its keyboard shortcut: that tab
-        // offers the online library (PRV-1), so the sidebar goes to the app's tab instead.
-        const open = appState.openSidebar;
-        if (
-          open?.name === DEFAULT_SIDEBAR &&
-          open.tab !== LIBRARY_TAB &&
-          open.tab !== SEARCH_TAB &&
-          !gone.current
-        ) {
+        // offers the online library (PRV-1), so the dock shows the app's tab instead.
+        () => {
+          if (gone.current) return;
           api.updateScene({
-            appState: { openSidebar: { name: DEFAULT_SIDEBAR, tab: LIBRARY_TAB } },
+            appState: { openSidebar: { name: DOCK_SIDEBAR, tab: sidebarTab("library") } },
           });
-        }
-      });
-      const canvas = createCanvasApi(api, () => gone.current, CANVAS_TOOLS, library);
+        },
+      );
       let announced = false;
       const announce = () => {
         if (announced || gone.current) return;
@@ -419,6 +424,7 @@ export default function ExcalidrawCanvas({
     <div className="triya-canvas" data-testid="board-canvas">
       <Excalidraw
         {...LOCKDOWN_PROPS}
+        UIOptions={UI_OPTIONS}
         theme={theme}
         initialData={initialData}
         viewModeEnabled={readOnly}
@@ -436,19 +442,7 @@ export default function ExcalidrawCanvas({
         </MainMenu>
         {footer ? <Footer>{footer}</Footer> : null}
         {canvasLayer}
-        <DefaultSidebar>
-          <DefaultSidebar.TabTriggers>
-            <Sidebar.TabTrigger tab={LIBRARY_TAB} title="Library" data-testid="library-tab">
-              {LIBRARY_ICON}
-            </Sidebar.TabTrigger>
-          </DefaultSidebar.TabTriggers>
-          <Sidebar.Tab tab={LIBRARY_TAB} className="triya-library-tab">
-            {libraryPanel ?? <p className="triya-library-tab__loading">Loading the library…</p>}
-          </Sidebar.Tab>
-        </DefaultSidebar>
-        <DefaultSidebar.Trigger tab={LIBRARY_TAB} icon={LIBRARY_ICON} title="Library">
-          Library
-        </DefaultSidebar.Trigger>
+        <Dock content={dock} />
       </Excalidraw>
     </div>
   );

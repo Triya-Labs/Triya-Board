@@ -48,7 +48,7 @@ export function RevisionsTab({
   useEffect(() => controller.measure(), [controller]);
 
   return (
-    <div className="tb-revisions-tab" data-testid="revisions-tab">
+    <div className="tb-revisions-tab" data-testid="revision-panel">
       <section
         className="tb-working-draft"
         aria-labelledby="tb-working-draft-heading"
@@ -253,6 +253,21 @@ function RevisionRow({
             </span>
           ) : null}
         </span>
+        {groups.length > 0 ? (
+          <button
+            ref={more}
+            type="button"
+            className="tb-icon-button"
+            data-testid="revision-actions"
+            aria-label={`More for Rev ${revision.label}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            disabled={busy}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <Icon name="more" />
+          </button>
+        ) : null}
       </div>
       <div className="tb-revisions__buttons">
         <button
@@ -275,21 +290,6 @@ function RevisionRow({
         >
           Open
         </button>
-        {groups.length > 0 ? (
-          <button
-            ref={more}
-            type="button"
-            className="tb-icon-button"
-            data-testid="revision-actions"
-            aria-label={`More for Rev ${revision.label}`}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            disabled={busy}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <Icon name="more" />
-          </button>
-        ) : null}
       </div>
       {menuOpen ? (
         <Menu

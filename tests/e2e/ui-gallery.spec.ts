@@ -31,7 +31,8 @@ test.describe("UI-2: the component gallery", () => {
     ]) {
       await expect(page.getByTestId(`gallery-${section}`)).toBeVisible();
     }
-    await expect(page.locator("[data-icon-name]")).toHaveCount(58);
+    // 58 from Phase 13, and "library" and "drag-handle" from Phase 15.
+    await expect(page.locator("[data-icon-name]")).toHaveCount(60);
     // Every control is a full-size target for the input: 36 px with a mouse, 44 px by touch.
     expect(await smallTargets(page.getByTestId("gallery"), await minTarget(page))).toEqual([]);
 

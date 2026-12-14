@@ -15,10 +15,11 @@ import { UNFILED_PROJECT_ID } from "@/core/model";
 import { outputReadiness } from "@/core/readiness";
 import type { StyleMode } from "@/core/style";
 import type { Theme } from "@/core/theme";
-import type { CanvasApi, CanvasMenuItem } from "@/excalidraw";
+import type { CanvasApi, CanvasMenuItem, DockContent, DockMemory, DockTab } from "@/excalidraw";
+import { DEFAULT_DOCK_MEMORY, dockTabLabel, parseDockMemory } from "@/excalidraw";
 import type { AnnotationsController } from "@/features/annotations";
 import type { RevisionsController, RevisionsState } from "@/features/revisions";
-import type { SheetsController, StripStore } from "@/features/sheets";
+import type { SheetsController, SheetsState, StripStore } from "@/features/sheets";
 import { useBoardThumbnail } from "@/features/thumbnails";
 import type { BoardRole, Storage } from "@/storage";
 import { openAbout } from "@/ui/appEvents";
@@ -54,7 +55,8 @@ export interface EditorToolsView {
   /** The view group, at the right of the bottom row (UI-6). */
   readonly footer: ReactNode;
   readonly canvasLayer: ReactNode;
-  readonly libraryPanel: ReactNode;
+  /** The dock's tabs, pin and remembered tab (UI-11). */
+  readonly dock: DockContent;
   /** The label of the latest revision while the draft has changed since it (REV-9), or null. */
   readonly draftSince: string | null;
   /** The field that edits the title in place, while `titleEdit` is "inline" (UI-5). */
@@ -135,6 +137,7 @@ function useModule<T>(load: () => Promise<T>, what: string): T | undefined {
 
 const noSubscribe = (): (() => void) => () => undefined;
 const noRevisions = (): RevisionsState | undefined => undefined;
+const noSheets = (): SheetsState | undefined => undefined;
 
 export function EditorTools({
   boardId,
@@ -402,15 +405,63 @@ export function EditorTools({
     openInsertPdf,
   ]);
 
-  // The sheet list and the revision list share a place on the screen: one at a time.
-  const toggleSheets = useCallback(() => {
-    revisions?.closePanel();
-    sheets?.togglePanel();
-  }, [sheets, revisions]);
-  const toggleRevisions = useCallback(() => {
-    sheets?.closePanel();
-    revisions?.togglePanel();
-  }, [sheets, revisions]);
+  // The dock (UI-11): its tab shown last and its pin, remembered on the device.
+  const [dockMemory, setDockMemory] = useState<DockMemory>(DEFAULT_DOCK_MEMORY);
+  useEffect(() => {
+    if (!storage) return;
+    let cancelled = false;
+    storage.settings.get("dock").then(
+      (value) => {
+        if (!cancelled) setDockMemory(parseDockMemory(value));
+      },
+      (error: unknown) => console.error("The dock's last state could not be read", error),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [storage]);
+  const rememberDock = useCallback(
+    (change: Partial<DockMemory>) => {
+      setDockMemory((current) => {
+        const next = { ...current, ...change };
+        if (next.tab === current.tab && next.pinned === current.pinned) return current;
+        void storage?.settings.set("dock", next).catch((error: unknown) => {
+          console.error("The dock's state could not be remembered", error);
+        });
+        return next;
+      });
+    },
+    [storage],
+  );
+  const onDockTab = useCallback((tab: DockTab) => rememberDock({ tab }), [rememberDock]);
+  const onDockPin = useCallback((pinned: boolean) => rememberDock({ pinned }), [rememberDock]);
+  /** Opens the dock on a tab: the PDF menu, the canvas menu and the first-use cue use it. */
+  const openTab = useCallback((tab: DockTab) => canvas.openDock(tab), [canvas]);
+  const openSheets = useMemo(
+    () => (sheets ? () => openTab("sheets") : undefined),
+    [sheets, openTab],
+  );
+  const openRevisionsTab = useMemo(
+    () => (revisions ? () => openTab("revisions") : undefined),
+    [revisions, openTab],
+  );
+  // The first-use cue's "Add sheet": the Sheets tab, with the paper chooser open over it.
+  const addSheetFromCue = useMemo(
+    () =>
+      sheets
+        ? () => {
+            openTab("sheets");
+            sheets.startPlacing();
+          }
+        : undefined,
+    [sheets, openTab],
+  );
+  const sheetsState = useSyncExternalStore(
+    sheets?.subscribe ?? noSubscribe,
+    sheets ? sheets.getState : noSheets,
+  );
+  const sheetCount = sheetsState?.sheets.length;
+  const sheetsLabel = dockTabLabel("sheets", sheetCount);
 
   // Whether the draft has changed since the latest revision (REV-9): the island says so.
   const revisionsState = useSyncExternalStore(
@@ -450,15 +501,6 @@ export function EditorTools({
   const [, navigate] = useLocation();
   const openTrash = useCallback(() => navigate("/trash"), [navigate]);
   const measure = useMemo(() => revisions && (() => revisions.measure()), [revisions]);
-  const openRevisions = useMemo(
-    () =>
-      revisions &&
-      (() => {
-        sheets?.closePanel();
-        revisions.openPanel();
-      }),
-    [revisions, sheets],
-  );
   const boardName =
     board !== undefined ? `${number ? `${number} ` : ""}${title ?? board.title}` : undefined;
 
@@ -517,30 +559,23 @@ export function EditorTools({
         },
       );
     }
+    if (openSheets) {
+      items.push({
+        id: "sheets",
+        label: sheetsLabel,
+        group: "insert",
+        icon: "sheets",
+        onSelect: openSheets,
+      });
+    }
     if (sheets && !readOnly) {
-      items.push(
-        {
-          id: "add-sheet",
-          label: "Add a sheet…",
-          group: "insert",
-          icon: "sheet",
-          onSelect: sheets.startPlacing,
-        },
-        {
-          id: "fit-sheet",
-          label: "Fit a sheet around my content",
-          group: "insert",
-          icon: "sheets",
-          onSelect: fitSheet,
-        },
-        {
-          id: "insert-pdf",
-          label: "Insert PDF pages…",
-          group: "insert",
-          icon: "insert-pdf",
-          onSelect: openInsertPdf,
-        },
-      );
+      items.push({
+        id: "insert-pdf",
+        label: "Insert PDF pages…",
+        group: "insert",
+        icon: "insert-pdf",
+        onSelect: openInsertPdf,
+      });
     }
     if (revisions && downloadDraft) {
       items.push({
@@ -560,22 +595,13 @@ export function EditorTools({
         });
       }
     }
-    if (sheets) {
-      items.push({
-        id: "sheets",
-        label: "Sheets",
-        group: "output",
-        icon: "sheets",
-        onSelect: toggleSheets,
-      });
-    }
-    if (revisions) {
+    if (openRevisionsTab) {
       items.push({
         id: "revisions",
         label: "Revisions",
         group: "output",
         icon: "revision",
-        onSelect: toggleRevisions,
+        onSelect: openRevisionsTab,
       });
     }
     if (!readOnly) {
@@ -627,14 +653,14 @@ export function EditorTools({
     onToggleTheme,
     readOnly,
     sheets,
-    fitSheet,
+    openSheets,
+    sheetsLabel,
     openInsertPdf,
     revisions,
     downloadDraft,
     downloadLabel,
     issue,
-    toggleSheets,
-    toggleRevisions,
+    openRevisionsTab,
   ]);
 
   useEffect(() => {
@@ -650,8 +676,9 @@ export function EditorTools({
           onIssue={issue}
           onInsertPdf={sheets && storage && !readOnly ? openInsertPdf : undefined}
           onEmptyTrash={openTrash}
-          onSheets={sheets && toggleSheets}
-          onRevisions={revisions && toggleRevisions}
+          onSheets={openSheets}
+          sheetsLabel={sheetsLabel}
+          onRevisions={openRevisionsTab}
         />
       ),
       // The bottom row: the backup status on the left, always on screen (STO-3), and the view
@@ -671,23 +698,50 @@ export function EditorTools({
         sheets && sheetsModule ? (
           <sheetsModule.SheetOverlay controller={sheets} canvas={canvas} />
         ) : undefined,
-      // On a tablet the open library covers the status, so the backup status (STO-3) is
-      // repeated under the library.
-      libraryPanel:
-        library && storage ? (
-          <div className="tb-library-with-status">
+      dock: {
+        library:
+          library && storage ? (
             <library.LibraryPanel canvas={canvas} store={storage} readOnly={readOnly} />
-            {backupModule ? <backupModule.BackupStatus testId="library-backup-status" /> : null}
-          </div>
+          ) : undefined,
+        sheets:
+          sheets && sheetsModule ? (
+            <sheetsModule.SheetsTab
+              controller={sheets}
+              readOnly={readOnly}
+              onInsertPdf={storage ? openInsertPdf : undefined}
+            />
+          ) : undefined,
+        revisions:
+          revisions && revisionsModule ? (
+            <revisionsModule.RevisionsDockPanel
+              controller={revisions}
+              boardId={boardId}
+              draftHash={draftHash}
+              issuedHash={issuedHash}
+              readOnly={readOnly}
+              readiness={readiness}
+              onInsertPdf={storage && !readOnly ? openInsertPdf : undefined}
+              onEmptyTrash={openTrash}
+            />
+          ) : undefined,
+        // On a tablet the dock covers the bottom row, so the backup status (STO-3) is repeated
+        // under it.
+        footer: backupModule ? (
+          <backupModule.BackupStatus testId="dock-backup-status" />
         ) : undefined,
+        sheetCount,
+        pinned: dockMemory.pinned,
+        onPin: onDockPin,
+        lastTab: dockMemory.tab,
+        onTab: onDockTab,
+      },
       draftSince,
       titleEditor,
-      openRevisions,
+      openRevisions: openRevisionsTab,
       explorer,
     });
   }, [
     titleEditor,
-    openRevisions,
     readiness,
     latestLabel,
     measure,
@@ -701,8 +755,17 @@ export function EditorTools({
     issue,
     sheets,
     revisions,
-    toggleSheets,
-    toggleRevisions,
+    openSheets,
+    openRevisionsTab,
+    sheetsLabel,
+    sheetCount,
+    revisionsModule,
+    boardId,
+    draftHash,
+    issuedHash,
+    dockMemory,
+    onDockPin,
+    onDockTab,
     styleMode,
     onStyle,
     annotationTools,
@@ -728,7 +791,7 @@ export function EditorTools({
           canvas={canvas}
           dismissed={cueDismissed}
           onDismiss={dismissCue}
-          onAddSheet={sheets?.startPlacing}
+          onAddSheet={addSheetFromCue}
           onInsertPdf={sheets && storage ? openInsertPdf : undefined}
         />
       )}

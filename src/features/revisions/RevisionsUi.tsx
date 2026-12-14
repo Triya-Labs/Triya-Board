@@ -25,44 +25,21 @@ export interface RevisionsUiProps {
   readonly readiness?: OutputReadiness;
   readonly onInsertPdf?: () => void;
   readonly onEmptyTrash?: () => void;
-  /**
-   * Whether the revision list is shown here, in a panel of its own. False once the editor shows
-   * `RevisionsTab` in its dock.
-   */
-  readonly ownPanel?: boolean;
 }
 
 /**
- * Triya Board's revision screens on the editor: the revision list and the dialogs of the issue
- * flow. The draft state (REV-9) is shown by the editor's document island. Which of them is open is the controller's state, so the canvas
+ * Triya Board's revision dialogs on the editor: the dialogs of the issue flow. The list is the
+ * dock's Revisions tab (`RevisionsDockPanel`). The draft state (REV-9) is shown by the editor's document island. Which of them is open is the controller's state, so the canvas
  * menu and the board bar can open them too.
  */
-export function RevisionsUi({
-  controller,
-  boardId,
-  draftHash,
-  issuedHash,
-  readOnly,
-  boardName,
-  readiness,
-  onInsertPdf,
-  onEmptyTrash,
-  ownPanel = true,
-}: RevisionsUiProps) {
+export function RevisionsUi({ controller, readOnly, boardName }: RevisionsUiProps) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  const [, navigate] = useLocation();
   const { revisions, busy } = state;
   // A read-only window can look at the list and take PDFs, and nothing else.
   const dialog =
     readOnly && state.dialog?.kind !== "casual-export" && state.dialog?.kind !== "draft-preview"
       ? undefined
       : state.dialog;
-  const latest = revisions?.at(-1);
-  const changed =
-    latest !== undefined &&
-    draftHash !== undefined &&
-    issuedHash != null &&
-    draftHash !== issuedHash;
 
   return (
     <>
@@ -74,30 +51,6 @@ export function RevisionsUi({
         <div className="tb-revisions-busy" role="status" data-testid="revisions-busy">
           {busy}
         </div>
-      ) : null}
-      {ownPanel && state.panelOpen ? (
-        <aside className="tb-revisions" aria-label="Revisions" data-testid="revision-panel">
-          <header className="tb-revisions__header">
-            <h2>Revisions</h2>
-            <button
-              type="button"
-              className="tb-button tb-button--quiet"
-              data-testid="revision-panel-close"
-              onClick={controller.closePanel}
-            >
-              Close
-            </button>
-          </header>
-          <RevisionsTab
-            controller={controller}
-            changed={changed}
-            readOnly={readOnly}
-            readiness={readiness}
-            onOpen={(revisionId) => navigate(`/b/${boardId}/r/${revisionId}`)}
-            onInsertPdf={onInsertPdf}
-            onEmptyTrash={onEmptyTrash}
-          />
-        </aside>
       ) : null}
       {dialog?.kind === "no-sheet" ? (
         <Dialog
@@ -287,5 +240,40 @@ function DescribeDialog({ revision, busy, onSave, onCancel }: DescribeDialogProp
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * The dock's Revisions tab (UI-11, UI-16): the Working draft and the issued revisions, from
+ * `RevisionsTab`.
+ */
+export function RevisionsDockPanel({
+  controller,
+  boardId,
+  draftHash,
+  issuedHash,
+  readOnly,
+  readiness,
+  onInsertPdf,
+  onEmptyTrash,
+}: RevisionsUiProps) {
+  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const [, navigate] = useLocation();
+  const latest = state.revisions?.at(-1);
+  const changed =
+    latest !== undefined &&
+    draftHash !== undefined &&
+    issuedHash != null &&
+    draftHash !== issuedHash;
+  return (
+    <RevisionsTab
+      controller={controller}
+      changed={changed}
+      readOnly={readOnly}
+      readiness={readiness}
+      onOpen={(revisionId) => navigate(`/b/${boardId}/r/${revisionId}`)}
+      onInsertPdf={onInsertPdf}
+      onEmptyTrash={onEmptyTrash}
+    />
   );
 }

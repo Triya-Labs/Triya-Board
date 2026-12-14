@@ -105,8 +105,23 @@ describe("reorderSheets and moveSheet (SHT-4)", () => {
     ]);
   });
 
-  it("does nothing at the ends of the list, or for an id that is not a sheet", () => {
+  it("moves a sheet several places in one step, as the list's drag handle does", () => {
+    expect(listSheets(moveSheet(threeSheets(), "a", 2)).map((sheet) => sheet.id)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
+    expect(listSheets(moveSheet(threeSheets(), "c", -2)).map((sheet) => sheet.id)).toEqual([
+      "c",
+      "a",
+      "b",
+    ]);
+  });
+
+  it("does nothing at the ends of the list, by no places, or for an id that is not a sheet", () => {
     const scene = threeSheets();
+    expect(moveSheet(scene, "a", 0)).toBe(scene);
+    expect(moveSheet(scene, "b", 2)).toBe(scene);
     expect(moveSheet(scene, "a", -1)).toBe(scene);
     expect(moveSheet(scene, "c", 1)).toBe(scene);
     expect(moveSheet(scene, "nobody", 1)).toBe(scene);

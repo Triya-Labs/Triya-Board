@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { AUTHOR_MAX_LENGTH } from "@/core/limits";
-import { Dialog } from "@/ui/Dialog";
+import { normaliseAuthor } from "@/core/strip";
+import { Button } from "@/ui/kit/Button";
+import { Dialog } from "@/ui/kit/Dialog";
+import { authorLine } from "./labels";
 
 export interface AuthorDialogProps {
   /** The name on record, for changing it. */
@@ -15,8 +18,8 @@ export interface AuthorDialogProps {
 
 /**
  * Asks for the author's name (TTL-3). It is asked once, the first time a title strip would show
- * it, and can be left out; later it is changed from the sheet list. The name is kept on this
- * device only.
+ * it, and can be left out; later it is changed from the Sheets tab. The line is previewed as the
+ * strip prints it (UI-12). The name is kept on this device only.
  */
 export function AuthorDialog({ name, first, onSave, onCancel }: AuthorDialogProps) {
   const [value, setValue] = useState(name ?? "");
@@ -39,19 +42,23 @@ export function AuthorDialog({ name, first, onSave, onCancel }: AuthorDialogProp
           autoCapitalize="words"
           onChange={(event) => setValue(event.target.value)}
         />
-        <span className="tb-dialog__hint">
-          {first
-            ? "Shown as “Drawn by” on the title strip of every sheet. It stays on this device. You can skip this and add a name later from the sheet list."
-            : "Shown as “Drawn by” on the title strip of every sheet. It stays on this device. Leave it empty for no name."}
-        </span>
       </label>
+      <p className="tb-author__preview" data-testid="author-preview">
+        <span className="tb-author__preview-label">On every sheet</span>
+        <span className="tb-author__preview-line">{authorLine(normaliseAuthor(value))}</span>
+      </p>
+      <p className="tb-dialog__hint">
+        {first
+          ? "Kept on this device only, for every board you draw here. You can skip this and add a name later from the Sheets tab."
+          : "Kept on this device only, for every board you draw here. Leave it empty for no name."}
+      </p>
       <div className="tb-dialog__actions">
-        <button type="button" className="tb-button" data-testid="author-skip" onClick={onCancel}>
+        <Button data-testid="author-skip" onClick={onCancel}>
           {first ? "Skip" : "Cancel"}
-        </button>
-        <button type="submit" className="tb-button tb-button--primary" data-testid="author-save">
+        </Button>
+        <Button type="submit" variant="primary" data-testid="author-save">
           Save
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { pickTool } from "./annotations.ts";
 import { chooseFromMainMenu, drawShape, openEditor } from "./canvas.ts";
+import { closeDock, dockMode, openDockTab, pinDock } from "./dock.ts";
 import { openExplorerPanel } from "./editorExplorer.ts";
 import { expect, press, test } from "./fixtures.ts";
 import type { Box } from "./ui.ts";
@@ -122,21 +123,51 @@ test.describe("UI-4: no surface covers another", () => {
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("annotation-instruction")).toHaveCount(0);
 
-      // The library open over the right of the canvas. Like Excalidraw's own toolbar and help,
-      // what is on the right goes under it; the island, the backup status and the cue do not,
-      // and the rail and the cue step aside.
-      await press(page, page.locator(".default-sidebar-trigger"));
-      const sidebar = page.locator(".sidebar");
-      await expect(sidebar).toBeVisible();
-      await expect(page.getByTestId("annotation-tools")).toHaveCount(0);
-      await expect(page.getByTestId("first-use-cue")).toHaveCount(0);
-      const panel = await boxes(page, "sidebar", ".sidebar");
-      const left = await measure(page, {
-        "document island": OWN["document island"],
-        "backup status": OWN["backup status"],
-      });
-      expect(overlaps(left, panel)).toEqual([]);
-      expect(overlaps(left, await measure(page, EXCALIDRAW))).toEqual([]);
+      // The dock open over the right of the canvas, on every tab (Phase 15). Like Excalidraw's
+      // own toolbar and help, what is on the right goes under it; the island, the backup status
+      // and the cue do not, and the rail and the cue step aside.
+      for (const tab of ["library", "sheets", "revisions", "search"] as const) {
+        await openDockTab(page, tab);
+        if (tab !== "search") expect(await dockMode(page), tab).toBe("overlay");
+        const sidebar = page.locator(".sidebar");
+        await expect(sidebar).toBeVisible();
+        const panel = await boxes(page, "sidebar", ".sidebar");
+        if ((await dockMode(page)) === "overlay") {
+          await expect(page.getByTestId("first-use-cue")).toHaveCount(0);
+          await expect(page.getByTestId("annotation-tools")).toHaveCount(0);
+        } else {
+          // Find docks by itself where it fits (Excalidraw's choice): nothing goes under it.
+          expect(overlaps(await measure(page, OWN), panel), tab).toEqual([]);
+        }
+        const left = await measure(page, {
+          "document island": OWN["document island"],
+          "backup status": OWN["backup status"],
+        });
+        expect(overlaps(left, panel), tab).toEqual([]);
+        expect(overlaps(left, await measure(page, EXCALIDRAW)), tab).toEqual([]);
+      }
+      await closeDock(page);
+
+      // Pinned: beside the canvas where it fits, with the rail 12 px to its left. Where it
+      // does not fit (every iPad), Excalidraw offers no pin and the dock stays over the canvas.
+      await openDockTab(page, "sheets");
+      if (viewport.width <= 1229) {
+        await expect(page.locator(".sidebar.triya-dock .sidebar__dock")).toHaveCount(0);
+        return;
+      }
+      await pinDock(page, true);
+      await expect.poll(() => dockMode(page)).toBe("docked");
+      await page.waitForTimeout(250);
+      const pinnedPanel = await boxes(page, "dock", ".sidebar");
+      const [dockBox] = pinnedPanel;
+      if (!dockBox) throw new Error("No dock");
+      own = await measure(page, OWN);
+      expect(names(own)).toContain("annotation rail");
+      expect(overlaps(own, pinnedPanel)).toEqual([]);
+      expect(ownOverlaps(own)).toEqual([]);
+      const [rail] = await boxes(page, "rail", OWN["annotation rail"]);
+      if (!rail) throw new Error("No rail");
+      expect(dockBox.x - (rail.x + rail.width)).toBeCloseTo(12, 0);
     });
   }
 
@@ -180,9 +211,9 @@ test.describe("UI-4: no surface covers another", () => {
       await openEditor(page);
       await longTitle(page);
 
-      // "Fit a sheet" on an empty board raises a toast: the message that used to cover the
-      // drawing toolbar (audit B).
-      await chooseFromMainMenu(page, "fit-sheet");
+      // "Download draft PDF" on an empty board raises a toast, as "Fit a sheet" did before
+      // Phase 15 disabled it there: the message that used to cover the drawing toolbar (audit B).
+      await chooseFromMainMenu(page, "export-pdf");
       const toast = page.getByTestId("notice");
       await expect(toast).toBeVisible();
       await page.waitForTimeout(250);
@@ -243,7 +274,7 @@ test.describe("UI-4: no surface covers another", () => {
       }
 
       // A toast: centred on what the panel leaves, clear of the panel.
-      await chooseFromMainMenu(page, "fit-sheet");
+      await chooseFromMainMenu(page, "export-pdf");
       await expect(page.getByTestId("notice")).toBeVisible();
       await page.waitForTimeout(250);
       own = await measure(page, OWN);
@@ -263,7 +294,7 @@ test.describe("UI-4: no surface covers another", () => {
 
   test("a toast is announced politely and goes by itself", async ({ page }) => {
     await openEditor(page);
-    await chooseFromMainMenu(page, "fit-sheet");
+    await chooseFromMainMenu(page, "export-pdf");
     await expect(page.getByTestId("notice")).toHaveCount(1);
     await expect(page.getByTestId("notices")).toHaveAttribute("aria-live", "polite");
     await expect(page.getByTestId("notice").first()).toHaveAttribute("role", "status");

@@ -21,6 +21,9 @@ export type {
   SheetPictureResult,
 } from "./canvasApi";
 export { CANVAS_LAYER_CLASS } from "./canvasLayer";
+export type { DockContent } from "./Dock";
+export type { DockMemory, DockMode, DockTab } from "./dock";
+export { DEFAULT_DOCK_MEMORY, dockTabLabel, parseDockMemory } from "./dock";
 export { preloadBoardCanvas } from "./loader";
 export type { ThumbnailPainter, ThumbnailPicture } from "./thumbnail";
 export type { TopRowRoom } from "./topRow";

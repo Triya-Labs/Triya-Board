@@ -279,15 +279,15 @@ describe("the sheet list's actions (SHT-4)", () => {
     expect(applied).toEqual([]);
   });
 
-  it("opens and closes the list", () => {
-    const { controller } = start();
-    controller.togglePanel();
-    expect(controller.getState().panelOpen).toBe(true);
-    controller.togglePanel();
-    expect(controller.getState().panelOpen).toBe(false);
-    controller.togglePanel();
-    controller.closePanel();
-    expect(controller.getState().panelOpen).toBe(false);
+  it("says whether the board is blank, which is when Fit has nothing to work on (UI-12)", () => {
+    const { controller, edit } = start();
+    expect(controller.getState().blank).toBe(true);
+    controller.place({ size: "A3", orientation: "landscape" });
+    vi.runAllTimers();
+    // A sheet alone is still nothing to fit a sheet around.
+    expect(controller.getState().blank).toBe(true);
+    edit((elements) => [...elements, shape("box", 5000, 5000)]);
+    expect(controller.getState().blank).toBe(false);
   });
 });
 

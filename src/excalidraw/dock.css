@@ -1,0 +1,140 @@
+/*
+ * The dock (UI-11, REDESIGN.md §5.3): Excalidraw's own sidebar, styled from outside through its
+ * CSS variables and its stable class names. Nothing here changes the library.
+ */
+
+/* Its width, 320 to 360 px, through Excalidraw's own variable. Excalidraw sets the variable on
+   its container as an inline style; an important declaration here is the one that counts. */
+.excalidraw.excalidraw-container {
+  /* biome-ignore lint/complexity/noImportantStyles: the only way past Excalidraw's inline style. */
+  --right-sidebar-width: calc(var(--tb-dock-panel-w) + var(--space-factor) * 2) !important;
+}
+
+.excalidraw .sidebar.triya-dock {
+  font-family: var(--tb-font);
+  color: var(--tb-text);
+}
+
+/* The header: the tab list, then Excalidraw's pin and close buttons. */
+.excalidraw .triya-dock .sidebar__header {
+  gap: var(--tb-space-2);
+  padding: var(--tb-space-3) var(--tb-space-3) var(--tb-space-2);
+}
+
+.excalidraw .triya-dock .sidebar-tabs-root {
+  min-height: 0;
+  padding: var(--tb-space-3) 0 0;
+}
+
+.excalidraw .triya-dock .sidebar-tabs-root > .sidebar__header {
+  padding-bottom: var(--tb-space-3);
+}
+
+.excalidraw .triya-dock .sidebar__header__buttons button {
+  width: var(--tb-control-h);
+  height: var(--tb-control-h);
+}
+
+/* Excalidraw's own tab triggers (its library, which the dock replaces, and Find, which has its
+   labelled trigger among the dock's tabs) are not shown. */
+.excalidraw .triya-dock .sidebar-triggers > .sidebar-tab-trigger:not(.triya-dock__tab) {
+  display: none;
+}
+
+.excalidraw .triya-dock .sidebar-triggers {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Each tab: its icon over its name, one quarter of the row. The trigger takes the class given
+   to it in place of Excalidraw's own, so it is styled here in full. */
+.excalidraw .triya-dock .sidebar-triggers .triya-dock__tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 0;
+  cursor: pointer;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: calc(var(--tb-control-h) + var(--tb-space-3));
+  padding: var(--tb-space-1) 2px;
+  border-radius: var(--tb-radius-sm);
+  background: transparent;
+  color: var(--tb-text-muted);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+  touch-action: manipulation;
+}
+
+.excalidraw .triya-dock .triya-dock__tab svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.excalidraw .triya-dock .triya-dock__tab:hover {
+  color: var(--tb-text);
+  background: var(--tb-surface-hover);
+}
+
+.excalidraw .triya-dock .sidebar-triggers .triya-dock__tab[data-state="active"] {
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
+}
+
+.excalidraw .triya-dock .triya-dock__tab:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: calc(-1 * var(--tb-focus-width));
+}
+
+.triya-dock__tab-label {
+  white-space: nowrap;
+}
+
+/* A tab's panel fills what the dock has below its header and scrolls by itself. Hidden panels
+   stay mounted (they keep their scroll and selection) and Excalidraw takes them out of view. */
+.excalidraw .triya-dock .triya-dock__panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--tb-space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.triya-dock__waiting {
+  margin: var(--tb-space-2) var(--tb-space-1);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+}
+
+/* What every tab shows under it: the backup status (STO-3), which the dock covers on a tablet. */
+.excalidraw .triya-dock .triya-dock__footer {
+  flex: none;
+  padding: var(--tb-space-2) var(--tb-space-3) calc(var(--tb-space-2) + var(--tb-safe-bottom));
+  border-top: 1px solid var(--tb-border);
+}
+
+/* The heading at the top of a tab: where the keyboard lands when the tab is opened. */
+.tb-dock-heading {
+  margin: 0 0 var(--tb-space-2);
+  font-size: var(--tb-text-md);
+  font-weight: var(--tb-weight-strong);
+  line-height: var(--tb-leading-md);
+}
+
+.tb-dock-heading:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+/* The launcher: Excalidraw's sidebar button, named for the tab it opens. */
+.excalidraw .default-sidebar-trigger {
+  font-family: var(--tb-font);
+}

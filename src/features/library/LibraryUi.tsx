@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { LIBRARY_FILE_EXTENSION, LibraryFileError } from "@/core/library";
 import { NAME_MAX_LENGTH } from "@/core/limits";
@@ -169,10 +169,21 @@ function download(text: string, fileName: string) {
 
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
-/** The library panel, in the canvas's sidebar. */
+/**
+ * Whether shapes are selected on the canvas: "Add selection" needs some (UI-13). One read of
+ * the selection per canvas change, while the library is in the dock.
+ */
+function useHasSelection(canvas: CanvasApi): boolean {
+  const subscribe = useCallback((listener: () => void) => canvas.onChange(listener), [canvas]);
+  return useSyncExternalStore(subscribe, () => canvas.getSelectedElementIds().length > 0);
+}
+
+/** The library panel: the dock's Library tab (UI-13). */
 export function LibraryPanel({ canvas, store, readOnly }: LibraryPanelProps) {
   const [controller, setController] = useState<LibraryController>();
   const state = useLibraryState(controller);
+  const hasSelection = useHasSelection(canvas);
+  const addHintId = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<OpenItem>();
@@ -239,15 +250,54 @@ export function LibraryPanel({ canvas, store, readOnly }: LibraryPanelProps) {
       }
     });
 
+  const mineEmpty = state.mine.length === 0;
+  const mine = (
+    <section className="tb-library__section" aria-label="My library" key="mine">
+      <h3 className="tb-library__heading">My library</h3>
+      {mineEmpty ? (
+        <p className="tb-library__note" data-testid="library-mine-empty">
+          Nothing here yet. Select shapes on the board and choose “Add selection” to keep them for
+          every board.
+        </p>
+      ) : (
+        <ItemGrid
+          items={state.mine}
+          section="mine"
+          readOnly={readOnly}
+          canvas={canvas}
+          controller={controller}
+          onMore={(item) => setOpen({ item, renaming: false })}
+        />
+      )}
+    </section>
+  );
+  const starter = (
+    <section className="tb-library__section" aria-label="Starter" key="starter">
+      <h3 className="tb-library__heading">Starter</h3>
+      <ItemGrid
+        items={state.starter}
+        section="starter"
+        readOnly={readOnly}
+        canvas={canvas}
+        controller={controller}
+        onMore={(item) => setOpen({ item, renaming: false })}
+      />
+    </section>
+  );
+
   return (
     <div className="tb-library" data-testid="library-panel">
+      <h2 className="tb-dock-heading" tabIndex={-1} data-dock-focus="">
+        Library
+      </h2>
       <div className="tb-library__actions">
         {readOnly ? null : (
           <button
             type="button"
-            className="tb-button tb-button--primary"
+            className={hasSelection ? "tb-button tb-button--primary" : "tb-button"}
             data-testid="library-add-selection"
-            disabled={busy}
+            disabled={busy || !hasSelection}
+            aria-describedby={hasSelection ? undefined : addHintId}
             onClick={() => run(() => controller.addSelection())}
           >
             Add selection
@@ -266,7 +316,7 @@ export function LibraryPanel({ canvas, store, readOnly }: LibraryPanelProps) {
           type="button"
           className="tb-button"
           data-testid="library-export"
-          disabled={busy || state.mine.length === 0}
+          disabled={busy || mineEmpty}
           onClick={exportLibrary}
         >
           Export…
@@ -284,37 +334,14 @@ export function LibraryPanel({ canvas, store, readOnly }: LibraryPanelProps) {
           }}
         />
       </div>
+      {readOnly || hasSelection ? null : (
+        <p id={addHintId} className="tb-library__note" data-testid="library-add-hint">
+          Select shapes on the board to add them to My library.
+        </p>
+      )}
 
-      <section className="tb-library__section" aria-label="My library">
-        <h3 className="tb-library__heading">My library</h3>
-        {state.mine.length === 0 ? (
-          <p className="tb-library__note" data-testid="library-mine-empty">
-            Nothing here yet. Select shapes on the board and choose “Add selection” to keep them for
-            every board.
-          </p>
-        ) : (
-          <ItemGrid
-            items={state.mine}
-            section="mine"
-            readOnly={readOnly}
-            canvas={canvas}
-            controller={controller}
-            onMore={(item) => setOpen({ item, renaming: false })}
-          />
-        )}
-      </section>
-
-      <section className="tb-library__section" aria-label="Starter">
-        <h3 className="tb-library__heading">Starter</h3>
-        <ItemGrid
-          items={state.starter}
-          section="starter"
-          readOnly={readOnly}
-          canvas={canvas}
-          controller={controller}
-          onMore={(item) => setOpen({ item, renaming: false })}
-        />
-      </section>
+      {/* Until something is kept, the starter items lead: they are what can be used now. */}
+      {mineEmpty ? [starter, mine] : [mine, starter]}
       {open
         ? // Over the whole screen: the sidebar is too narrow, and may be moved by its animation.
           // Excalidraw closes its sidebar on a tap outside it, unless the tap lands in an element
@@ -363,7 +390,9 @@ function ItemGrid({
             onClick={() => controller.place(item.id)}
           >
             <Preview item={item} canvas={canvas} />
-            <span className="tb-library__name">{item.name}</span>
+            <span className="tb-library__name" title={item.name}>
+              {item.name}
+            </span>
           </button>
           {readOnly ? null : (
             <button

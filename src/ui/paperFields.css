@@ -1,54 +1,64 @@
-/* The paper chooser. */
-.tb-paper__group {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.tb-paper__group legend {
-  margin-bottom: 6px;
-  padding: 0;
-  color: var(--tb-text-muted);
-  font-size: 0.875rem;
-}
-
-.tb-paper__sizes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.tb-paper__orientations {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.tb-paper__option {
+/* The paper chooser (UI-12): the two radio groups beside a picture of the paper. */
+.tb-paper {
   display: flex;
+  gap: var(--tb-space-4);
+  align-items: flex-start;
+}
+
+.tb-paper__choices {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--tb-space-3);
+  min-width: 0;
+}
+
+/* The sizes in two columns, so the five fit without scrolling. */
+.tb-paper__choices .tb-radio-group[data-look="list"] .tb-radio-group__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tb-paper__picture {
+  display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  padding: 6px 8px;
-}
-
-.tb-paper__option--row {
-  flex-direction: row;
-  gap: 8px;
-}
-
-.tb-paper__option span {
+  gap: var(--tb-space-2);
+  width: 120px;
+  margin: var(--tb-space-4) 0 0;
   color: var(--tb-text-muted);
-  font-size: 0.75rem;
-  white-space: nowrap;
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+  text-align: center;
 }
 
-.tb-paper__option[aria-pressed="true"] {
-  border-color: var(--tb-accent);
-  box-shadow: inset 0 0 0 1px var(--tb-accent);
-  background: var(--tb-selected-bg);
-  color: var(--tb-selected-fg);
+.tb-paper__sheet {
+  fill: var(--tb-paper);
+  stroke: var(--tb-border-strong);
+  stroke-width: 1;
+  transition:
+    width var(--tb-motion),
+    height var(--tb-motion),
+    x var(--tb-motion),
+    y var(--tb-motion);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-paper__sheet {
+    transition: none;
+  }
+}
+
+/* A narrow dialog: the picture goes under the choices. */
+@media (max-width: 560px) {
+  .tb-paper {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tb-paper__picture {
+    width: auto;
+    margin-top: 0;
+  }
 }

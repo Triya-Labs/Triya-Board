@@ -68,7 +68,9 @@ export function Dialog({ heading, testId, onSubmit, onCancel, children, wide }: 
   };
 
   return (
-    <div className="tb-dialog-backdrop">
+    // Excalidraw closes its sidebar (the dock) on a tap outside it; a dialog opened from the dock
+    // belongs to it, so a tap in a dialog does not count (UI-11).
+    <div className="tb-dialog-backdrop" data-prevent-outside-click>
       <form
         ref={form}
         className={wide ? "tb-dialog tb-dialog--wide" : "tb-dialog"}

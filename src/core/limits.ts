@@ -453,3 +453,10 @@ export const THUMBNAIL_MAX_ELEMENTS = 3_000;
 export const THUMBNAIL_BACKFILL_PER_VISIT = 10;
 /** How long Home must have been on screen before it starts making missing pictures. */
 export const THUMBNAIL_BACKFILL_DELAY_MS = 1_500;
+
+/**
+ * The dock (UI-11, Phase 15, D-060). Pinned, it is kept open beside the canvas only while the
+ * canvas is wider than this, in CSS pixels; narrower, it lies over the canvas. It is Excalidraw's
+ * own rule for its sidebar (`dockedSidebarBreakpoint`), set here so that both agree.
+ */
+export const DOCK_MIN_CANVAS_WIDTH_PX = 1229;

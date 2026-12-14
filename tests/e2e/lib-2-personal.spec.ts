@@ -49,9 +49,11 @@ test.describe("LIB-2: the personal library", () => {
     await openEditor(page);
     await openLibrary(page);
     await expect(page.getByTestId("library-mine-empty")).toBeVisible();
-    // Nothing selected: the panel says what to do.
-    await press(page, page.getByTestId("library-add-selection"));
-    await expect(notice(page, "Select shapes on the board first")).toBeVisible();
+    // Nothing selected: "Add selection" cannot be pressed, and the panel says what to do (UI-13).
+    await expect(page.getByTestId("library-add-selection")).toBeDisabled();
+    await expect(page.getByTestId("library-add-hint")).toHaveText(
+      "Select shapes on the board to add them to My library.",
+    );
 
     await addRectangle(page, "Pump skid");
     expect(await itemNames(page, "mine")).toEqual(["Pump skid"]);
