@@ -40,6 +40,16 @@ const CAPTURED = JSON.parse(
   ),
 ) as Captured;
 
+/** The newest time the captured records hold: when the board went to the Trash. */
+const LAST_PHASE_2_ACTIVITY = Math.max(
+  ...CAPTURED.databases
+    .flatMap((database) => database.stores)
+    .filter((store) => store.name === "trash")
+    .flatMap((store) =>
+      store.records.map((record) => (record.value as { trashedAt: number }).trashedAt),
+    ),
+);
+
 const RESTORE_PATH = "/__sto-7-restore";
 const FIRST_BOARD = "86016c51-396e-4565-bd6b-9fa85063c8d6";
 const WALL_SECTION = "451ae853-1cb0-4bbf-968c-ac4a0ba02a5c";
@@ -51,6 +61,11 @@ const WALL_SECTION = "451ae853-1cb0-4bbf-968c-ac4a0ba02a5c";
  * 30 days, and the fixture would otherwise age out of the test.
  */
 async function restorePhase2Storage(page: Page): Promise<void> {
+  // The app's clock starts an hour after the person last worked in Phase 2, and then runs on as
+  // usual, so the data never gets older than that. Otherwise the test changes with the calendar:
+  // from a week after the capture, the backup reminder (STO-3) opens over the home screen on an
+  // iPad, as it would for a person who really stayed away that long.
+  await page.clock.install({ time: LAST_PHASE_2_ACTIVITY + 60 * 60 * 1000 });
   await page.route(`**${RESTORE_PATH}`, (route) =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Restore</title>" }),
   );
