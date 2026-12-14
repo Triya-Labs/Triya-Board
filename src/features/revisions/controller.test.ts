@@ -62,6 +62,7 @@ async function start(options: Options = {}) {
       elements: canvasState.elements as unknown as readonly StoredElement[],
       appState: { scrollX: canvasState.view },
       fingerprint: `${JSON.stringify(canvasState.elements)}|${canvasState.view}`,
+      contentFingerprint: JSON.stringify(canvasState.elements),
     }),
     availableFileIds: (ids: readonly string[]) =>
       ids.filter((id) => !canvasState.loading.includes(id)),
@@ -484,6 +485,18 @@ describe("confirming (REV-1, REV-4)", () => {
       "error: The board changed while the preview was open. Preview it again.",
     ]);
     expect(await started.db.revisions.count()).toBe(0);
+  });
+
+  it("still issues when only the view moved while the preview was open (D-086)", async () => {
+    const started = await start();
+    await started.controller.preview({ label: "A", date: "2026-12-06", description: "" });
+    // As when a sheet just placed is still scrolling into view, or the user pans.
+    started.canvasState.view = 240;
+
+    await started.controller.confirmIssue();
+    expect(started.controller.getState().dialog).toBeUndefined();
+    expect(started.calls.notices).toEqual(["info: Rev A issued"]);
+    expect(await started.db.revisions.count()).toBe(1);
   });
 
   it("stores nothing when storing fails, and says so", async () => {

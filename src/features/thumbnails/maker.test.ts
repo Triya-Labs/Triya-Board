@@ -18,7 +18,9 @@ function canvasWith(count: number) {
       })) as never,
     getFiles: () => ({ f1: { id: "f1" } }) as unknown as BinaryFiles,
     snapshotScene: () =>
-      state.gone ? undefined : { elements: [], appState: {}, fingerprint: "x" },
+      state.gone
+        ? undefined
+        : { elements: [], appState: {}, fingerprint: "x", contentFingerprint: "x" },
     getAppState: () => ({ cursorButton: state.cursor }) as never,
   };
   return { canvas, state };

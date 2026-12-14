@@ -586,7 +586,7 @@ export function createRevisionsController(
               pdf,
               pages: previewPages(elements, pdf),
               outside: outsideElements(elements),
-              fingerprint: snapshot.fingerprint,
+              fingerprint: snapshot.contentFingerprint,
             },
           },
         });
@@ -606,8 +606,9 @@ export function createRevisionsController(
       const { details } = prepared;
       await run("Issuing…", "The revision could not be stored. Nothing was issued.", async () => {
         // The PDF shows the board as it was when the preview was made. If the board has moved on
-        // since, issuing would freeze something the user has not seen.
-        if (canvas.snapshotScene()?.fingerprint !== prepared.fingerprint) {
+        // since, issuing would freeze something the user has not seen. The view is not the
+        // board: a sheet still scrolling into view, or a pan, is no change (D-086).
+        if (canvas.snapshotScene()?.contentFingerprint !== prepared.fingerprint) {
           notify("error", "The board changed while the preview was open. Preview it again.");
           update({ dialog: { kind: "issue", details } });
           return;

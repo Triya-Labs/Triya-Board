@@ -1668,6 +1668,11 @@ PDF actions; the PDF menu, the Revisions tab and the main menu read it.
   before handing it out, so a DRAFT never leaves unseen.
 - Issuing ends with the toast "Rev A issued" and its action "Download issued PDF", which saves the
   stored PDF.
+- The check that the board did not change while the preview was open (D-029) compares the
+  elements only (`contentFingerprint`), not the view. A sheet placed by "Fit to drawing" scrolls
+  into view over 250 ms; on a slow machine that animation was still running when the PDF was
+  made, and the issue was refused as "The board changed while the preview was open". The view is
+  not in the PDF, and the frozen board keeps the view of the preview.
 
 ### D-087 · 2026-12-14 · The Revisions tab: Working draft first, then the issued revisions (UI-16)
 
