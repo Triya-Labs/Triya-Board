@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { boardPath } from "./canvas.ts";
+import { boardPath, chooseFromPdfMenu } from "./canvas.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 
@@ -128,7 +128,7 @@ export type StripVariantName = "none" | "minimal" | "minimal-with-revisions";
 /** Chooses the board's title strip in the sheet list, and closes the list again. */
 export async function chooseStripVariant(page: Page, variant: StripVariantName): Promise<void> {
   const panel = page.getByTestId("sheet-panel");
-  if ((await panel.count()) === 0) await press(page, page.getByTestId("toggle-sheets"));
+  if ((await panel.count()) === 0) await chooseFromPdfMenu(page, "sheets");
   await expect(panel).toBeVisible();
   await press(page, page.getByTestId(`strip-${variant}`));
   await expect(page.getByTestId("strip-variant")).toHaveAttribute("data-variant", variant);

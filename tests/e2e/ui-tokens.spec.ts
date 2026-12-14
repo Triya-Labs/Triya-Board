@@ -23,7 +23,7 @@ const look = (element: Element) => {
 
 test.describe("UI-1: one visual language with Excalidraw", () => {
   for (const theme of ["light", "dark"] as const) {
-    test(`the annotation tools and the board bar match Excalidraw's islands and font, ${theme}`, async ({
+    test(`the rail, the document island and the view group match Excalidraw's islands and font, ${theme}`, async ({
       page,
     }) => {
       await openEditor(page);
@@ -31,15 +31,26 @@ test.describe("UI-1: one visual language with Excalidraw", () => {
       const island = await page.locator(".Island.App-toolbar").first().evaluate(look);
       const canvas = await page.locator(".excalidraw").first().evaluate(look);
       const rail = await page.getByTestId("annotation-tools").evaluate(look);
+      const documentIsland = await page.getByTestId("document-island").evaluate(look);
+      const viewGroup = await page.getByTestId("view-group").evaluate(look);
       const control = await page.getByTestId("board-title").evaluate(look);
 
-      // The rail is an island of Excalidraw's own kind: background, shadow, corners.
-      expect(rail.background).toBe(island.background);
-      expect(rail.shadow).toBe(island.shadow);
-      expect(rail.radius).toBe(island.radius);
-      // The bar's controls have Excalidraw's corners and its UI font, Assistant.
+      // The rail, the document island and the view group are islands of Excalidraw's own kind:
+      // background, shadow, corners (UI-5, UI-6, UI-7).
+      for (const [name, own] of [
+        ["rail", rail],
+        ["document island", documentIsland],
+        ["view group", viewGroup],
+      ] as const) {
+        expect(own.background, name).toBe(island.background);
+        expect(own.shadow, name).toBe(island.shadow);
+        expect(own.radius, name).toBe(island.radius);
+      }
+      // The island's controls have Excalidraw's corners and its UI font, Assistant. The island
+      // sits over the canvas, outside Excalidraw's own element, so the font list after the
+      // first family is the app's own.
       expect(control.radius).toBe(island.radius);
-      expect(control.font).toBe(canvas.font);
+      expect(control.font.split(",")[0]).toBe(canvas.font.split(",")[0]);
       expect(control.font).toMatch(/^Assistant,/);
       // And the dark island really is Excalidraw's dark one.
       expect(island.background).toBe(theme === "dark" ? "rgb(35, 35, 41)" : "rgb(255, 255, 255)");

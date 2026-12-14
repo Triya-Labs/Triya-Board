@@ -1,0 +1,180 @@
+/*
+ * The document island (UI-5): top left, after Excalidraw's menu button, never reaching its
+ * toolbar (--tb-doc-room is measured, see DocumentIsland.tsx). Excalidraw's island look.
+ */
+.tb-doc {
+  position: absolute;
+  top: calc(var(--tb-safe-top) + 16px);
+  left: var(--tb-doc-left, 60px);
+  z-index: var(--tb-z-banner);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  max-width: var(--tb-doc-room, calc(50% - 343px));
+  padding: 2px;
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+  white-space: nowrap;
+}
+
+.tb-doc > a,
+.tb-doc > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: var(--tb-target);
+  height: var(--tb-target);
+  padding: 0 var(--tb-space-2);
+  border: 0;
+  border-radius: var(--tb-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-doc > a {
+  justify-content: center;
+  padding: 0;
+}
+
+.tb-doc > :is(a, button):hover:not(:disabled) {
+  background: var(--tb-surface-hover);
+}
+
+.tb-doc > :is(a, button):focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-doc > button:disabled {
+  cursor: default;
+}
+
+/* The breadcrumb goes first when room is short, then the title; the number never does. */
+.tb-doc__crumb {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: var(--tb-space-1);
+  color: var(--tb-text-muted);
+  text-overflow: ellipsis;
+}
+
+.tb-doc__crumb::after {
+  content: " ›";
+}
+
+.tb-doc > .tb-doc__name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tb-doc__number {
+  flex: none;
+  font-weight: var(--tb-weight-bold);
+}
+
+.tb-doc__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The full name on keyboard focus, under the island: it may be shortened above. */
+.tb-doc__name:focus-visible::after {
+  content: attr(data-full);
+  position: absolute;
+  top: calc(100% + var(--tb-space-1));
+  left: 0;
+  max-width: 60vw;
+  padding: var(--tb-space-1) var(--tb-space-2);
+  overflow: hidden;
+  border-radius: var(--tb-radius-xs);
+  background: var(--tb-text);
+  color: var(--tb-bg);
+  font-size: var(--tb-text-xs);
+  text-overflow: ellipsis;
+}
+
+.tb-doc > .tb-doc__status {
+  color: var(--tb-text-muted);
+}
+
+.tb-doc__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--tb-radius-round);
+  background: currentColor;
+}
+
+.tb-doc__status[data-tone="ok"] .tb-doc__dot {
+  color: var(--tb-ok);
+}
+
+.tb-doc > .tb-doc__status[data-tone="attention"] {
+  color: var(--tb-attention);
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-doc > .tb-doc__status[data-tone="danger"] {
+  color: var(--tb-danger);
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-doc > .tb-doc__action--primary {
+  background: var(--tb-accent);
+  color: var(--tb-on-accent);
+}
+
+/* Little room: no breadcrumb, and the status is its dot (its word stays for screen readers). */
+.tb-doc[data-fit="compact"] .tb-doc__crumb {
+  display: none;
+}
+
+.tb-doc[data-fit="compact"] .tb-doc__word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tb-doc[data-fit="compact"] > .tb-doc__status {
+  justify-content: center;
+  padding: 0;
+}
+
+/*
+ * An iPad held upright (D-041): Excalidraw's top row has no room, so the island moves into a
+ * row of its own below the canvas, the width of the screen. The canvas ends above that row, so
+ * the row covers nothing of the drawing. The view group stays in Excalidraw's bottom row.
+ */
+@media (max-width: 900px) and (orientation: portrait) {
+  .tb-editor {
+    background: var(--tb-bg);
+  }
+
+  .tb-editor .triya-canvas {
+    bottom: calc(var(--tb-target) + 24px + var(--tb-safe-bottom));
+  }
+
+  .tb-doc {
+    top: auto;
+    bottom: calc(var(--tb-safe-bottom) + 10px);
+    left: var(--tb-space-2);
+    /* The PDF button is at the other end of the row. */
+    max-width: calc(100% - 120px - 3 * var(--tb-space-2));
+  }
+}

@@ -1,5 +1,6 @@
 import {
   andWaitForSave,
+  chooseStyle,
   drawShape,
   elementValues,
   interactiveCanvas,
@@ -7,6 +8,7 @@ import {
   openMainMenu,
   quickSketchByShortcut,
   selectTool,
+  styleShown,
   waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
@@ -18,7 +20,7 @@ const EXCALIFONT = 5;
 test.describe("CAN-2: clean by default, hand-drawn one click away, last style remembered", () => {
   test("a new board draws clean: no roughness and the clean font", async ({ page }) => {
     await openEditor(page);
-    await expect(page.getByTestId("style-toggle")).toHaveText("Clean");
+    await expect(styleShown(page)).toHaveText("Clean");
 
     await drawShape(page, "rectangle", { x: 0.5, y: 0.2 }, { x: 0.7, y: 0.35 });
     await selectTool(page, "text");
@@ -39,9 +41,12 @@ test.describe("CAN-2: clean by default, hand-drawn one click away, last style re
     const toggle = page.getByTestId("style-toggle");
     await drawShape(page, "rectangle", { x: 0.5, y: 0.2 }, { x: 0.65, y: 0.32 });
 
-    await press(page, toggle);
-    await expect(toggle).toHaveText("Hand-drawn");
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await chooseStyle(page, "hand-drawn");
+    await expect(styleShown(page)).toHaveText("Hand-drawn");
+    await expect(toggle.getByRole("radio", { name: "Hand-drawn" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     await drawShape(page, "rectangle", { x: 0.7, y: 0.2 }, { x: 0.85, y: 0.32 });
     await selectTool(page, "text");
     const box = await interactiveCanvas(page).boundingBox();
@@ -50,9 +55,12 @@ test.describe("CAN-2: clean by default, hand-drawn one click away, last style re
     await page.keyboard.type("Sketchy");
     await page.keyboard.press("Escape");
 
-    await press(page, toggle);
-    await expect(toggle).toHaveText("Clean");
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await chooseStyle(page, "clean");
+    await expect(styleShown(page)).toHaveText("Clean");
+    await expect(toggle.getByRole("radio", { name: "Hand-drawn" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
     await drawShape(page, "ellipse", { x: 0.5, y: 0.7 }, { x: 0.65, y: 0.8 });
 
     expect(await elementValues(page, "roughness")).toEqual([0, 1, 1, 0]);
@@ -62,21 +70,21 @@ test.describe("CAN-2: clean by default, hand-drawn one click away, last style re
   test("a new board starts in the style used last, and a board keeps its own", async ({ page }) => {
     await openEditor(page);
     await andWaitForSave(page, async () => {
-      await press(page, page.getByTestId("style-toggle"));
+      await chooseStyle(page, "hand-drawn");
       await drawShape(page, "rectangle");
     });
     expect(await elementValues(page, "roughness")).toEqual([1]);
 
     // A new board, by Quick sketch: it starts hand-drawn.
     await quickSketchByShortcut(page);
-    await expect(page.getByTestId("style-toggle")).toHaveText("Hand-drawn");
+    await expect(styleShown(page)).toHaveText("Hand-drawn");
     await andWaitForSave(page, () => drawShape(page, "ellipse"));
     expect(await elementValues(page, "roughness")).toEqual([1]);
 
     // After a reload the board is still hand-drawn.
     await page.reload();
     await waitForCanvas(page);
-    await expect(page.getByTestId("style-toggle")).toHaveText("Hand-drawn");
+    await expect(styleShown(page)).toHaveText("Hand-drawn");
     await drawShape(page, "diamond", { x: 0.5, y: 0.7 }, { x: 0.65, y: 0.85 });
     expect(await elementValues(page, "roughness")).toEqual([1, 1]);
   });
@@ -89,10 +97,10 @@ test.describe("CAN-2: clean by default, hand-drawn one click away, last style re
       await press(page, page.locator('label:has(input[name="sloppiness"])').nth(1));
       await drawShape(page, "rectangle");
     });
-    await expect(page.getByTestId("style-toggle")).toHaveText("Hand-drawn");
+    await expect(styleShown(page)).toHaveText("Hand-drawn");
 
     await quickSketchByShortcut(page);
-    await expect(page.getByTestId("style-toggle")).toHaveText("Hand-drawn");
+    await expect(styleShown(page)).toHaveText("Hand-drawn");
     await drawShape(page, "ellipse");
     expect(await elementValues(page, "roughness")).toEqual([1]);
   });
@@ -103,8 +111,14 @@ test.describe("CAN-2: clean by default, hand-drawn one click away, last style re
     // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
     const target = await minTarget(page);
     await openEditor(page);
-    for (const id of ["style-toggle", "board-home", "board-title"]) {
-      const box = await page.getByTestId(id).boundingBox();
+    const controls = [
+      ["clean", page.getByTestId("style-toggle").locator('[data-value="clean"]')],
+      ["hand-drawn", page.getByTestId("style-toggle").locator('[data-value="hand-drawn"]')],
+      ["board-home", page.getByTestId("board-home")],
+      ["board-title", page.getByTestId("board-title")],
+    ] as const;
+    for (const [id, control] of controls) {
+      const box = await control.boundingBox();
       expect(box?.height, id).toBeGreaterThanOrEqual(target);
       expect(box?.width, id).toBeGreaterThanOrEqual(target);
     }
@@ -112,7 +126,7 @@ test.describe("CAN-2: clean by default, hand-drawn one click away, last style re
     await openMainMenu(page);
     await expect(page.getByTestId("menu-toggle-style")).toHaveText("Hand-drawn style");
     await press(page, page.getByTestId("menu-toggle-style"));
-    await expect(page.getByTestId("style-toggle")).toHaveText("Hand-drawn");
+    await expect(styleShown(page)).toHaveText("Hand-drawn");
     await drawShape(page, "rectangle");
     expect(await elementValues(page, "roughness")).toEqual([1]);
   });

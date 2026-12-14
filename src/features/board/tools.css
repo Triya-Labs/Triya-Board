@@ -30,3 +30,156 @@
   white-space: normal;
   text-align: left;
 }
+
+/* ---- The bottom row (UI-6): backup status on the left, the view group on the right ---- */
+.excalidraw .footer-center:has(.tb-footer-row) {
+  justify-content: stretch;
+}
+
+.tb-footer-row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tb-space-3);
+  min-width: 0;
+  font-family: var(--tb-font);
+}
+
+.tb-view-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tb-space-1);
+  padding: 2px;
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+  color: var(--tb-text);
+}
+
+.tb-view-group .tb-radio-group {
+  gap: 0;
+}
+
+/* ---- The PDF menu button (UI-6), in Excalidraw's top-right row ---- */
+.excalidraw .tb-pdf-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--tb-target);
+  padding: 0 var(--tb-space-3) 0 var(--tb-space-2);
+  border: 0;
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.excalidraw .tb-pdf-button[aria-expanded="true"] {
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
+}
+
+.excalidraw .tb-pdf-button:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.excalidraw .tb-pdf-button:disabled {
+  cursor: default;
+  color: var(--tb-text-muted);
+}
+
+.excalidraw .tb-pdf-button:hover:not(:disabled, [aria-expanded="true"]) {
+  background: var(--tb-surface-hover);
+}
+
+/*
+ * An iPad held upright: Excalidraw's top row has no room left, so the PDF button sits at the
+ * right end of the row of its own below the canvas, with the document island (D-041).
+ */
+@media (max-width: 900px) and (orientation: portrait) {
+  .excalidraw .tb-pdf-button {
+    position: fixed;
+    right: var(--tb-space-2);
+    bottom: calc(var(--tb-safe-bottom) + 10px);
+  }
+}
+
+/* ---- The first-use cue (UI-10): under the toolbar, centred, on a blank board ---- */
+.tb-first-use {
+  position: absolute;
+  /* Below Excalidraw's hint line under the toolbar, which can take two lines. */
+  top: calc(var(--tb-safe-top) + 116px);
+  left: calc((100% - var(--tb-dock-w)) / 2);
+  z-index: var(--tb-z-banner);
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-2);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - var(--tb-dock-w) - 2 * 72px);
+  padding: var(--tb-space-1) var(--tb-space-1) var(--tb-space-1) var(--tb-space-4);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+  transform: translateX(-50%);
+}
+
+.tb-first-use__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: var(--tb-space-2);
+}
+
+.tb-first-use > button {
+  flex: none;
+}
+
+/* ---- The status popover (UI-5) ---- */
+.tb-status-popover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tb-space-2);
+  width: 300px;
+  max-width: 100%;
+  padding: var(--tb-space-3);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+.tb-status-popover p {
+  margin: 0;
+  color: var(--tb-text-muted);
+}
+
+.tb-status-popover .tb-status-popover__heading {
+  margin: 0;
+  color: var(--tb-text);
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-status-popover h3.tb-status-popover__heading {
+  margin-top: var(--tb-space-2);
+}
+
+.tb-status-popover .tb-status-popover__draft {
+  color: var(--tb-attention);
+}
+
+.tb-status-popover .tb-backup-status {
+  align-self: stretch;
+}

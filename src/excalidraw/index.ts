@@ -5,6 +5,7 @@
 export type {
   BoardCanvasLoaderProps,
   BoardCanvasProps,
+  CanvasMenuGroup,
   CanvasMenuItem,
   InitialScene,
 } from "./BoardCanvas";
@@ -22,4 +23,6 @@ export type {
 export { CANVAS_LAYER_CLASS } from "./canvasLayer";
 export { preloadBoardCanvas } from "./loader";
 export type { ThumbnailPainter, ThumbnailPicture } from "./thumbnail";
+export type { TopRowRoom } from "./topRow";
+export { measureTopRow, watchTopRow } from "./topRow";
 export type * from "./types";

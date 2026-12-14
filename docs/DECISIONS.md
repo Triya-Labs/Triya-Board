@@ -1310,6 +1310,65 @@ no frame is a blank page (UI-20).
   the bench page, the PERF-1 baseline, is byte for byte what it was; the app's production build
   has no gallery (`ui-gallery.spec.ts` checks `dist`).
 
+### D-055 · 2026-12-14 · The editor's own controls sit in Excalidraw's zones, measured not guessed
+
+- Excalidraw has no top-left render prop, so the **document island** is placed by `EditorScreen`
+  over the canvas. `src/excalidraw/topRow.ts` measures Excalidraw's menu button and toolbar (a
+  `ResizeObserver` on its layer, so a docked sidebar counts) and gives the island the room
+  between them as `--tb-doc-left` and `--tb-doc-room`. The title shortens inside that room; the
+  number and the status never do. With less than 320 px of room (`ISLAND_FULL_ROOM_PX`) the
+  island goes compact: the breadcrumb hides and the status keeps its dot, with the word for
+  assistive tech and in the tooltip.
+- The **PDF menu** uses `renderTopRightUI`; the **view group** and the compact backup status use
+  Excalidraw's `Footer` (one row, `justify-content: space-between`); Excalidraw's help stays
+  last. Nothing is drawn over Excalidraw's own controls, which `ui-zones.spec.ts` checks at the
+  seven viewports with a 70-character title, the cue, a tool active and the sidebar open.
+- **Upright iPad** (D-041): the island and the PDF button go in a row of their own under the
+  canvas. The view group stays in Excalidraw's bottom row, where it fits beside the backup
+  status; the phase file had put it in the own row, which would have needed a second row.
+- Tapping the name opens "Title and number…"; a mouse click waits `DOUBLE_CLICK_WAIT_MS` (250 ms)
+  for a double-click, which edits the title in place. A tap opens the dialog at once.
+
+### D-056 · 2026-12-14 · The backup status stays on screen; the status popover holds a copy
+
+- The bottom bar is gone, but STO-3 asks for the backup status to be always visible. The compact
+  `BackupStatus` (unchanged, test id `backup-status`) sits at the left of Excalidraw's bottom
+  row, and the status popover holds a second, full one (`popover-backup-status`). Phase 20 owns
+  its wording; the draft banner is replaced by the island's "Draft · since Rev X".
+- A failed save keeps "Could not save" with Retry until a save succeeds. Retry touches the
+  autosaver and flushes at once.
+
+### D-057 · 2026-12-14 · The main menu: groups, icons, one row height, no "Reset the canvas"
+
+- Triya Board's items are built in `src/features/board/tools.tsx` (lazy) and handed to the canvas
+  with a group and an icon; `ExcalidrawCanvas` renders a `MainMenu.Group` per group (Board,
+  Insert, Output, View, Help) with our items first and Excalidraw's default items after them
+  (Export image in Output; Find on canvas and the background colours in View; Help in Help).
+  `MainMenu.DefaultItems.ClearCanvas` is not rendered (Q7): it cleared a draft outside the Trash.
+- Every row of the main menu, ours and Excalidraw's, is `--tb-target` high (36 px with a mouse,
+  44 px by touch), so the rows match. Excalidraw's own menu rows grow to 44 px by touch with them.
+- Excalidraw's menu button has no accessible name. `nameMenuButton()` sets `aria-label="Main
+  menu"` on it after each render: an attribute on its element, not a patch of its code.
+- The Board group has both "Rename" (in place) and "Title and number…" (the dialog).
+
+### D-058 · 2026-12-14 · The annotation rail takes Excalidraw's active-tool state
+
+- A rail tool is Excalidraw's custom tool (`setActiveTool({ type: "custom" })`, as D-039 drives
+  it), so no Excalidraw tool shows as active; Escape returns to the selection tool. The rail holds the four tools only; Grid and Snap moved to the view
+  group.
+- While a tool is active an instruction line sits above the bottom row (role `status`), and
+  toasts move up above it. "Renumber balloons" shows beside the rail while the balloon tool is
+  active or a balloon is selected, with how many labels it would change (`renumberCount` in
+  `src/smart/annotations.ts`, the same order as `renumberBalloons`); it is disabled at zero.
+
+### D-059 · 2026-12-14 · The first-use cue is remembered per device in `settings`
+
+- The cue shows on a board with no elements while the selection tool is active and no sidebar is
+  open, under Excalidraw's hint line. It goes for good on dismissal (`settings` key
+  `firstUseCueDismissed`, a new key, not a format change: settings stay on the device) and for
+  this board once something is drawn. Its buttons are Add a sheet… and Insert PDF pages….
+- It is not shown in a read-only window.
+
 ### D-065 · 2026-12-14 · The Explorer replaces the project tree and its action sheets (TREE-1 … TREE-8)
 
 - `src/features/projects/` is retired. Its project dialog moved to `src/features/explorer/`; the

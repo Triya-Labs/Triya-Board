@@ -29,6 +29,16 @@ export const TOOLTIP_DELAY_MS = 400;
 export const TOOLTIP_TOUCH_SHOW_MS = 1_500;
 
 /**
+ * The document island (UI-5) shows its breadcrumb and its status word only when the top row
+ * leaves it this much room; with less it shows Home, the number, as much of the title as fits,
+ * and the status as a dot. The number is never shortened.
+ */
+export const ISLAND_FULL_ROOM_PX = 320;
+
+/** A click on the board's name with a mouse waits this long for a second click (UI-5). */
+export const DOUBLE_CLICK_WAIT_MS = 250;
+
+/**
  * How much slower than plain Excalidraw the editor may be to become interactive, as a ratio
  * (PERF-1, ARCHITECTURE §12). 1.1 means "at most 10 % slower". Checked by tests/e2e/perf.spec.ts.
  */

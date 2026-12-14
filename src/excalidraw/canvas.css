@@ -3,9 +3,13 @@
   inset: 0;
 }
 
-/* Triya Board's own items in the canvas menu follow the app's touch-target rule (PRD §2). */
-.excalidraw .triya-menu-item {
-  min-height: 44px;
+/*
+ * Every row of the canvas menu, Triya Board's and Excalidraw's own, has one height: the app's
+ * target size (36 px with a mouse, 44 px by touch; D-050). Only the main menu, not the toolbar's
+ * dropdown, holds Triya Board's groups.
+ */
+.excalidraw .dropdown-menu:has(.triya-menu-group) .dropdown-menu-item {
+  height: var(--tb-target);
 }
 
 /*

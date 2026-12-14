@@ -277,9 +277,10 @@ test.describe("TTL-1, TTL-2: every sheet carries a title strip", () => {
     const sheet = await placeSheet(page);
     await stripOn(page, sheet);
 
-    // Take the sheet by its left edge and move it.
+    // Take the sheet by its left edge and move it, up, so that the corner pulled next stays clear
+    // of the view group in the bottom row of a 720 px window.
     const hold = { x: sheet.x, y: sheet.y + sheet.height * 0.3 };
-    await dragInDrawing(page, hold, { x: hold.x + 90, y: hold.y + 60 });
+    await dragInDrawing(page, hold, { x: hold.x + 90, y: hold.y - 60 });
     await expect.poll(async () => (await sheetsOnCanvas(page))[0]?.x).not.toBeCloseTo(sheet.x, 0);
     const [moved] = await sheetsOnCanvas(page);
     if (!moved) throw new Error("The sheet is gone");

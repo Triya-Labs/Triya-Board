@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { andWaitForSave, boardPath, drawShape } from "./canvas.ts";
+import { andWaitForSave, boardPath, chooseFromPdfMenu, drawShape } from "./canvas.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import type { SheetOnCanvas } from "./sheets.ts";
@@ -31,15 +31,15 @@ export interface StoredRevision {
 
 /** Waits until the revision tools are loaded and the board's revisions have been read. */
 export async function waitForRevisions(page: Page): Promise<void> {
-  await expect(page.getByTestId("toggle-revisions")).toBeEnabled();
+  await expect(page.getByTestId("pdf-menu")).toBeEnabled();
   await expect(page.getByTestId("revisions-ready")).toBeAttached();
 }
 
-/** Opens the revision list from the board bar. */
+/** Opens the revision list from the PDF menu. */
 export async function openRevisionList(page: Page): Promise<Locator> {
   await waitForRevisions(page);
   const panel = page.getByTestId("revision-panel");
-  if ((await panel.count()) === 0) await press(page, page.getByTestId("toggle-revisions"));
+  if ((await panel.count()) === 0) await chooseFromPdfMenu(page, "revisions");
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -336,8 +336,9 @@ export async function pageOperations(
   }
 }
 
-/** The draft banner (REV-9). */
-export const draftBanner = (page: Page): Locator => page.getByTestId("draft-banner");
+/** The draft state (REV-9): the document island's status while it says "Draft · since Rev X". */
+export const draftBanner = (page: Page): Locator =>
+  page.locator('[data-testid="save-status"][data-draft]');
 
 export interface PagePixels {
   readonly width: number;

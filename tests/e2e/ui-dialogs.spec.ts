@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { openEditor } from "./canvas.ts";
+import { chooseFromMainMenu, openEditor } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { leaveBoard, treeRow } from "./home.ts";
 import { dialogFitProblems } from "./touchAudit.ts";
@@ -83,13 +83,21 @@ test.describe("UI-14: every dialog has one layout and closes the same ways", () 
       await expect(dialog).toBeVisible();
       return { dialog, opener };
     };
-    for (const [openerId, dialogId] of [
-      ["board-title", "rename-dialog"],
-      ["add-sheet", "paper-dialog"],
-      ["backup-status", "backup-dialog"],
-    ] as const) {
-      await checkDialog(page, fromBar(openerId, dialogId));
-      const { dialog } = await fromBar(openerId, dialogId)();
+    // Add a sheet is in the main menu (UI-8): the keyboard goes back to the menu's button.
+    const fromMenu = (itemId: string, dialogId: string) => async () => {
+      const opener = page.getByTestId("main-menu-trigger");
+      await chooseFromMainMenu(page, itemId);
+      const dialog = page.getByTestId(dialogId);
+      await expect(dialog).toBeVisible();
+      return { dialog, opener };
+    };
+    for (const opens of [
+      fromBar("board-title", "rename-dialog"),
+      fromMenu("add-sheet", "paper-dialog"),
+      fromBar("backup-status", "backup-dialog"),
+    ]) {
+      await checkDialog(page, opens);
+      const { dialog } = await opens();
       await expectOneRowFooter(page, dialog);
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
