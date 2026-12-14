@@ -316,6 +316,11 @@ export interface RevisionsRepository {
   openAsNewBoard(id: string): Promise<BoardRecord>;
   /** The frozen board of a revision, with its images (REV-7). */
   scene(id: string): Promise<RevisionScene>;
+  /**
+   * How many sheets the frozen board has, which is how many pages its PDF has (UI-16). Reads the
+   * frozen board without its images.
+   */
+  sheetCount(id: string): Promise<number>;
   /** The PDF stored when the revision was issued (REV-7). */
   pdf(id: string): Promise<StoredPdf>;
 }

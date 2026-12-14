@@ -238,7 +238,7 @@ export async function chooseFromMainMenu(page: Page, id: string): Promise<void> 
 /** Chooses an entry of the PDF menu at the top right (UI-6). */
 export async function chooseFromPdfMenu(
   page: Page,
-  item: "download" | "issue" | "sheets" | "revisions",
+  item: "download" | "issue" | "insert-pdf" | "empty-trash" | "sheets" | "revisions",
 ): Promise<void> {
   await press(page, page.getByTestId("pdf-menu"));
   await press(page, page.getByTestId(`menu-pdf-${item}`));

@@ -392,7 +392,17 @@ M4.
 `update-prompt.spec.ts` needs to "deploy" while the app is open. Each of its tests serves `dist/`
 from its own small server (`tests/e2e/distServer.ts`) that can start sending a changed service
 worker, so one test's deployment cannot disturb another. One test draws a moment before pressing
-"Reload to update" and finds the stroke after the reload.
+"Reload to update" and finds the stroke after the reload. Another drops the first request to
+take over, as Chrome can (D-089), and expects the page to ask again and reload.
+
+### Output and backup (from Phase 20)
+
+`tests/e2e/ui-15-output.spec.ts`, `ui-16-revisions.spec.ts` and `ui-17-backup.spec.ts`. Helpers:
+`exportCurrentPdf` in `tests/e2e/revisions.ts` reads the Working draft's button and, for a draft,
+goes through the draft preview (`downloadFromDraftPreview`); `revisionAction` presses a row's own
+buttons (`open`, `export`) or picks from its "…" menu (`menu-revision-<action>`);
+`chooseImport(page, "zip" | "folder")` in `tests/e2e/backup.ts` uses the dialog's import menu.
+The popover's "Download backup ZIP" needs `withoutSavePicker` on Chromium, like every export.
 
 ### Tablet (PRD §2, from Phase 12)
 

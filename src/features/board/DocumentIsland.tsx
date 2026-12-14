@@ -33,6 +33,8 @@ export interface DocumentIslandProps {
   readonly statusRef: RefObject<HTMLButtonElement | null>;
   readonly statusOpen: boolean;
   readonly onStatus: () => void;
+  /** Opens the board's revisions: what the Draft word does (UI-16). Until then, `onStatus`. */
+  readonly onDraft?: (() => void) | undefined;
   /** Tries the failed save again. */
   readonly onRetry: () => void;
   readonly takingOver: boolean;
@@ -75,6 +77,8 @@ export function DocumentIsland(props: DocumentIslandProps) {
   useEffect(() => () => clearTimeout(waiting.current), []);
 
   const [status, tone] = describeStatus(props);
+  // "Draft · since Rev A" leads to the revisions; every other word explains itself (UI-16).
+  const onDraft = tone === "attention" ? props.onDraft : undefined;
   const name = `${number ? `${number} ` : ""}${title}`;
   // Custom properties are not in React's style type, hence the cast.
   const style = room
@@ -157,11 +161,11 @@ export function DocumentIsland(props: DocumentIslandProps) {
         data-tone={tone}
         data-draft={props.draftSince ?? undefined}
         data-save-count={props.saveCount}
-        aria-haspopup="dialog"
-        aria-expanded={props.statusOpen}
-        aria-label={`${status}. Save and backup`}
+        aria-haspopup={onDraft ? undefined : "dialog"}
+        aria-expanded={onDraft ? undefined : props.statusOpen}
+        aria-label={`${status}. ${onDraft ? "Revisions" : "Save and backup"}`}
         title={status}
-        onClick={props.onStatus}
+        onClick={onDraft ?? props.onStatus}
       >
         <span className="tb-doc__dot" aria-hidden="true" />
         <span className="tb-doc__word">{status}</span>

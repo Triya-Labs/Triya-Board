@@ -23,7 +23,10 @@ function explain({ readOnly, saveStatus }: Pick<StatusPopoverProps, "readOnly" |
     ];
   }
   if (saveStatus === "error") {
-    return ["Could not save", "The last changes are not stored yet. Try again."];
+    return [
+      "Could not save",
+      "Your last changes are not stored in this browser yet. Keep this tab open and try again. If it keeps failing, storage may be full: empty the Trash, and download a backup ZIP to keep a copy.",
+    ];
   }
   if (saveStatus === "saving") return ["Saving…", "Your changes are being stored in this browser."];
   return [
@@ -33,8 +36,9 @@ function explain({ readOnly, saveStatus }: Pick<StatusPopoverProps, "readOnly" |
 }
 
 /**
- * The status popover (UI-5): what the status word means, and the backup status as it is today
- * (Phase 20 rewrites both into one save and backup panel).
+ * The save and backup popover (UI-5, UI-17): one calm place that says where the board is kept.
+ * Saving in this browser comes first, on its own; then the backup, the folder mirror and storage
+ * (the backup tools' summary), so "Saved" and "no backup yet" are never read as one state.
  */
 export function StatusPopover(props: StatusPopoverProps) {
   const [heading, text] = explain(props);
@@ -59,7 +63,7 @@ export function StatusPopover(props: StatusPopoverProps) {
             revision to record the change.
           </p>
         ) : null}
-        <h3 className="tb-status-popover__heading">Backup</h3>
+        <h3 className="tb-status-popover__heading">Backup and storage</h3>
         {props.backup}
       </div>
     </Popover>

@@ -128,10 +128,7 @@ test.describe("UI-18: the header", () => {
     await expect(page.getByTestId("home")).toBeVisible();
     await expect(backupStatus(page)).toHaveAttribute("data-mirror", "paused");
     // The long words of the Phase 9 cosmetic once wrapped the header.
-    await expect(backupStatus(page)).toHaveAttribute(
-      "aria-label",
-      /^Mirror paused — click to resume/,
-    );
+    await expect(backupStatus(page)).toHaveAttribute("aria-label", /^Mirror paused · Reconnect/);
     await checkHeaderAtWidths(page, "mirror paused");
   });
 });

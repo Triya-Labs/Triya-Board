@@ -123,7 +123,7 @@ test.describe("UI-5: the document island", () => {
     const popover = page.getByTestId("status-popover");
     await expect(popover).toBeVisible();
     await expect(popover).toContainText("Saved in this browser");
-    await expect(popover.getByTestId("popover-backup-status")).toBeVisible();
+    await expect(popover.getByTestId("popover-backup")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(popover).toHaveCount(0);
     await expect(status(page)).toBeFocused();

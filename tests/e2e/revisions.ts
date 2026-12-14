@@ -69,19 +69,27 @@ export function revisionRow(page: Page, label: string): Locator {
   return page.locator(`[data-testid="revision-item"][data-label="${label}"]`);
 }
 
-/** Opens the actions of a revision in the open list. */
+/** Opens the "…" menu of a revision in the open list (UI-16). */
 export async function openRevisionActions(page: Page, label: string): Promise<Locator> {
   await press(page, revisionRow(page, label).getByTestId("revision-actions"));
-  const sheet = page.getByTestId("action-sheet");
-  await expect(sheet).toBeVisible();
-  return sheet;
+  const menu = page.getByTestId("revision-menu");
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
-/** Runs one action of a revision in the open list. */
+/**
+ * Runs one action of a revision in the open list. "open" and "export" (Download issued PDF) are
+ * buttons on the row (UI-16); the others are in its "…" menu.
+ */
 export async function revisionAction(page: Page, label: string, action: string): Promise<void> {
-  const sheet = await openRevisionActions(page, label);
-  await press(page, sheet.getByTestId(`action-${action}`));
-  await expect(sheet).toHaveCount(0);
+  const row = revisionRow(page, label);
+  if (action === "open" || action === "export") {
+    await press(page, row.getByTestId(action === "open" ? "revision-open" : "revision-download"));
+    return;
+  }
+  const menu = await openRevisionActions(page, label);
+  await press(page, menu.getByTestId(`menu-revision-${action}`));
+  await expect(menu).toHaveCount(0);
 }
 
 export const issueDialog = (page: Page): Locator => page.getByTestId("issue-dialog");
@@ -256,10 +264,31 @@ export async function downloadFrom(page: Page, action: () => Promise<void>): Pro
   return { fileName: names.at(-1) ?? "", bytes: await readFile(path) };
 }
 
-/** "Export PDF" from the revision list: the board as it stands. */
+/**
+ * "Download draft PDF" from the revision list: the board as it stands. A draft is shown in its
+ * preview first and handed out from there (UI-15); with nothing changed since the latest
+ * revision the button is "Download issued PDF" and hands out the stored PDF at once.
+ */
 export async function exportCurrentPdf(page: Page): Promise<Downloaded> {
   await openRevisionList(page);
-  return downloadFrom(page, () => press(page, page.getByTestId("revision-export")));
+  const button = page.getByTestId("revision-export");
+  await expect(button).toBeEnabled();
+  const issued = (await button.textContent())?.includes("issued") ?? false;
+  return downloadFrom(page, async () => {
+    await press(page, button);
+    if (!issued) await downloadFromDraftPreview(page);
+  });
+}
+
+/** Waits for the draft preview to show the PDF, then presses its Download (UI-15). */
+export async function downloadFromDraftPreview(page: Page): Promise<void> {
+  const preview = page.getByTestId("draft-preview-dialog");
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  await expect(preview.getByTestId("pdf-preview")).toHaveAttribute("data-page-count", /^\d+$/, {
+    timeout: 30_000,
+  });
+  await press(page, preview.getByTestId("draft-preview-download"));
+  await expect(preview).toHaveCount(0);
 }
 
 /** The dialog of "Export PDF" on a board without sheets (OUT-4). */

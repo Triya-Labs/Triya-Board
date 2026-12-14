@@ -180,6 +180,6 @@
   color: var(--tb-attention);
 }
 
-.tb-status-popover .tb-backup-status {
+.tb-status-popover .tb-backup-summary {
   align-self: stretch;
 }

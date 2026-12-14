@@ -21,6 +21,8 @@ import {
   normaliseDescription,
   normaliseLabel,
 } from "@/core/revisions";
+import type { SceneElement } from "@/core/sheets";
+import { findSheets } from "@/core/sheets";
 import { boardDisplayName } from "@/core/tree";
 import { blobRecord, bytesRecord, storedFile } from "./blobRecords";
 import { BoardNotFoundError } from "./errors";
@@ -375,6 +377,12 @@ export function createRevisionsRepository(context: RevisionsContext): RevisionsR
       const scene = readScene(await db.blobs.get(revision.sceneBlob));
       const files = await db.blobs.bulkGet([...revision.fileIds]);
       return { ...scene, files: files.flatMap((record) => (record ? [storedFile(record)] : [])) };
+    },
+
+    async sheetCount(id) {
+      const revision = await liveRevision(id);
+      const scene = readScene(await db.blobs.get(revision.sceneBlob));
+      return findSheets(scene.elements as unknown as readonly SceneElement[]).length;
     },
 
     async pdf(id) {

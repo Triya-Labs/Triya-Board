@@ -149,8 +149,33 @@
   font-weight: 600;
 }
 
+/* The footer on one row (UI-17): Import backup on the left, Close and the ZIP on the right. */
 .tb-backup__actions {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.tb-backup__import {
+  margin-right: auto;
+}
+
+.tb-backup__summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tb-space-2);
+}
+
+.tb-backup__summary p {
+  margin: 0;
+}
+
+.tb-backup__saved {
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+}
+
+.tb-backup__board {
+  margin-left: calc(-1 * var(--tb-space-3));
 }
 
 .tb-backup__projects {
@@ -236,4 +261,35 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* The backup half of the save and backup popover (UI-17): a sentence each, then two buttons. */
+.tb-backup-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-2);
+}
+
+.tb-backup-summary .tb-backup-summary__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tb-space-2);
+  margin: 0;
+  color: var(--tb-text);
+}
+
+.tb-backup-summary__line > svg {
+  flex: none;
+  color: var(--tb-text-muted);
+}
+
+.tb-backup-summary .tb-backup-summary__line[data-tone="attention"] {
+  color: var(--tb-attention);
+}
+
+.tb-backup-summary__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-2);
+  margin-top: var(--tb-space-1);
 }

@@ -108,6 +108,52 @@ test.describe("ARCHITECTURE §11: a new version is offered, never forced", () =>
     await expect(page.getByTestId("update-prompt")).toHaveCount(0);
   });
 
+  test("if the new version does not take over when told, 'Reload to update' asks it again and reloads", async ({
+    page,
+    server,
+  }) => {
+    // As when Chrome leaves the new version waiting (DECISIONS D-089): the first request to take
+    // over is lost.
+    await page.addInitScript(() => {
+      const original = ServiceWorker.prototype.postMessage;
+      let dropped = false;
+      ServiceWorker.prototype.postMessage = function (
+        this: ServiceWorker,
+        ...args: Parameters<ServiceWorker["postMessage"]>
+      ) {
+        const [message] = args as unknown[];
+        if (!dropped && (message as { type?: string } | null)?.type === "SKIP_WAITING") {
+          dropped = true;
+          return;
+        }
+        return (original as (...rest: unknown[]) => void).apply(this, args);
+      } as ServiceWorker["postMessage"];
+    });
+    await openEditor(page, `${server.origin}/`);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await drawShape(page, "rectangle");
+    await publishNewVersion(page, server);
+    const prompt = page.getByTestId("update-prompt");
+    await expect(prompt).toBeVisible();
+
+    const reloaded = page.waitForEvent("load");
+    await press(page, prompt.getByRole("button", { name: "Reload to update" }));
+    await expect(prompt.getByRole("button", { name: "Updating…" })).toBeVisible();
+    await reloaded;
+
+    await waitForCanvas(page);
+    expect(await elementTypes(page)).toEqual(["rectangle"]);
+    await expect(page.getByTestId("update-prompt")).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.ready;
+          return registration.waiting !== null;
+        }),
+      )
+      .toBe(false);
+  });
+
   test("'Later' dismisses the prompt without reloading", async ({ page, server }) => {
     await openEditor(page, `${server.origin}/`);
     await page.evaluate(() => navigator.serviceWorker.ready);

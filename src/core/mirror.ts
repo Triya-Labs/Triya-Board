@@ -511,7 +511,7 @@ export function mirrorState(
 export function describeMirrorProblem(problem: MirrorProblemKind): string {
   switch (problem) {
     case "paused":
-      return "The browser needs your permission again to write to the folder. Mirroring is paused until you resume it.";
+      return "The browser needs your permission again to write to the folder. Mirroring is paused until you reconnect.";
     case "denied":
       return "The browser refused access to the folder, so nothing is being written to it. Link the folder again to resume.";
     case "gone":

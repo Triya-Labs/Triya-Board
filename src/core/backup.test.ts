@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BackupRecord } from "./backup";
 import {
   ageInWords,
+  backupSentence,
   backupStatus,
   describeBackup,
   describeStorage,
@@ -9,6 +10,7 @@ import {
   readStorageLevel,
   reminderDue,
   storageFullMessage,
+  storageSentence,
 } from "./backup";
 
 const HOUR = 60 * 60 * 1000;
@@ -107,5 +109,43 @@ describe("the storage meter (STO-5)", () => {
     const message = storageFullMessage(readStorageLevel({ usage: 93, quota: 100 }), "issuing");
     expect(message).toMatch(/93 % used/);
     expect(message.indexOf("Empty the Trash")).toBeLessThan(message.indexOf("export a backup"));
+  });
+});
+
+describe("the backup state in a sentence (UI-17)", () => {
+  const now = Date.UTC(2026, 11, 14, 12);
+  const hour = 60 * 60 * 1000;
+
+  it("says plainly when there is no separate backup", () => {
+    const words =
+      "No separate backup yet. Save a copy before switching devices or clearing site data.";
+    expect(backupSentence({ kind: "never" }, now)).toBe(words);
+    expect(
+      backupSentence({ kind: "changes", lastBackupAt: null, changedSince: now - hour }, now),
+    ).toBe(words);
+  });
+
+  it("gives the age of the last backup", () => {
+    expect(backupSentence({ kind: "backed-up", lastBackupAt: now - 2 * hour }, now)).toBe(
+      "Backed up 2 hours ago.",
+    );
+    expect(
+      backupSentence(
+        { kind: "changes", lastBackupAt: now - 3 * 24 * hour, changedSince: now - hour },
+        now,
+      ),
+    ).toBe("Last backed up 3 days ago. Changes since then are only in this browser.");
+  });
+
+  it("says how much storage is used, as far as the browser tells", () => {
+    expect(storageSentence({ level: "ok", usage: 120e6, quota: 1e9, share: 0.12 })).toBe(
+      "12 % of 1.0 GB used.",
+    );
+    expect(storageSentence({ level: "unknown", usage: 35.2e6, quota: null, share: null })).toBe(
+      "35.2 MB used. This browser does not say how much it allows.",
+    );
+    expect(storageSentence({ level: "unknown", usage: null, quota: null, share: null })).toBe(
+      "This browser does not say how much storage is used.",
+    );
   });
 });

@@ -1636,3 +1636,76 @@ Ubuntu packages WebKit needs arriving at 189 kB/s from a slow mirror.
 - Time limits are raised for a cache miss on a slow mirror: `e2e` 30 → 60 minutes, `staging`
   45 → 75, `release` 60 → 90. The suites themselves take about 20 to 25 minutes.
 - The documentation-only skip (D-045) is unchanged.
+
+### D-085 · 2026-12-14 · One readiness check decides what the board can give (UI-15)
+
+`outputReadiness()` in `src/core/readiness.ts` is pure and is the only place that decides the
+PDF actions; the PDF menu, the Revisions tab and the main menu read it.
+
+- **States.** `empty` (nothing printable: both PDF actions off with "Draw something or insert a
+  PDF to get started.", and "Insert PDF…" offered), `no-sheet` (content but no sheet: "Download
+  draft PDF" is a casual export, the issue starts by adding a sheet) and `ready` (at least one
+  sheet, even an empty one). A read-only window and a critical storage level turn issuing off
+  with their own reason; the storage case offers "Empty Trash…". The confirm-time storage refusal
+  (STO-5) stays as the last guard.
+- **The download's name** follows what it gives: "Download issued PDF" when nothing changed since
+  the latest revision (the stored PDF, REV-6), "Download draft PDF" otherwise. The PDF menu adds
+  the label: "Download issued PDF (Rev A)".
+- **When it is measured.** The revisions controller counts content and sheets after each save
+  and when an output surface opens, and reads the storage level then. Never on pointer move.
+
+### D-086 · 2026-12-14 · Issuing a board with no sheet goes on by itself; drafts are previewed
+
+- Step 1 offers "Fit to drawing" (primary) and "Place sheet…". Once the sheets controller has
+  settled with a sheet and no sheet dialog is open (the author question can follow a fit), the
+  issue continues to its details. Cancelling the placement, or closing the author question with
+  no sheet, lets the issue go.
+- The review is three steps, Details, Preview and Issue, shown as a step bar. The preview lists
+  the sheet count, the file name, the crossings note and the content outside every sheet; "Show
+  outside content" lists those elements and does not change the PDF (REV-2: the preview is the
+  generated PDF itself). The confirm line is "Rev A · 1 page · file.pdf".
+- "Download draft PDF" of a board with sheets builds the PDF and shows it in the same preview
+  before handing it out, so a DRAFT never leaves unseen.
+- Issuing ends with the toast "Rev A issued" and its action "Download issued PDF", which saves the
+  stored PDF.
+
+### D-087 · 2026-12-14 · The Revisions tab: Working draft first, then the issued revisions (UI-16)
+
+- The Working draft section says "Not issued yet", "Draft · since Rev A" or "No changes since
+  Rev A", with "Issue revision…" and the download from D-085.
+- Each issued revision shows label, date, sheet count, note, "Download issued PDF" and Open, and
+  "…" with "Correct the change note…", a Restore group ("Restore into this board…", "Open as a new
+  board") and, on the latest only, "Withdraw…".
+- **Sheet count** comes from `revisions.sheetCount(id)`, which reads the frozen scene and counts
+  its sheets. Nothing is stored for it, so the format does not change and old revisions show it
+  too.
+- **Withdraw** says "Rev B moved to the Trash. It stays there for 30 days." with Undo, which
+  restores it from the Trash (allowed: it is the latest and its label is free). Restore into this
+  board says where the replaced draft went, without Undo: undoing would mean writing the board
+  from an editor that has just been remounted, and the Trash already keeps the old draft.
+- The island's "Draft" word opens the Revisions tab ("Draft · since Rev A. Revisions" to a
+  screen reader); its other words keep opening the save popover.
+
+### D-088 · 2026-12-14 · The save popover says where the work is; the backup dialog has one primary (UI-17)
+
+- The popover reads: saved in this browser, the backup ("Backed up 2 hours ago." / "No separate
+  backup yet. Save a copy before switching devices or clearing site data." / "Last backed up …
+  ago. Changes since then are only in this browser."), the mirror (where folders can be linked)
+  and storage ("12 % of 1.0 GB used."). It offers "Download backup ZIP", a full export that counts
+  as a backup (STO-3), and "Backup and mirror…".
+- A mirror waiting for permission reads "Mirror paused · Reconnect" and offers Reconnect in the
+  popover and, as the mirror's primary action, in the dialog.
+- The backup dialog leads with the same summary; "Export this board only" is a quiet link. The
+  footer is one row: "Import backup" (one menu: "ZIP file…", and "Folder…" where folders can be
+  read), Close, and the single primary "Download backup ZIP". The import note says nothing on the
+  device is replaced, changed or merged.
+
+### D-089 · 2026-12-14 · "Reload to update" asks again and never sticks
+
+Phase 18 found that Chrome can leave the new service worker waiting for good when code is
+fetched just as the page asks it to take over. It could not be reproduced on demand here, so the
+prompt guards against it instead of relying on one message: after pressing, the button reads
+"Updating…"; every 1.5 s (`UPDATE_NUDGE_MS`) the page asks a still-waiting worker directly to
+take over, reloads if the new worker is active but the hand-over event was missed, and after four
+tries (`UPDATE_NUDGE_TRIES`) reloads anyway. Everything is saved before the first request, so a
+reload that still finds the update waiting loses nothing and offers it again.
