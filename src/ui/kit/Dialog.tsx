@@ -49,17 +49,18 @@ export function Dialog({ heading, testId, onSubmit, onCancel, children, wide }: 
     if (target instanceof HTMLInputElement) target.select();
   }, []);
 
-  useEffect(() => {
-    const pop = pushLayer({
-      element: () => form.current,
-      onEscape: () => cancel.current(),
-      opener: opener.opener,
-    });
-    return () => {
-      pop();
-      restoreFocus(opener);
-    };
-  }, [opener]);
+  // A layout effect, so Escape works from the first frame the dialog is on screen.
+  useLayoutEffect(
+    () =>
+      pushLayer({
+        element: () => form.current,
+        onEscape: () => cancel.current(),
+        opener: opener.opener,
+      }),
+    [opener],
+  );
+  // The keyboard goes back once the dialog has left the page (a passive effect's clean-up).
+  useEffect(() => () => restoreFocus(opener), [opener]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
