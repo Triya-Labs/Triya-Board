@@ -18,6 +18,11 @@ export async function openExplorerPanel(page: Page): Promise<void> {
   await press(page, page.getByTestId("board-explorer"));
   await expect(explorerPanel(page).getByTestId("explorer")).toBeVisible();
   await expect(page.getByTestId("board-explorer")).toHaveAttribute("aria-pressed", "true");
+  // The panel slides in from the left. WebKit can still be part-way through it well after its
+  // 180 ms, when a measurement would find the panel a few pixels off the window's edge.
+  await explorerPanel(page).evaluate((panel) =>
+    Promise.all(panel.getAnimations().map((animation) => animation.finished)).then(() => undefined),
+  );
 }
 
 /** A row of the panel's tree, by what it is and what it is called. */
