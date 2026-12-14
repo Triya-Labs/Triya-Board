@@ -1,7 +1,7 @@
 # Triya Board 1.1: UI redesign and Explorer plan
 
-Status: **proposed, waiting for Shubham's approval** (plan PR). Written 2026-12-14, rewritten the
-same day to take in a second audit.
+Status: **approved by Shubham on 2026-12-14, with every default in §10.** Written 2026-12-14,
+rewritten the same day to take in a second audit.
 
 Shubham's ask, 2026-12-14: the app's own UI feels basic and inconsistent next to Excalidraw; make
 it "10/10". Make the folder structure robust and future-proof, like an IDE's file tree (VS Code
@@ -23,7 +23,7 @@ Both audits are treated as suggestions. Each item below says what was taken, fro
 This is a second development cycle on top of the finished Phase 0–12 product. It runs in
 **autodrive** like the first (AUTODRIVE.md), with two differences: phases run **in parallel
 threads** where they do not touch the same code, and the first gate (U1) **pauses** for
-Shubham's eye if he agrees (question Q2).
+Shubham's eye (Q2).
 
 ---
 
@@ -438,9 +438,12 @@ revisions). Working draft; "Draft · since Rev A". "Download draft PDF", "Downlo
 Project, folder. "Move to Trash", "Restore", "Empty Trash". "Saved in this browser". Backup,
 folder mirror. Sentence case everywhere. "…" only on items that open a dialog or ask for more.
 
-## 10. Questions for Shubham, with the default used if there is no answer
+## 10. Questions for Shubham, answered
 
-| # | Question | Default (recommended) |
+Shubham approved the plan on 2026-12-14 with every default below ("Plan is approved with your
+defaults"). The right-hand column is therefore the decision.
+
+| # | Question | Decision (the default) |
 | --- | --- | --- |
 | Q1 | Control size: 36 px with a mouse and 44 px by touch (both audits lean this way), or 44 px everywhere? | 36 / 40 fields / 44 touch. Changes the "44 px everywhere" line in CLAUDE.md, and the touch audit runs where touch is the input |
 | Q2 | Pause after Phase 13 until you have approved the new look (gate U1)? | Yes, only there |

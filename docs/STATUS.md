@@ -2,9 +2,10 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Shubham's approval of the second cycle, the UI redesign and the Explorer
-([REDESIGN.md](REDESIGN.md), phases 13–22). Once approved, Phase 13 (design foundation) starts;
-phases after it run in parallel threads by the waves in REDESIGN.md §7.
+**Next:** Phase 13, design foundation, the first phase of the second cycle (the UI redesign and
+the Explorer, [REDESIGN.md](REDESIGN.md), phases 13–22, approved by Shubham on 2026-12-14 with
+every default). It ends at gate U1, which pauses the next phases until Shubham approves the look;
+after it, phases run in parallel threads by the waves in REDESIGN.md §7.
 
 Before that cycle: gate M4, the hands-on check before the private trial
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has

@@ -1166,13 +1166,17 @@ audit and what was not.
   Excalidraw stays unmodified. Excalidraw's indigo passes AA on white (4.7:1).
 - **The editor is split by job**: identity and output at the top, Excalidraw's tools in the
   middle, view controls at the bottom right, one dock on the right.
-- **The Explorer keeps the stored format.** Order stays automatic (name, number or last change)
-  unless Shubham asks for manual order (REDESIGN Q3); many-item moves and deletes are new
+- **The Explorer keeps the stored format.** Order stays automatic (name, number or last change),
+  as Shubham chose (REDESIGN Q3); many-item moves and deletes are new
   single-transaction repository calls.
 - **Phases run in parallel threads** where they own different folders. Decision numbers are
   reserved per phase (REDESIGN §7.1) so parallel PRs do not collide; STATUS.md rows are edited
   only by their own phase.
-- **Gate U1 can pause** autodrive after Phase 13 for Shubham to approve the look (REDESIGN Q2);
+- **Gate U1 pauses** autodrive after Phase 13 for Shubham to approve the look (REDESIGN Q2);
   U2 and U3 do not pause, as D-002.
 - **The audits are not committed**: they are third-party documents (CLAUDE.md). What was used
   from them is written out in REDESIGN.md.
+- **Approved 2026-12-14** by Shubham with every default of REDESIGN §10: 36 px controls with a
+  mouse, 40 px fields, 44 px by touch (Q1); autodrive pauses at U1 until he approves the look
+  (Q2); automatic tree order (Q3); Duplicate board (Q4); Explorer in the editor and Ctrl+P (Q5);
+  thumbnails kept on the device only (Q6); "Reset the canvas" removed from the menu (Q7).

@@ -9,7 +9,8 @@ dialog and screen picks up the new look through the shared styles, without being
 system), UI-14 (dialog layout and roles), UI-20, UI-21 (tokens for both themes). See
 [REDESIGN.md](../REDESIGN.md) §4.1, §5, §8.
 
-**Depends on.** The plan PR. Answers to Q1, Q2 and Q7 (defaults in REDESIGN.md §10 if none).
+**Depends on.** The plan PR (approved 2026-12-14 with every default: Q1 adaptive sizing, Q2 U1
+pauses, Q7 "Reset the canvas" removed).
 
 **Read first.** REDESIGN.md (all). ARCHITECTURE §4.3, §11, §12. `src/ui/tokens.css`,
 `src/ui/dialog.css`, `src/ui/Dialog.tsx`, `src/ui/notices.css`, `src/ui/icons.tsx`,
@@ -93,8 +94,8 @@ Moving or re-laying-out any screen (Phases 14–21). The Explorer. Thumbnails.
 
 ## Gate
 
-Ends at **U1**: open the gate issue with the U1 checklist (MILESTONES.md). If Shubham answered
-yes to Q2, write "U1 waiting — wave 1 paused" in STATUS.md; the coordinator starts wave 1 only
+Ends at **U1**: open the gate issue with the U1 checklist (MILESTONES.md). Shubham chose that U1
+pauses (Q2): write "U1 waiting — wave 1 paused" in STATUS.md; the coordinator starts wave 1 only
 after Shubham says the look is right.
 
 ## Pitfalls
