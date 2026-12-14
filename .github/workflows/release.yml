@@ -125,7 +125,7 @@ jobs:
     name: release
     needs: prepare
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     # Add yourself as a required reviewer of this environment (Settings → Environments →
     # production) for a second "are you sure" before anything is uploaded.
     environment:
@@ -144,8 +144,9 @@ jobs:
       - run: npm ci
       # The build these tests run against is the build that ships (DECISIONS D-003).
       - run: npm run check
+      # From a cache when it can: a slow Ubuntu mirror once made this take half an hour (D-047).
       - name: Install browsers
-        run: npx playwright install --with-deps chromium webkit
+        uses: ./.github/actions/browsers
       - run: npm run e2e
       - name: PDF fidelity suite
         run: npx playwright test --config playwright.golden.config.ts

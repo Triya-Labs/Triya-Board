@@ -1616,3 +1616,23 @@ screen, and follows the system's changes while the choice is System. The editor'
 theme" chooses light or dark outright. Home gets the choice and its setter as props from
 `App`: importing the theme store from Home split a shared shell chunk in two (+0.3 kB); the
 props cost 0.1 kB. The shell is 84.6 of 85 kB after this phase (merged with Phases 14 and 17).
+
+### D-047 · 2026-12-14 · Browsers and their system packages come from a cache
+
+Main's staging job was cancelled twice at its 45-minute limit, and a pull request's `e2e` job at
+its 30-minute limit, with no test failing: installing the browsers took 20 to 34 minutes instead
+of about one. The log showed the browsers themselves arriving in 10 seconds and the 220 MB of
+Ubuntu packages WebKit needs arriving at 189 kB/s from a slow mirror.
+
+- `.github/actions/browsers` replaces `npx playwright install --with-deps` in ci.yml, deploy.yml
+  and release.yml. It points apt's download folder into a cached folder, keeps the packages, and
+  caches that folder with `~/.cache/ms-playwright` (`actions/cache`). On the next run apt still
+  reads the package lists but downloads only packages that changed since; each cached package is
+  checked against the list's checksum before it is installed.
+- The key holds the Playwright version and the runner image, restoring from the nearest older
+  entry, so an image or Playwright upgrade reuses most of what is there. `apt-get autoclean` drops
+  packages the mirror no longer offers. Caches made by pull requests are never read by `main` or
+  by Release, which only see caches made on `main` (GitHub's cache scoping).
+- Time limits are raised for a cache miss on a slow mirror: `e2e` 30 → 60 minutes, `staging`
+  45 → 75, `release` 60 → 90. The suites themselves take about 20 to 25 minutes.
+- The documentation-only skip (D-045) is unchanged.
