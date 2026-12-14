@@ -269,14 +269,17 @@ test.describe("TREE-9: a tree taller than the window", () => {
     const zetaTop = (await zeta.boundingBox())?.y ?? 0;
     expect(zetaTop).toBeGreaterThan(height);
 
-    // Held near the bottom edge, the list scrolls until Zeta comes into view.
+    // Held near the pane's bottom edge, the list scrolls until Zeta comes into view.
+    const view = await pane.boundingBox();
+    if (!view) throw new Error("No tree pane");
+    const viewBottom = Math.min(view.y + view.height, height);
     await hand.start(treeRow(page, "board", "Untitled sketch"));
-    await hand.to({ x: 200, y: height - 10 });
+    await hand.to({ x: 200, y: viewBottom - 10 });
     await expect
       .poll(
         async () => {
           const box = await zeta.boundingBox();
-          return box !== null && box.y >= 0 && box.y + box.height <= height;
+          return box !== null && box.y >= view.y && box.y + box.height <= viewBottom;
         },
         { message: "Zeta scrolled into view" },
       )
