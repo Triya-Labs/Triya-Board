@@ -15,7 +15,7 @@ const status = (page: import("@playwright/test").Page) => page.getByTestId("save
 test.describe("UI-5: the document island", () => {
   test("shows the breadcrumb, the number and the title; the title shortens and the number never does", async ({
     page,
-  }, testInfo) => {
+  }) => {
     await startAtHome(page);
     await createProject(page, { name: "Pump station", prefix: "PS-" });
     await startNewBoard(page, "project", "Pump station");
@@ -31,9 +31,8 @@ test.describe("UI-5: the document island", () => {
 
     // At 1024 px the 70-character title is shortened, the number is whole, and the island ends
     // before Excalidraw's toolbar.
-    if (testInfo.project.name === "chromium") {
-      await page.setViewportSize({ width: 1024, height: 768 });
-    }
+    // (An iPad on its side included: upright, the island has a row of its own and room to spare.)
+    await page.setViewportSize({ width: 1024, height: 768 });
     await expect(island(page)).toHaveAttribute("data-fit", /compact|full/);
     await page.waitForTimeout(250);
     const number = page.getByTestId("board-number");

@@ -35,6 +35,9 @@ import { dialogFitProblems, MIN_TARGET_PX, smallTargets } from "./touchAudit.ts"
  */
 
 /** The two ways round of the smallest iPad window the app is checked at. */
+/** A 70-character title (audit B). */
+const LONG_TITLE = "Ground floor general arrangement, north wing, with services and drainage";
+
 const WINDOWS = [
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
@@ -222,6 +225,11 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     page,
   }) => {
     await openEditor(page);
+    // A long title: the island's row gives it room to be read, shortened only at its end.
+    await press(page, page.getByTestId("board-title"));
+    await page.getByTestId("rename-input").fill(LONG_TITLE);
+    await press(page, page.getByTestId("rename-save"));
+    await expect(page.getByTestId("board-title")).toContainText("Ground floor");
     for (const window of [
       { width: 768, height: 1024 },
       { width: 810, height: 1080 },
@@ -232,8 +240,9 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
       await expect(page.getByTestId("pdf-menu")).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId("backup-status")).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId("view-group")).toBeInViewport({ ratio: 1 });
-      const title = await page.getByTestId("board-title").boundingBox();
-      expect(title?.width ?? 0).toBeGreaterThan(160);
+      await expect
+        .poll(async () => (await page.getByTestId("board-title").boundingBox())?.width ?? 0)
+        .toBeGreaterThan(160);
       // Below the canvas, not over it: under Excalidraw's own bottom row (zoom, undo and help)
       // and under the canvas itself, so it covers nothing of the drawing.
       for (const row of [island, page.getByTestId("pdf-menu")]) {

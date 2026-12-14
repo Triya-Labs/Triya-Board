@@ -1,7 +1,15 @@
 import type { Page } from "@playwright/test";
-import { fromCentre, pickTool, placeBalloon } from "./annotations.ts";
+import {
+  balloonNumbers,
+  balloons,
+  clickNothing,
+  fromCentre,
+  pickTool,
+  placeBalloon,
+} from "./annotations.ts";
 import { openEditor } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { clickInDrawing } from "./sheets.ts";
 
 /*
  * UI-7: the annotation rail: Excalidraw's island look, one active tool at a time, tooltips with
@@ -73,22 +81,16 @@ test.describe("UI-7: the annotation rail", () => {
     await expect(renumber).toBeVisible();
     await expect(page.getByTestId("renumber-count")).toHaveText("Numbers run 1, 2, 3");
 
-    // Delete balloon 1: 2 and 3 would change.
-    const first = await fromCentre(page, -150, 0);
-    await page.evaluate(({ x, y }) => {
-      const canvas = window.__triyaCanvas;
-      if (!canvas) return;
-      const one = canvas
-        .getElements()
-        .find(
-          (element) =>
-            element.type === "ellipse" &&
-            Math.abs(element.x + element.width / 2 - x) < 30 &&
-            Math.abs(element.y + element.height / 2 - y) < 30,
-        );
-      if (one) canvas.selectElements([one.id]);
-    }, first);
+    // Delete balloon 1 (selected on the canvas, as a person would): 2 and 3 would change.
+    const one = (await balloons(page)).find((element) => element.customData?.triya?.n === 1);
+    if (!one) throw new Error("Balloon 1 is missing");
+    await clickNothing(page);
+    await clickInDrawing(page, { x: one.x + 2, y: one.y + one.height / 2 });
+    await expect
+      .poll(() => page.evaluate(() => window.__triyaCanvas?.getSelectedElementIds()))
+      .toContain(one.id);
     await page.keyboard.press("Delete");
+    await expect.poll(() => balloonNumbers(page)).toEqual(["2", "3"]);
     await pickTool(page, "balloon");
     await expect(page.getByTestId("renumber-count")).toHaveText("2 labels change");
     await expect(renumber).toBeEnabled();
