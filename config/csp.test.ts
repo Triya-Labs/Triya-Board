@@ -27,4 +27,16 @@ describe("Content Security Policy (PRV-1)", () => {
       expect(scriptSources).toEqual(["'self'", "'wasm-unsafe-eval'"]);
     }
   });
+
+  it("lets pictures be shown from blob: addresses, as board thumbnails are (UI-19)", () => {
+    for (const policy of [CSP_META, CSP_HEADER]) {
+      const imageSources = policy
+        .split("; ")
+        .find((directive) => directive.startsWith("img-src "))
+        ?.split(" ")
+        .slice(1);
+      expect(imageSources).toContain("'self'");
+      expect(imageSources).toContain("blob:");
+    }
+  });
 });

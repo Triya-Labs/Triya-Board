@@ -12,7 +12,7 @@ import type { BoardRecord } from "@/core/model";
 import type { CanvasApi, CanvasMenuItem } from "@/excalidraw";
 import type { RevisionsController } from "@/features/revisions";
 import type { SheetsController, StripStore } from "@/features/sheets";
-import { noteDraftSaved } from "@/features/thumbnails";
+import { useBoardThumbnail } from "@/features/thumbnails";
 import type { BoardRole, Storage } from "@/storage";
 
 type SheetsModule = typeof import("@/features/sheets");
@@ -116,11 +116,7 @@ export function EditorTools({
   const number = board?.number ?? null;
 
   // The board's picture (UI-19) follows each save, once the page is quiet (Phase 18).
-  useEffect(() => {
-    if (storage && savedHash !== undefined && saveCount > 0) {
-      noteDraftSaved({ storage, boardId, canvas, draftHash: savedHash });
-    }
-  }, [storage, boardId, canvas, savedHash, saveCount]);
+  useBoardThumbnail({ storage, boardId, canvas, savedHash, saveCount });
 
   useEffect(() => {
     if (!sheetsModule) return;

@@ -1309,3 +1309,49 @@ no frame is a blank page (UI-20).
   (`http://localhost:4174/dev/gallery/`, `npm run gallery` in development). A separate build, so
   the bench page, the PERF-1 baseline, is byte for byte what it was; the app's production build
   has no gallery (`ui-gallery.spec.ts` checks `dist`).
+
+### D-075 · 2026-12-14 · Board thumbnails are raster pictures in a cache table of their own (UI-19)
+
+Phase 18, with Shubham's Q6 default: thumbnails are kept on the device only.
+
+- **A table, `thumbnails`, keyed by board id**, added by a Dexie version step inside generation 1
+  (`[boardId+draftHash]` is indexed, so Home learns which pictures are outdated without reading
+  their bytes). Additive (ARCHITECTURE §5.5): data written before opens unchanged, and a build
+  that does not know the table opens the database all the same (Dexie opens a newer version
+  without upgrading it). Both are unit tests in `src/storage/thumbnailsRuntime.test.ts`.
+- **A cache, not work.** Writes to it are not noted for the backup status or announced to the
+  mirror (`changeTracking` does not wrap it), and exports, the mirror and search never read it
+  (`src/format/thumbnailsExcluded.test.ts`). A picture stays while its board is in the Trash, so a
+  restored board has it, and goes when the Trash lets the board go; the same transaction also
+  removes pictures whose board is gone some other way (an older build emptying the Trash). A
+  board with nothing drawn keeps no picture (Home shows "No drawing yet"), and that cache row is
+  simply dropped: it is not something the user made, so the Trash rule does not apply.
+- **WebP (PNG where Safari cannot write WebP), not SVG.** The phase file allowed either. An SVG
+  shown in an `<img>` cannot load the page's fonts, so its text falls back to the browser's, and
+  the SVG of a large board is larger than the picture. Excalidraw's public `exportToCanvas` draws
+  the board light on white with its own fonts; it is fitted into 480 × 270 px with a 12 px margin,
+  centred, never enlarged past its own size. A busy board is a few kilobytes (pump room: 3.9 kB).
+  Pictures inside the drawing come out at the size the thumbnail shows them.
+- **When a picture is made.** In the editor, after a save whose draft hash differs from the
+  picture's; at most once in 10 s per board, the last save always pictured in the end; never
+  while a pointer is down, nor within 2 s of one going up, and then in an idle callback (a timer
+  where Safari has none). The pointer is watched with pointer-down and pointer-up listeners only,
+  from the moment the board's tools load, and the canvas's own `cursorButton` is asked as well.
+  Not on storage's critical level (STO-5). Boards over 3 000 elements get an empty picture row
+  for that draft, so they are not tried again until they change. Measured: 40 to 70 ms for a
+  board of 1 000 shapes and three sheets on the development machine.
+- **Home makes missing pictures** 1.5 s after it is shown, most recently opened boards first, at
+  most ten a visit, one at a time, each in a quiet moment, and stops when Home goes. It loads the
+  canvas chunk (precached) only when there is a picture to draw. A start that goes straight to a
+  board never runs it.
+- **The editor's hook is in the board's tools, not in `draftSaver.ts`** as the phase file
+  suggested: `draftSaver` is in the app shell, where even a lazy import costs about 0.7 kB of the
+  85 kB budget (its preload list and the code it pulls in). `tools.tsx` is fetched after the
+  first paint and already hears every save (`saveCount`, `savedHash`); one line there,
+  `useBoardThumbnail(...)`. The shell grew by 0.1 kB (the loader's new export).
+- **Shown** by `BoardThumbnail` (lazy, for Phase 19): an `<img>` from a `blob:` address, revoked
+  when it unmounts, never markup in the page (the CSP already allows `img-src blob:`); in dark
+  mode through `--tb-picture-filter`, Excalidraw's own `invert(93%) hue-rotate(180deg)`, so one
+  light picture serves both themes. A picture made in another window replaces the shown one at
+  once (a `BroadcastChannel`, `triya-thumbnails`, that carries only a board id).
+

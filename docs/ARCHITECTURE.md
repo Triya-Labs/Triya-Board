@@ -252,6 +252,7 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 | `blobs` | `hash` (SHA-256 hex) | the bytes as an `ArrayBuffer` (D-021), mime type, byte size |
 | `trash` | `id` | one row per deletion: kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, label, original location (`origin`), the records that went with it (`members`), `trashedAt`, `expiresAt`; a `draft` entry also holds the replaced draft itself (`draft`, D-029) |
 | `library` | `id` | personal library items: name, elements, the picture file ids they use (`fileIds`), timestamps, `trashedAt`. Starter items are bundled and never stored (§10.5) |
+| `thumbnails` | `boardId` | a cache of board pictures (UI-19, D-075): the picture's bytes (WebP or PNG, `ArrayBuffer`), mime type, the `draftHash` it shows, width, height, `madeAt`. In no export, mirror, backup status or search; goes with its board when the Trash lets it go. Added by version step 2 of generation 1 |
 | `settings` | `key` | author name (`authorName`: no row means never asked, `null` means asked and none given), last sheet size, last style, last insert mode, theme, folded tree nodes, mirror handle, backup bookkeeping |
 
 Notes:
@@ -962,6 +963,9 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
   before opens it in parallel with the canvas, and a first launch opens it once the blank canvas
   is up.
 - The reconciler and autosave run after pointer-up or on a debounce, never inside pointer-move.
+- Board thumbnails (D-075) are made in an idle moment at least 2 s after the last pointer went
+  up, never while one is down, at most once in 10 s per board, and from the board's tools chunk
+  and Home only: nothing of them is in the app shell or on a board's start.
 - The board tools (`src/features/board/tools.tsx`: sheets with the reconciler, revisions,
   annotations, PDF insert, the backup host and the library panel) are a chunk of their own,
   fetched two animation frames after the drawing has been handed to the canvas, which is after

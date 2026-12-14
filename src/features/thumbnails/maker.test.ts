@@ -9,7 +9,7 @@ import { fakeDeps, fakePainter, fakeWatch, memoryThumbnails } from "./testSuppor
 /** The editor's side of UI-19: a picture follows each save that changed the drawing. */
 
 function canvasWith(count: number) {
-  const state = { count, gone: false };
+  const state = { count, gone: false, cursor: "up" as "up" | "down" };
   const canvas: SavedDraft["canvas"] = {
     getElements: () =>
       Array.from({ length: state.count }, (_, index) => ({
@@ -19,6 +19,7 @@ function canvasWith(count: number) {
     getFiles: () => ({ f1: { id: "f1" } }) as unknown as BinaryFiles,
     snapshotScene: () =>
       state.gone ? undefined : { elements: [], appState: {}, fingerprint: "x" },
+    getAppState: () => ({ cursorButton: state.cursor }) as never,
   };
   return { canvas, state };
 }
@@ -32,6 +33,8 @@ function setUp(options: { critical?: boolean } = {}) {
     ...deps,
     wait: async (ms) => {
       waits.push(ms);
+      // A real turn of the event loop, so a test can lift the pointer in between.
+      await new Promise((resolve) => setTimeout(resolve, 0));
       clock.time += ms;
     },
   });
@@ -108,6 +111,17 @@ describe("thumbnail maker", () => {
     await test.maker.settled();
     expect(test.drawn).toHaveLength(1);
     expect(test.jobs[0]?.pointerDownAtStart).toBe(false);
+  });
+
+  it("waits while the canvas says a pointer is down, even one the page did not see go down", async () => {
+    const test = setUp();
+    test.state.cursor = "down";
+    test.maker.noteSaved(test.save("h1"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(test.drawn).toHaveLength(0);
+    test.state.cursor = "up";
+    await test.maker.settled();
+    expect(test.drawn).toHaveLength(1);
   });
 
   it("drops the picture of a board that has nothing on it any more", async () => {

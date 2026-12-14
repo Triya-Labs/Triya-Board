@@ -13,9 +13,12 @@ import { recordJob } from "./trace";
 export interface SavedDraft {
   readonly storage: Pick<Storage, "thumbnails">;
   readonly boardId: string;
-  readonly canvas: Pick<CanvasApi, "getElements" | "getFiles" | "snapshotScene">;
+  readonly canvas: Pick<CanvasApi, "getElements" | "getFiles" | "snapshotScene" | "getAppState">;
   readonly draftHash: string;
 }
+
+/** How soon to look again when the canvas says a pointer is down. */
+const POINTER_RECHECK_MS = 250;
 
 export interface MakerDeps extends PaintDeps {
   readonly wait: (ms: number) => Promise<void>;
@@ -53,6 +56,15 @@ export function createThumbnailMaker(deps: MakerDeps): ThumbnailMaker {
       await deps.watch.whenQuiet();
       const saved = waiting.get(boardId);
       if (!saved) return;
+      // The canvas itself knows best whether a stroke is under way, even one that began before
+      // this window watched the pointer.
+      if (
+        saved.canvas.snapshotScene() !== undefined &&
+        saved.canvas.getAppState().cursorButton === "down"
+      ) {
+        await deps.wait(POINTER_RECHECK_MS);
+        continue;
+      }
       waiting.delete(boardId);
       const turn = painting.then(() => picture(saved));
       painting = turn.catch(() => undefined);

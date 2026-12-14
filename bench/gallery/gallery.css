@@ -131,3 +131,20 @@
   gap: var(--tb-space-2);
   font-size: var(--tb-text-xs);
 }
+
+/* A board card as Home will show one (Phase 19), to see the pictures at their size. */
+.gallery__card {
+  display: grid;
+  gap: var(--tb-space-2);
+  width: 240px;
+  margin: 0;
+  padding: var(--tb-space-2);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+}
+
+.gallery__card figcaption {
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+}

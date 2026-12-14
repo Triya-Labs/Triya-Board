@@ -7,12 +7,13 @@ function harness(quietMs = 1_000) {
   const listeners = new Map<string, ((event: Partial<PointerEvent>) => void)[]>();
   const clock = { time: 0 };
   let idles = 0;
+  const target = {
+    addEventListener: ((type: string, listener: (event: Partial<PointerEvent>) => void) => {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+    }) as never,
+  };
   const watch = createQuietWatch({
-    target: {
-      addEventListener: ((type: string, listener: (event: Partial<PointerEvent>) => void) => {
-        listeners.set(type, [...(listeners.get(type) ?? []), listener]);
-      }) as never,
-    },
+    target,
     now: () => clock.time,
     wait: async (ms) => {
       // A real turn of the event loop, so a test can lift the pointer in between.
@@ -27,7 +28,7 @@ function harness(quietMs = 1_000) {
   const fire = (type: string, event: Partial<PointerEvent> = {}) => {
     for (const listener of listeners.get(type) ?? []) listener(event);
   };
-  return { watch, clock, fire, listeners, idles: () => idles };
+  return { watch, target, clock, fire, listeners, idles: () => idles };
 }
 
 describe("quiet watch", () => {
@@ -64,6 +65,16 @@ describe("quiet watch", () => {
     await waiting;
     expect(test.clock.time - liftedAt).toBeGreaterThanOrEqual(1_000);
     expect(test.watch.presses()).toBe(1);
+  });
+
+  it("forgets pointers when the window loses focus, not when an element does", () => {
+    const test = harness();
+    test.fire("pointerdown", { pointerId: 1, isPrimary: true });
+    // A button that loses focus as the press starts, heard in the capture phase.
+    test.fire("blur", { target: {} as EventTarget });
+    expect(test.watch.pointerDown()).toBe(true);
+    test.fire("blur", { target: test.target as unknown as EventTarget });
+    expect(test.watch.pointerDown()).toBe(false);
   });
 
   it("is not stuck by a lost pointer-up: a new first touch starts afresh", () => {

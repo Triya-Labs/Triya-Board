@@ -47,8 +47,16 @@ export function createQuietWatch(options: QuietOptions): QuietWatch {
   };
   target.addEventListener("pointerup", lift, listen);
   target.addEventListener("pointercancel", lift, listen);
-  // A window that loses focus mid-gesture may never hear its pointer go up.
-  target.addEventListener("blur", () => down.clear(), listen);
+  // A window that loses focus mid-gesture may never hear its pointer go up. Only the window's own
+  // blur counts: listening in the capture phase also hears every element that loses focus, and a
+  // press that moves focus (Safari does, as the pointer goes down) must not count as lifted.
+  target.addEventListener(
+    "blur",
+    (event) => {
+      if (event.target === target) down.clear();
+    },
+    listen,
+  );
 
   const busyFor = () => (down.size > 0 ? quietMs : lastUp + quietMs - now());
 
