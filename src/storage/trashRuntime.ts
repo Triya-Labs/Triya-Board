@@ -112,6 +112,7 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
       db.library,
       db.trash,
       db.blobs,
+      db.thumbnails,
     ];
     return db.transaction("rw", tables, async () => {
       // An entry of a kind this version does not know is left exactly as it is.
@@ -145,6 +146,7 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
           await db.trash.bulkDelete(orphaned.map((other) => other.id));
           await db.revisions.bulkDelete([...revisionIds]);
           await db.drafts.bulkDelete(boardIds);
+          await db.thumbnails.bulkDelete(boardIds);
           await db.boards.bulkDelete(boardIds);
         }
         // A deleted library item goes for good with its entry, if it really is in the Trash.
@@ -178,6 +180,10 @@ export function createTrashRepository({ db, now, newId }: TrashContext): TrashRe
       await db.library.each((item) => sweep.keepReferencesIn(item));
       const unreferenced = sweep.unreferenced();
       await db.blobs.bulkDelete(unreferenced);
+      // A picture whose board is gone, as when an older version of the app emptied the Trash.
+      const boardIds = new Set(await db.boards.toCollection().primaryKeys());
+      const pictures = await db.thumbnails.toCollection().primaryKeys();
+      await db.thumbnails.bulkDelete(pictures.filter((boardId) => !boardIds.has(boardId)));
 
       return { entries: entries.length, boards, folders, projects, blobs: unreferenced.length };
     });

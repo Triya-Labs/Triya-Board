@@ -17,6 +17,7 @@ import type { CanvasApi, CanvasMenuItem } from "@/excalidraw";
 import type { AnnotationsController } from "@/features/annotations";
 import type { RevisionsController, RevisionsState } from "@/features/revisions";
 import type { SheetsController, StripStore } from "@/features/sheets";
+import { useBoardThumbnail } from "@/features/thumbnails";
 import type { BoardRole, Storage } from "@/storage";
 import { openAbout } from "@/ui/appEvents";
 import type { BoardDetails } from "@/ui/BoardDetailsDialog";
@@ -176,6 +177,9 @@ export function EditorTools({
   /** Whether the first-use cue was dismissed on this device (UI-10); undefined until read. */
   const [cueDismissed, setCueDismissed] = useState<boolean>();
   const number = board?.number ?? null;
+
+  // The board's picture (UI-19) follows each save, once the page is quiet (Phase 18).
+  useBoardThumbnail({ storage, boardId, canvas, savedHash, saveCount });
 
   useEffect(() => {
     if (!annotations) return;

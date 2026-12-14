@@ -9,6 +9,7 @@ import { boardDisplayName, locationPath } from "@/core/tree";
 import { BackupHost, BackupStatus, startExport } from "@/features/backup";
 import { Explorer } from "@/features/explorer";
 import { SearchResults } from "@/features/search";
+import { ThumbnailBackfill } from "@/features/thumbnails";
 import { openAbout } from "@/ui/appEvents";
 import { feedbackHref, openFeedback } from "@/ui/feedback";
 import { SearchIcon, TrashIcon } from "@/ui/icons";
@@ -245,6 +246,7 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
       </footer>
 
       <BackupHost storage={storage} refreshKey={library} />
+      <ThumbnailBackfill storage={storage} />
     </main>
   );
 }

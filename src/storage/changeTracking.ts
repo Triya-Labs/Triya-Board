@@ -7,7 +7,8 @@ import type { Storage } from "./types";
  *
  * Not noted: opening a board, settings, binaries on their own, emptying the Trash and expired
  * items going for good (none of them is in an export), and the blank board of the very first
- * launch, which is nobody's work yet.
+ * launch, which is nobody's work yet. Board thumbnails are a cache and are neither noted nor
+ * announced.
  *
  * Every one of these writes, and emptying the Trash too, is also announced to the folder mirror
  * (`changeSignal`), which keeps a copy of the Trash and must hear when it is emptied.

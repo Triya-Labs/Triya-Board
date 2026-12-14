@@ -386,3 +386,29 @@ export const ANNOTATION_MIN_DRAG_PX = 8;
  */
 export const EDIT_TEXT_RETRIES = 3;
 export const EDIT_TEXT_RETRY_MS = 150;
+
+/**
+ * Board thumbnails (UI-19, Phase 18, D-075). The picture is this many pixels, the drawing fitted
+ * inside with a margin and never enlarged past its own size, on white.
+ */
+export const THUMBNAIL_WIDTH_PX = 480;
+export const THUMBNAIL_HEIGHT_PX = 270;
+export const THUMBNAIL_MARGIN_PX = 12;
+export const THUMBNAIL_MAX_SCALE = 1;
+/** WebP quality of a thumbnail. */
+export const THUMBNAIL_QUALITY = 0.85;
+/** A board's picture is made at most once in this long. */
+export const THUMBNAIL_MIN_INTERVAL_MS = 10_000;
+/**
+ * No picture is made while a pointer is down, nor this soon after the last one went up: the next
+ * stroke usually follows, and a picture of a large board is a long task.
+ */
+export const THUMBNAIL_QUIET_AFTER_POINTER_MS = 2_000;
+/** How long a picture waits for the browser to be idle before it is made anyway. */
+export const THUMBNAIL_IDLE_TIMEOUT_MS = 3_000;
+/** Boards with more elements than this get no picture: it could cost more than the drawing. */
+export const THUMBNAIL_MAX_ELEMENTS = 3_000;
+/** Pictures Home makes, at most, for boards that have none, each time it is shown. */
+export const THUMBNAIL_BACKFILL_PER_VISIT = 10;
+/** How long Home must have been on screen before it starts making missing pictures. */
+export const THUMBNAIL_BACKFILL_DELAY_MS = 1_500;

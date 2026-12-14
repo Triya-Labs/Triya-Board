@@ -41,8 +41,12 @@ import type { PrintRuntime } from "./printTools";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
 import type { MeasuredText } from "./textMeasurer";
 import { createTextMeasurer } from "./textMeasurer";
+import { renderStoredThumbnail, renderThumbnail } from "./thumbnail";
 import { focusMenuButton, nameMenuButton } from "./topRow";
 import type { BinaryFiles } from "./types";
+
+/** Board thumbnails (Phase 18), reached through `loadThumbnailPainter` in the loader. */
+export const thumbnails = { renderThumbnail, renderStoredThumbnail };
 
 /** Turns a stored draft into what Excalidraw's `initialData` expects. */
 async function toInitialData(

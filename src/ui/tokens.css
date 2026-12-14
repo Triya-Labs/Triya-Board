@@ -130,6 +130,9 @@
   --tb-highlight: rgb(105 101 219 / 15%);
   --tb-crossing: #d93025;
   --tb-crossing-fill: rgb(217 48 37 / 12%);
+  /* A light picture of a board as the theme shows it: as it is in light mode, through
+     Excalidraw's own dark filter in dark mode (UI-19). */
+  --tb-picture-filter: none;
 
   /* ---- Layout (REDESIGN.md §5.3) ---- */
   /* Width the right-hand dock takes from the canvas when it is docked (Phase 15). */
@@ -187,6 +190,7 @@
   --tb-danger: #ff8787;
   --tb-danger-bg: #3b1f22;
   --tb-highlight: rgb(168 165 255 / 20%);
+  --tb-picture-filter: invert(93%) hue-rotate(180deg);
 }
 
 /*

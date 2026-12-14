@@ -15,6 +15,7 @@ import type {
   StoredElement,
   StoredFile,
   StripVariant,
+  ThumbnailRecord,
   TrashRecord,
 } from "@/core/model";
 import type { UsedNumber } from "@/core/numbering";
@@ -37,6 +38,8 @@ export interface Storage {
   readonly backup: BackupRepository;
   readonly imports: ImportsRepository;
   readonly library: LibraryRepository;
+  /** Board thumbnails, a cache that is in no export (Phase 18). */
+  readonly thumbnails: ThumbnailsRepository;
   /** Changes to many items of the tree at once (TREE-4). */
   readonly organise: OrganiseRepository;
   /** Closes the database. For tests. */
@@ -521,4 +524,21 @@ export interface LibraryRepository {
   ): Promise<LibraryAddResult>;
   /** Sets an item's name. A blank name becomes "Untitled item". */
   rename(id: string, name: string): Promise<LibraryItemRecord>;
+}
+
+/** A board's picture as it is handed to storage. */
+export type NewThumbnail = Omit<ThumbnailRecord, "madeAt">;
+
+/**
+ * Board thumbnails (UI-19, D-075): pictures made on this device, a cache. Writes here are not the
+ * user's work: they change no backup status, nothing in an export and nothing in the mirror.
+ */
+export interface ThumbnailsRepository {
+  get(boardId: string): Promise<ThumbnailRecord | undefined>;
+  /** Which draft each stored picture was made from, by board id. Reads no picture's bytes. */
+  versions(): Promise<Map<string, string>>;
+  /** Stores a board's picture in place of the one before. False when the board is gone. */
+  put(picture: NewThumbnail): Promise<boolean>;
+  /** Drops a board's picture, as for a board that has nothing on it any more. */
+  forget(boardId: string): Promise<void>;
 }

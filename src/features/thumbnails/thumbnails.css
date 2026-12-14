@@ -1,0 +1,47 @@
+/* A board's picture (UI-19, Phase 18): 16:9, filling the width it is given. Home decides where
+   and how large (Phase 19). */
+.tb-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-surface-mid);
+  color: var(--tb-text-muted);
+}
+
+.tb-thumb__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* The picture is light; dark mode shows it through Excalidraw's own filter. */
+  filter: var(--tb-picture-filter);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* No picture yet: the board's icon, quietly. */
+.tb-thumb--missing svg {
+  opacity: 0.6;
+}
+
+/* Nothing drawn: a sheet of paper in outline, and what it means. */
+.tb-thumb--blank {
+  gap: var(--tb-space-1);
+  align-content: center;
+}
+
+.tb-thumb__paper {
+  width: 28%;
+  aspect-ratio: 297 / 210;
+  border: 1px dashed var(--tb-border-strong);
+  border-radius: var(--tb-radius-xs);
+}
+
+.tb-thumb__note {
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+}

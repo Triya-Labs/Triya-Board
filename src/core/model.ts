@@ -230,6 +230,24 @@ export interface LibraryItemRecord {
   readonly trashedAt: number | null;
 }
 
+/**
+ * A small picture of a board (UI-19, ARCHITECTURE §5.2): a cache made on this device after saves.
+ * It is never exported, mirrored, backed up or searched, and counts as nobody's work. It goes when
+ * its board leaves the Trash for good.
+ */
+export interface ThumbnailRecord {
+  readonly boardId: string;
+  /** The picture: WebP, or PNG where the browser cannot write WebP (D-021: no `Blob`). */
+  readonly bytes: ArrayBuffer;
+  readonly mimeType: string;
+  /** The board's `draftHash` when the picture was made: a different one means it is stale. */
+  readonly draftHash: string;
+  /** In pixels. */
+  readonly width: number;
+  readonly height: number;
+  readonly madeAt: number;
+}
+
 /** A draft that was replaced by a restored revision, as the Trash keeps it (REV-8). */
 export interface TrashedDraft extends DraftRecord {
   /** The board's `draftHash` and `searchText` for this draft, put back with it. */
