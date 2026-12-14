@@ -908,9 +908,22 @@ Built in Phase 11 (D-040).
 - **Phone.** A viewport whose shorter side is under 600 CSS px gets a short notice pointing to
   desktop or tablet. No phone layout exists.
 - **Tablet.** Every Triya Board screen works with finger or pencil and no keyboard: targets at
-  least 44 px, no hover-only controls, no keyboard-only actions. Canvas input is whatever Excalidraw
+  least 44 px by touch (`pointer: coarse`), 36 px with a mouse and 40 px for text fields
+  (D-050), no hover-only controls, no keyboard-only actions. Canvas input is whatever Excalidraw
   does.
-- **Theme.** Dark mode affects the screen only. PDF output is always light on white (CAN-3).
+- **Theme.** Dark mode affects the screen only. PDF output is always light on white (CAN-3). The
+  remembered theme is on the first painted frame (`public/theme.js`, D-052), and the first frame
+  shows a skeleton in the theme's colours, never a blank page.
+- **Design system** (1.1, REDESIGN.md §5). `src/ui/tokens.css` is the only place look values are
+  written (lint: `scripts/lint-css-tokens.ts`); its colours are Excalidraw's own and read its
+  variables inside the canvas (D-051). Icons are `src/ui/icons.tsx` (24-unit grid, 1.5 stroke,
+  shown at 20 px). The component kit is `src/ui/kit/`: Button, IconButton, Island, Menu,
+  Popover, Tooltip, Tabs, RadioGroup and Segmented, Switch, Chip, Dialog, InlineEdit,
+  EmptyState, Skeleton; `bench/gallery` shows them all (D-054). Every dialog is the kit's
+  Dialog: × in the header, sticky footer, Escape from anywhere, focus in and back (D-053).
+  Toasts are bottom-centre with an optional action (D-054). Layout tokens for the editor's zones
+  (`--tb-dock-w`, `--tb-bar-h`, `--tb-safe-top`, `--tb-safe-bottom`) are checked by
+  `tests/e2e/ui-zones.spec.ts`.
 - **Style.** New elements default to roughness 0 and the clean font (Nunito). One click switches to
   hand-drawn. The last-used style is stored in `settings` (CAN-2).
 - **Updates.** The service worker precaches every asset, including lazy chunks, fonts and the pdf.js

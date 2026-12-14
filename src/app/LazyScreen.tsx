@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { useEffect, useState } from "react";
+import { Skeleton } from "@/ui/kit/Skeleton";
 
 /** Downloads a screen. Must be the same function every time: it is what the screen is known by. */
 export type ScreenLoader<Props> = () => Promise<ComponentType<Props>>;
@@ -61,6 +62,6 @@ export function LazyScreen<Props extends object>({ load, props }: LazyScreenProp
       </main>
     );
   }
-  // Nothing is drawn while the screen is on its way; it is a matter of milliseconds.
-  return <main aria-busy="true" />;
+  // The start-up skeleton while the screen is on its way, never a blank page (UI-20).
+  return <Skeleton />;
 }

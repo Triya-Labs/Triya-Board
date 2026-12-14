@@ -61,7 +61,7 @@
 .tb-home__count {
   min-width: 1.25rem;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--tb-radius-round);
   background: var(--tb-surface);
   color: var(--tb-text-muted);
   font-size: 0.8125rem;
@@ -71,7 +71,7 @@
 .tb-home__shortcut {
   padding: 1px 6px;
   border: 1px solid currentcolor;
-  border-radius: 6px;
+  border-radius: var(--tb-radius-xs);
   font: inherit;
   font-size: 0.75rem;
   font-weight: 400;
@@ -98,8 +98,8 @@
 }
 
 .tb-home__search:focus-within {
-  outline: 3px solid var(--tb-accent);
-  outline-offset: 1px;
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
 }
 
 .tb-home__search-input {
@@ -144,7 +144,7 @@
 }
 
 .tb-home__board:focus-visible {
-  outline: 3px solid var(--tb-accent);
+  outline: var(--tb-focus-width) solid var(--tb-focus);
   outline-offset: 2px;
 }
 

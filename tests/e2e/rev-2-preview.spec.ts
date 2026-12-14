@@ -15,6 +15,7 @@ import {
 } from "./revisions.ts";
 import type { SheetOnCanvas } from "./sheets.ts";
 import { clickInDrawing, dragInDrawing, placeSheet } from "./sheets.ts";
+import { minTarget } from "./touchAudit.ts";
 
 interface Box {
   readonly id: string;
@@ -139,6 +140,8 @@ test.describe("REV-2, SHT-6: the preview of the PDF that is about to be issued",
   test("the preview goes from page to page and enlarges the page being looked at", async ({
     page,
   }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     await drawShape(page, "rectangle", { x: 0.5, y: 0.45 }, { x: 0.6, y: 0.55 });
     await placeSheet(page, { size: "A4", orientation: "landscape" });
@@ -195,8 +198,8 @@ test.describe("REV-2, SHT-6: the preview of the PDF that is about to be issued",
     await expect(zoomReset).toHaveText("100 %");
     for (const control of [previous, next, zoomIn, zoomOut, zoomReset]) {
       const box = await control.boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(target);
+      expect(box?.width).toBeGreaterThanOrEqual(target);
     }
 
     // To the next page: it comes into view under the bar, and the bar says so.

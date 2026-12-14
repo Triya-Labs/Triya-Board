@@ -9,6 +9,7 @@ import {
   openTrash,
   trashEntry,
 } from "./home.ts";
+import { minTarget } from "./touchAudit.ts";
 
 test.describe("SRCH-1: one search over titles, document numbers and the text on boards", () => {
   test("search finds a board by title, by number, and by a word typed on its canvas", async ({
@@ -104,13 +105,15 @@ test.describe("SRCH-1: one search over titles, document numbers and the text on 
   });
 
   test("the search box and its results are comfortable touch targets", async ({ page }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     await leaveBoard(page);
     await page.getByTestId("search-input").fill("untitled");
     for (const id of ["search-input", "search-clear", "search-hit"]) {
       const box = await page.getByTestId(id).first().boundingBox();
-      expect(box?.height, id).toBeGreaterThanOrEqual(44);
-      expect(box?.width, id).toBeGreaterThanOrEqual(44);
+      expect(box?.height, id).toBeGreaterThanOrEqual(target);
+      expect(box?.width, id).toBeGreaterThanOrEqual(target);
     }
   });
 });

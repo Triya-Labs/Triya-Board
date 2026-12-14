@@ -97,7 +97,10 @@ test.describe("EXP-3: import always copies", () => {
     await expect(page.getByTestId("import-error-text")).toContainText(
       "This zip is not a Triya Board export",
     );
-    await press(page, page.getByTestId("import-error").getByRole("button", { name: "Close" }));
+    await press(
+      page,
+      page.getByTestId("import-error").getByRole("button", { name: "Close", exact: true }),
+    );
 
     const { entries } = await exportedZip(page, async () => {
       await press(page, page.getByTestId("backup-status"));
@@ -112,13 +115,19 @@ test.describe("EXP-3: import always copies", () => {
     await expect(page.getByTestId("import-error-text")).toContainText(
       "written by a newer version of Triya Board",
     );
-    await press(page, page.getByTestId("import-error").getByRole("button", { name: "Close" }));
+    await press(
+      page,
+      page.getByTestId("import-error").getByRole("button", { name: "Close", exact: true }),
+    );
 
     // A zip cut short.
     const whole = zip(Object.fromEntries(unzip(zip(Object.fromEntries(entries)))));
     await chooseZipToImport(page, whole.subarray(0, whole.length - 300), "Cut short.zip");
     await expect(page.getByTestId("import-error")).toBeVisible();
-    await press(page, page.getByTestId("import-error").getByRole("button", { name: "Close" }));
+    await press(
+      page,
+      page.getByTestId("import-error").getByRole("button", { name: "Close", exact: true }),
+    );
 
     expect(await treeOutline(page)).toEqual(before);
     expect(await storedRows(page, "boards")).toHaveLength(rowsBefore);

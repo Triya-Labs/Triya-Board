@@ -9,6 +9,7 @@ import {
   waitForCanvasOnScreen,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { minTarget } from "./touchAudit.ts";
 
 test.describe("HOME-3: the very first launch opens a blank canvas", () => {
   test("first launch lands on a blank canvas, not an empty home", async ({ page }) => {
@@ -143,12 +144,14 @@ test.describe("HOME-2: Quick sketch opens a blank board at once, saved to Unfile
   });
 
   test("the home screen's controls are comfortable touch targets", async ({ page }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     await page.goto("/");
     for (const control of [page.getByTestId("quick-sketch"), page.getByTestId("board-link")]) {
       const box = await control.first().boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(target);
+      expect(box?.width).toBeGreaterThanOrEqual(target);
     }
   });
 });

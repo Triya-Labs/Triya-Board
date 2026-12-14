@@ -12,6 +12,7 @@ import {
 } from "./revisions.ts";
 import { clickInDrawing, drawnTypes, sheetsOnCanvas } from "./sheets.ts";
 import { skipAuthorPrompt } from "./strip.ts";
+import { minTarget } from "./touchAudit.ts";
 
 /** Paper sizes in points, as a PDF states them. */
 const A4 = { short: 595.28, long: 841.89 };
@@ -64,6 +65,8 @@ test.describe("OUT-4: casual export of a board without sheets", () => {
   test("everything on the board goes on one page of the chosen paper, and nothing is kept", async ({
     page,
   }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await sketch(page);
     await selectNothing(page);
     const before = await drawn(page);
@@ -93,8 +96,8 @@ test.describe("OUT-4: casual export of a board without sheets", () => {
     // Every choice is large enough for a finger.
     for (const id of ["casual-scope-everything", "paper-size-A3", "casual-export", "casual-fit"]) {
       const box = await dialog.getByTestId(id).boundingBox();
-      expect(box?.height, id).toBeGreaterThanOrEqual(44);
-      expect(box?.width, id).toBeGreaterThanOrEqual(44);
+      expect(box?.height, id).toBeGreaterThanOrEqual(target);
+      expect(box?.width, id).toBeGreaterThanOrEqual(target);
     }
 
     await press(page, dialog.getByTestId("paper-size-A3"));

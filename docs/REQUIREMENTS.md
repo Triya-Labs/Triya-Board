@@ -159,27 +159,27 @@ Work Shubham asked for on 2026-12-14 that the PRD does not list. Defined in
 
 | ID | Summary | Phase | Status | Verified by |
 | --- | --- | --- | --- | --- |
-| UI-1 | One token set bound to Excalidraw's variables; no look values outside it | 13 | planned | |
-| UI-2 | Shared component kit used by every Triya Board screen | 13 | planned | |
-| UI-3 | 36 px controls with a mouse, 40 px fields, 44 px by touch (Q1) | 13 | planned | |
-| UI-4 | No overlap between surfaces at the seven viewports, any panel state, long titles | 13, 14, 15, 21 | planned | |
+| UI-1 | One token set bound to Excalidraw's variables; no look values outside it | 13 | done | `scripts/lint-css-tokens.ts` + `scripts/cssTokens.test.ts`, `src/ui/tokens.test.ts`, `tests/e2e/ui-tokens.spec.ts` (D-051) |
+| UI-2 | Shared component kit used by every Triya Board screen | 13 | in progress | Phase 13: the kit (`src/ui/kit/`), `src/ui/kit/logic.test.ts`, `src/ui/kit/layers.test.ts`, `src/ui/icons.test.ts`, the gallery `tests/e2e/ui-gallery.spec.ts` (touch sizes, keys, menu, toasts). Screens adopt it in Phases 14–21 |
+| UI-3 | 36 px controls with a mouse, 40 px fields, 44 px by touch (Q1) | 13 | done | `tests/e2e/ui-tokens.spec.ts` ("UI-3", both projects), `src/ui/tokens.test.ts`, `minTarget` in `tests/e2e/touchAudit.ts` (D-050) |
+| UI-4 | No overlap between surfaces at the seven viewports, any panel state, long titles | 13, 14, 15, 21 | in progress | Phase 13: toasts against Excalidraw's toolbar, menu, bottom row, the board bar and the annotation tools, 70-character title, `tests/e2e/ui-zones.spec.ts`; layout tokens in `src/ui/tokens.css` |
 | UI-5 | Document island: Home, breadcrumb, number and title, status with save popover | 14 | planned | |
 | UI-6 | PDF output menu top-right; view group bottom-right | 14 | planned | |
 | UI-7 | Annotation rail: Excalidraw look, one active tool, tooltips, instruction line | 14 | planned | |
 | UI-8 | Main menu: icons, groups, named; "Reset the canvas" removed (Q7) | 14 | planned | |
-| UI-9 | Toasts bottom-centre, with action and Undo | 13, 14 | planned | |
+| UI-9 | Toasts bottom-centre, with action and Undo | 13, 14 | in progress | Phase 13: bottom-centre toasts with an action, polite live region, errors stay (`tests/e2e/ui-zones.spec.ts`, `tests/e2e/ui-gallery.spec.ts`). Undo on tree changes: Phase 16 |
 | UI-10 | First-use cue on a blank board | 14 | planned | |
 | UI-11 | One dock with one active view; pin; Escape order and focus | 15 | planned | |
 | UI-12 | Sheets tab: one entry, paper chips with picture, strip inheritance | 15 | planned | |
 | UI-13 | Library tab: starter first when empty; Add selection needs a selection | 15 | planned | |
-| UI-14 | One dialog layout; accessible roles; nothing truncated | 13, 15 | planned | |
+| UI-14 | One dialog layout; accessible roles; nothing truncated | 13, 15 | in progress | Phase 13: every dialog (`src/ui/kit/Dialog.tsx`), `tests/e2e/ui-dialogs.spec.ts` (Move dialog regression), radio groups in the kit (`tests/e2e/ui-gallery.spec.ts`), D-053. Phase 15: paper, orientation and strip as radio groups |
 | UI-15 | Output readiness: one check, Download draft PDF vs Issue revision…, issue review | 20 | planned | |
 | UI-16 | Revisions tab: history rows, Working draft, Download issued PDF | 20 | planned | |
 | UI-17 | Save and backup popover; backup dialog; Import menu; Reconnect | 20 | planned | |
 | UI-18 | Home: header, two panes, one collection with views, cards and register, search detail, filters, theme switch | 19 | planned | |
 | UI-19 | Board thumbnails stored on the device only (Q6) | 18 | planned | |
-| UI-20 | No blank screen and no theme flash at start-up | 13 | planned | |
-| UI-21 | Light and dark parity, AA contrast, 200 % zoom, reduced motion | 13, 22 | planned | |
+| UI-20 | No blank screen and no theme flash at start-up | 13 | done | `tests/e2e/ui-startup.spec.ts`, `src/ui/themeCopy.test.ts` (D-052) |
+| UI-21 | Light and dark parity, AA contrast, 200 % zoom, reduced motion | 13, 22 | in progress | Phase 13: tokens for both themes, AA checked in `src/ui/tokens.test.ts`, reduced motion zeroes the motion tokens, dark islands in `tests/e2e/ui-tokens.spec.ts`. 200 % zoom: Phase 22 |
 | UI-22 | Keyboard shortcuts panel, including the annotation tools | 22 | planned | |
 | TREE-1 | Explorer rows, chips, counts, highlight, sort switch | 16 | planned | |
 | TREE-2 | Inline create and rename; visible New board per project | 16 | planned | |

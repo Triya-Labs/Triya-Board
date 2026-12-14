@@ -1,6 +1,12 @@
 /** Screen theme. It never affects PDFs, which are always light on white (CAN-3). */
 export type Theme = "light" | "dark";
 
+/**
+ * Where a copy of the remembered theme is kept outside the database (local storage), for
+ * public/theme.js to apply before the first paint (UI-20).
+ */
+export const THEME_COPY_KEY = "triya:theme";
+
 export function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark";
 }

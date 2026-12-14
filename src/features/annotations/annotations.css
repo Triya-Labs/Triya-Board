@@ -11,10 +11,9 @@
   flex-direction: column;
   gap: 4px;
   padding: 4px;
-  border: 1px solid var(--tb-border);
-  border-radius: var(--tb-radius);
-  background: var(--tb-bg);
-  box-shadow: var(--tb-shadow);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
   color: var(--tb-text);
   font-family: var(--tb-font);
 }
@@ -33,7 +32,7 @@
   height: var(--tb-target);
   padding: 0;
   border: 0;
-  border-radius: calc(var(--tb-radius) - 2px);
+  border-radius: var(--tb-radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -41,8 +40,8 @@
 }
 
 .tb-annotations button[aria-pressed="true"] {
-  background: var(--tb-accent);
-  color: var(--tb-accent-text);
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
 }
 
 .tb-annotations button:disabled {

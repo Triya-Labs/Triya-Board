@@ -3,6 +3,7 @@ import { drawShape, elementTypes, interactiveCanvas, openEditor, waitForCanvas }
 import type { DistServer } from "./distServer.ts";
 import { serveDist } from "./distServer.ts";
 import { test as base, expect, press } from "./fixtures.ts";
+import { minTarget } from "./touchAudit.ts";
 
 /**
  * These tests need to "deploy a new version" while the app is open, so each one serves the build
@@ -32,6 +33,8 @@ test.describe("ARCHITECTURE §11: a new version is offered, never forced", () =>
       page,
       server,
     }) => {
+      // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+      const target = await minTarget(page);
       await openEditor(page, `${server.origin}/`);
       await page.evaluate(() => navigator.serviceWorker.ready);
       if (visit === "later") {
@@ -53,7 +56,7 @@ test.describe("ARCHITECTURE §11: a new version is offered, never forced", () =>
 
       const reload = prompt.getByRole("button", { name: "Reload to update" });
       const box = await reload.boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(target);
 
       const reloaded = page.waitForEvent("load");
       await press(page, reload);

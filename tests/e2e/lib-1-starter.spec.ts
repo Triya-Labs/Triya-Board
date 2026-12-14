@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { elementValues, openEditor } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { itemNames, libraryItem, openLibrary, placeItem, storedLibrary } from "./library.ts";
+import { minTarget } from "./touchAudit.ts";
 
 /**
  * LIB-1: a small starter library of generic engineering symbols comes with the app. It is drawn
@@ -44,6 +45,8 @@ test.describe("LIB-1: the starter library", () => {
   test("open the library: Starter shows the nine items, and the north arrow goes onto the board", async ({
     page,
   }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const min = await minTarget(page);
     await openEditor(page);
     await openLibrary(page);
     expect(await itemNames(page, "starter")).toEqual(STARTER_NAMES);
@@ -58,8 +61,8 @@ test.describe("LIB-1: the starter library", () => {
       page.getByTestId("library-add-selection"),
     ]) {
       const box = await target.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(44);
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(min);
+      expect(box?.height).toBeGreaterThanOrEqual(min);
     }
 
     await placeItem(page, "starter", "North arrow");

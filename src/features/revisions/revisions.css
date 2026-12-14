@@ -8,9 +8,9 @@
   max-width: calc(100% - 24px);
   padding: 6px 14px;
   border: 1px solid var(--tb-border);
-  border-radius: 999px;
-  background: var(--tb-bg);
-  box-shadow: var(--tb-shadow);
+  border-radius: var(--tb-radius-round);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
   color: var(--tb-text);
   font-family: var(--tb-font);
   font-size: 0.875rem;
@@ -23,7 +23,7 @@
 
 .tb-draft-banner {
   top: 68px;
-  border-color: #d98200;
+  border-color: var(--tb-attention);
 }
 
 .tb-revisions-busy {
@@ -46,8 +46,8 @@
   overflow-y: auto;
   border: 1px solid var(--tb-border);
   border-radius: var(--tb-radius);
-  background: var(--tb-bg);
-  box-shadow: var(--tb-shadow);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
   color: var(--tb-text);
   font-family: var(--tb-font);
 }
@@ -111,8 +111,8 @@
 }
 
 .tb-revisions__row:focus-visible {
-  outline: 3px solid var(--tb-accent);
-  outline-offset: 1px;
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
 }
 
 .tb-revisions__row:disabled {
@@ -128,7 +128,7 @@
   padding: 4px 10px;
   overflow: hidden;
   border: 1px solid var(--tb-border);
-  border-radius: 999px;
+  border-radius: var(--tb-radius-round);
   background: var(--tb-bg);
   font-weight: 600;
   text-align: center;
@@ -201,16 +201,17 @@
 .tb-preview__bar {
   position: sticky;
   z-index: 1;
-  top: -20px;
+  /* Under the dialog's own header, which stays in view too. */
+  top: calc(var(--tb-space-4) + var(--tb-control-h));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 -20px;
-  padding: 8px 20px;
+  margin: 0 calc(-1 * var(--tb-dialog-pad));
+  padding: var(--tb-space-2) var(--tb-dialog-pad);
   border-bottom: 1px solid var(--tb-border);
-  background: var(--tb-bg);
+  background: var(--tb-island-bg);
 }
 
 .tb-preview__bar-group {
@@ -242,9 +243,9 @@
   text-align: center;
 }
 
-/* A page comes to rest under the bar, not behind it. */
+/* A page comes to rest under the dialog's header and the bar, not behind them. */
 .tb-preview__page {
-  scroll-margin-top: 70px;
+  scroll-margin-top: calc(var(--tb-space-4) + 2 * var(--tb-control-h) + 26px);
 }
 
 /* An enlarged page is moved about inside this, with a finger or anything else that scrolls. */
@@ -264,7 +265,7 @@
 .tb-preview__paper {
   position: relative;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--tb-paper);
 }
 
 .tb-preview__paper canvas {
@@ -283,8 +284,8 @@
 }
 
 .tb-preview__flags polygon {
-  fill: rgb(217 48 37 / 12%);
-  stroke: #d93025;
+  fill: var(--tb-crossing-fill);
+  stroke: var(--tb-crossing);
   stroke-width: 2;
   stroke-dasharray: 6 4;
   vector-effect: non-scaling-stroke;
@@ -306,20 +307,10 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 6px 6px 12px;
-  border-left: 4px solid #d93025;
-  border-radius: 4px;
+  border-left: 4px solid var(--tb-crossing);
+  border-radius: var(--tb-radius-xs);
   background: var(--tb-surface);
   font-size: 0.875rem;
-}
-
-/* The buttons stay in reach under a long document. */
-.tb-preview__actions {
-  position: sticky;
-  bottom: -20px;
-  margin: 0 -20px -20px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--tb-border);
-  background: var(--tb-bg);
 }
 
 /* A revision opened read-only (REV-7): what it is, and the way back. */
@@ -339,8 +330,8 @@
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--tb-border);
   border-radius: var(--tb-radius);
-  background: var(--tb-bg);
-  box-shadow: var(--tb-shadow);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
   color: var(--tb-text);
   font-family: var(--tb-font);
   transform: translateX(-50%);

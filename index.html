@@ -22,9 +22,21 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Triya Board" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- Applies a remembered dark or light theme before the first paint, so a dark-theme user
+         never sees a white flash (UI-20, DECISIONS D-052). A plain script, not a module, so the
+         browser runs it before it paints; the CSP allows no inline script. It reads the copy that
+         src/ui/themeStore.ts writes to local storage; the database stays the truth. -->
+    <script src="/theme.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The start-up skeleton (UI-20): shown until the app has drawn its first screen. Styles in
+         src/ui/tokens.css; the same shapes as <Skeleton /> in src/ui/kit/Skeleton.tsx. -->
+    <div id="root">
+      <div class="tb-skeleton" aria-busy="true" data-testid="skeleton">
+        <i class="tb-skeleton__menu"></i><i class="tb-skeleton__tools"></i
+        ><i class="tb-skeleton__zoom"></i><i class="tb-skeleton__help"></i>
+      </div>
+    </div>
     <noscript>Triya Board needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>

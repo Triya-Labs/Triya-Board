@@ -1,5 +1,6 @@
 import { drawShape, openEditor, openMainMenu } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { minTarget } from "./touchAudit.ts";
 
 test.describe("CAN-3: dark mode on screen", () => {
   test("the theme can be switched from the canvas menu, and back", async ({ page }) => {
@@ -51,11 +52,13 @@ test.describe("CAN-3: dark mode on screen", () => {
   });
 
   test("the theme toggle is a comfortable touch target", async ({ page }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     await openMainMenu(page);
     const box = await page.getByTestId("menu-toggle-theme").boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(target);
+    expect(box?.width).toBeGreaterThanOrEqual(target);
   });
 
   test.describe("when the system prefers dark", () => {

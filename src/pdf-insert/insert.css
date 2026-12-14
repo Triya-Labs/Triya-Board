@@ -69,7 +69,7 @@
 }
 
 .tb-insert__thumb:focus-visible {
-  outline: 3px solid var(--tb-accent);
+  outline: var(--tb-focus-width) solid var(--tb-focus);
   outline-offset: 2px;
 }
 
@@ -78,8 +78,8 @@
   max-height: 220px;
   object-fit: contain;
   /* PDF pages are paper: white, whatever the screen's theme. */
-  background: #ffffff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  background: var(--tb-paper);
+  box-shadow: var(--tb-paper-shadow);
 }
 
 .tb-insert__thumb-label {
@@ -167,14 +167,14 @@
   display: block;
   width: 100%;
   height: 100%;
-  background: #ffffff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  background: var(--tb-paper);
+  box-shadow: var(--tb-paper-shadow);
 }
 
 .tb-insert__region {
   position: absolute;
   box-sizing: border-box;
   border: 2px solid var(--tb-accent);
-  background: rgb(47 111 237 / 15%);
+  background: var(--tb-highlight);
   pointer-events: none;
 }

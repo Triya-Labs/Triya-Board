@@ -33,8 +33,8 @@
 }
 
 .excalidraw .tb-board-bar__control:focus-visible {
-  outline: 3px solid var(--tb-accent);
-  outline-offset: 1px;
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
 }
 
 .excalidraw .tb-board-bar__control:disabled {
@@ -44,6 +44,8 @@
 
 .excalidraw .tb-board-bar__control[aria-pressed="true"] {
   border-color: var(--tb-accent);
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
 }
 
 .excalidraw .tb-board-bar__title {
@@ -68,7 +70,7 @@
 }
 
 .tb-board-bar__status[data-state="error"] {
-  color: #c62828;
+  color: var(--tb-danger);
   font-weight: 600;
 }
 
