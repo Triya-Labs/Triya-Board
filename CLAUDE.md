@@ -82,8 +82,11 @@ matches. PDFs are always light on white.
   is the app shell and Excalidraw, nothing else (PERF-1).
 - Nothing runs on the pointer-move path. Reconcile and autosave run after pointer-up or on a
   debounce.
-- Triya Board's own screens work by touch and pencil with no keyboard: 44 px targets, nothing
-  hover-only. Canvas input is left to Excalidraw.
+- Triya Board's own screens work by touch and pencil with no keyboard: 44 px targets by touch
+  (36 px with a mouse, 40 px fields, DECISIONS D-050), nothing hover-only. Canvas input is left
+  to Excalidraw.
+- Look values (colours, fonts, radii, shadows) live in `src/ui/tokens.css` only; build screens
+  from the kit in `src/ui/kit/` (`npm run gallery` shows it). `npm run lint` enforces the first.
 - English only. No phone layouts.
 - Every feature ships with unit tests for its logic and an end-to-end test for its flow, passing on
   both `chromium` and `webkit-ipad`.

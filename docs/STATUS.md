@@ -2,10 +2,10 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 13, design foundation, the first phase of the second cycle (the UI redesign and
-the Explorer, [REDESIGN.md](REDESIGN.md), phases 13–22, approved by Shubham on 2026-12-14 with
-every default). It ends at gate U1, which pauses the next phases until Shubham approves the look;
-after it, phases run in parallel threads by the waves in REDESIGN.md §7.
+**Next:** **U1 waiting — wave 1 paused.** Phase 13 (design foundation) has landed and gate U1
+([#30](https://github.com/Triya-Labs/Triya-Board/issues/30)) is open: Shubham approves the new look
+from the screenshots in the thread or the gallery before Phases 14, 16 and 18 (wave 1 of
+[REDESIGN.md](REDESIGN.md) §7) start in parallel threads.
 
 Before that cycle: gate M4, the hands-on check before the private trial
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has
@@ -31,7 +31,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 10 | [Annotation tools](phases/phase-10-annotations.md) | done | [#19](https://github.com/Triya-Labs/Triya-Board/pull/19) | 2026-12-06 |
 | 11 | [Library](phases/phase-11-library.md) | done | [#20](https://github.com/Triya-Labs/Triya-Board/pull/20) | 2026-12-07 |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | done | [#22](https://github.com/Triya-Labs/Triya-Board/pull/22) | 2026-12-07 |
-| 13 | [Design foundation](phases/phase-13-design-foundation.md) | not started | | |
+| 13 | [Design foundation](phases/phase-13-design-foundation.md) | done | [#31](https://github.com/Triya-Labs/Triya-Board/pull/31) | 2026-12-14 |
 | 14 | [Editor layout](phases/phase-14-editor-layout.md) | not started | | |
 | 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | not started | | |
 | 16 | [Explorer core](phases/phase-16-explorer-core.md) | not started | | |
@@ -56,7 +56,7 @@ checked it.
 | M2 | 6 | waiting | [#13](https://github.com/Triya-Labs/Triya-Board/issues/13) | |
 | M3 | 9 | waiting | [#17](https://github.com/Triya-Labs/Triya-Board/issues/17) | |
 | M4 | 12 | waiting | [#21](https://github.com/Triya-Labs/Triya-Board/issues/21) | |
-| U1 | 13 | not reached | | |
+| U1 | 13 | waiting (pauses wave 1) | [#30](https://github.com/Triya-Labs/Triya-Board/issues/30) | |
 | U2 | 15, 17 | not reached | | |
 | U3 | 22 | not reached | | |
 
@@ -84,9 +84,6 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - `npm audit` lists advisories in packages that Excalidraw 0.18.1 depends on (Mermaid, nanoid).
   They cannot be changed without altering the pinned library. The Mermaid dialog is hidden and the
   CSP blocks any off-origin request. Review when Excalidraw is next upgraded. (Phase 0)
-- A remembered dark theme is applied when storage has opened, a moment after the first paint, so
-  someone who chose a theme that differs from their system's sees the system's for an instant at
-  start-up. (Phase 1)
 - On a warm reload of an existing board the canvas appears about 15 to 20 ms after bare
   Excalidraw's does (about 85 ms against 68 ms on the development machine; Phase 0 measured 79 ms).
   The PERF-1 guard measures cold starts, where the two are level. (Phase 1)
@@ -119,9 +116,10 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 83.7 kB of its 85 kB size budget after Phase 12 moved the board's tools and
-  the background services out of it. Anything new on the home screen or the editor should still
-  be loaded on demand. (Phase 4 to Phase 11; Phase 12)
+- The app shell is at 84.2 kB of its 85 kB size budget (3.4 of 4 kB CSS) after Phase 13 added the
+  design tokens, the start-up skeleton and the theme script; Phase 12 had moved the board's tools
+  and the background services out of it. Anything new on the home screen or the editor should still
+  be loaded on demand. (Phase 4 to Phase 11; Phase 12; Phase 13)
 - Revisions issued before Phase 6 keep the PDF they were issued with: one picture per sheet
   (`pdfEngine` `raster-1`), whose text cannot be selected. Stored PDFs are records and are never
   made again; issuing the board again gives a vector PDF. (Phase 5, Phase 6)

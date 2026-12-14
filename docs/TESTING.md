@@ -399,12 +399,35 @@ worker, so one test's deployment cannot disturb another. One test draws a moment
   events reaching the page; canvas strokes are synthetic touch and pen pointer events
   (`strokeOnCanvas`), tools are tapped (`tapTool`).
 - `tablet-touch-audit.spec.ts` (iPad WebKit only) opens every Triya Board screen and dialog and
-  checks that each visible control is at least 44 × 44 px and that each dialog fits 768 × 1024 in
+  checks that each visible control is at least 44 × 44 px by touch and that each dialog fits 768 × 1024 in
   both orientations (`tests/e2e/touchAudit.ts`). It checks the upright layout: the board bar's own
   row, and the backup status under the open library.
 - `src/ui/noHoverOnly.test.ts` fails when a `:hover` rule in the app's CSS shows or hides
   anything.
+- Since Phase 13 a control is a 44 px target by touch and 36 px with a mouse (D-050). Specs that
+  check a control's size ask `minTarget(page)` (`tests/e2e/touchAudit.ts`): 44 on `webkit-ipad`,
+  36 on `chromium`. The iPad touch audit stays at 44 px.
 - `phone-notice.spec.ts` gives every iPad size, in both orientations, the app and not the notice.
+
+### Design system (from Phase 13)
+
+- `scripts/lint-css-tokens.ts` (in `npm run lint`, rule and test in `scripts/cssTokens.ts`):
+  no colour, font family or px radius outside `src/ui/tokens.css`.
+- `src/ui/tokens.test.ts`: every Excalidraw variable the tokens read exists in its stylesheet;
+  text colours meet AA (4.5:1) and control outlines 3:1 on every surface, light and dark; control
+  sizes match `limits.ts`. `src/ui/icons.test.ts`: every planned icon, its grid and stroke.
+  `src/ui/kit/*.test.ts`: roving focus, popover placement, focus rules, long press, names, the
+  Escape order of overlays.
+- `ui-tokens.spec.ts`: the rail and the board bar have Excalidraw's island background, shadow,
+  corners and font, light and dark; control heights per input. `ui-zones.spec.ts`: a toast
+  overlaps nothing of Excalidraw's or ours at the seven viewports, with a 70-character title
+  (later phases add their surfaces). `ui-dialogs.spec.ts`: dialogs on a board and on Home are
+  named, have a ×, close with ×, with Escape inside and with Escape from the page, give focus
+  back, and keep the footer on one row at 1024 × 768 and on an upright iPad; the Move dialog with
+  nowhere to go is the regression case. `ui-startup.spec.ts`: the first frame (a
+  `requestAnimationFrame` hook from `addInitScript`) has the remembered theme and the skeleton.
+  `ui-gallery.spec.ts`: the gallery at `BENCH_URL/dev/gallery/`, its keyboard behaviour, and that
+  `dist` has no gallery.
 
 ### Release (from Phase 12)
 

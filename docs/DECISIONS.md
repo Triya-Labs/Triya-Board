@@ -1208,3 +1208,80 @@ report; a workflow-level `paths` filter would leave them waiting forever.
 - Superseded pull request runs were already cancelled (`concurrency` in ci.yml and the preview
   job). Caching Playwright's browsers was not added: Playwright advises against it, as restoring
   takes about as long as downloading, and the system packages are installed either way.
+
+### D-050 · 2026-12-14 · Control sizes follow the input (Q1)
+
+Shubham approved the plan's default for Q1: 36 px controls with a mouse, 40 px text fields, and
+44 px for both wherever the main pointer is a finger or a pencil.
+
+- **CSS decides, by `(pointer: coarse)`.** `--tb-control-h` and `--tb-field-h` in
+  `src/ui/tokens.css` are 36 / 40 px and become 44 px under that media query. An iPad reports
+  coarse with a pencil too; a desktop with a touch screen reports fine for its main pointer, so a
+  laptop keeps Excalidraw's own 36 px. The numbers are mirrored in `src/core/limits.ts`
+  (`MIN_POINTER_TARGET_PX`, `FIELD_HEIGHT_PX`, `MIN_TOUCH_TARGET_PX`) and `tokens.test.ts` keeps
+  the two in step.
+- **Tests.** Every assertion that a control is a 44 px target now asks `minTarget(page)`
+  (`tests/e2e/touchAudit.ts`): 44 on `webkit-ipad`, 36 on `chromium`. The iPad touch audit is
+  unchanged at 44 px. `ui-tokens.spec.ts` checks the exact heights on both projects.
+- CLAUDE.md, ARCHITECTURE §11 and TESTING were changed to say "44 px by touch".
+
+### D-051 · 2026-12-14 · Tokens read Excalidraw's variables; one lint keeps look values in one file
+
+- `src/ui/tokens.css` has three layers (base, semantic, layout, REDESIGN §5.1). The semantic
+  colours equal Excalidraw 0.18.1's light and dark values; inside `.excalidraw` they read its
+  variables (`--island-bg-color`, `--shadow-island`, `--color-primary`, …) so a library upgrade
+  carries the look along. Our dialogs and the Home screen are outside `.excalidraw`, so the
+  fallbacks matter; `tokens.test.ts` checks that every variable read exists in Excalidraw's
+  stylesheet and that every text colour meets AA on every surface in both themes.
+- **Own colours**: only `--tb-ok`, `--tb-attention` and `--tb-danger` (and their pale
+  backgrounds), which Excalidraw has no colour for. The old blue accent (#2f6fed) is gone;
+  Excalidraw's indigo already passes AA on white (4.7:1). Text in the accent colour uses its
+  darker step (#5b57d1), which passes on the grey surface too.
+- **Selected** is the pale lavender tile with a dark indigo icon (Excalidraw's
+  `--color-surface-primary-container`), not a solid fill; solid fills are for primary actions.
+- **Assistant** is declared in `tokens.css` from the very files Excalidraw ships, so the build
+  keeps one hashed copy of each weight (400, 600, 700) and the service worker precaches it.
+- **`scripts/lint-css-tokens.ts`** (in `npm run lint`) fails on a hex colour, a colour function,
+  a named colour, a font family or a px border radius in any stylesheet but `tokens.css`, var()
+  fallbacks included. The rule is in `scripts/cssTokens.ts` with its own test.
+
+### D-052 · 2026-12-14 · The theme is applied before the first paint by a tiny plain script
+
+The Phase 1 known issue (a remembered dark theme applied only once storage had opened) is closed
+by `public/theme.js`: a 0.2 kB classic script in `index.html`'s head that reads a copy of the
+choice from local storage (`triya:theme`, written by `src/ui/themeStore.ts`) and sets
+`data-theme` before the browser paints. An inline script would need a hash in the CSP, and
+`config/csp.test.ts` rightly forbids any inline script; a module runs too late. The database
+stays the truth: when it answers, the copy is corrected. `index.html` also carries a static
+skeleton (`.tb-skeleton`, the shapes of the canvas's menu, toolbar, zoom and help in the theme's
+colours) that React replaces, and `LazyScreen` and the canvas loader show the same skeleton, so
+no frame is a blank page (UI-20).
+
+### D-053 · 2026-12-14 · One dialog layout, one Escape for all overlays
+
+- `src/ui/kit/Dialog.tsx` (re-exported by `src/ui/Dialog.tsx`, so every dialog adopted it):
+  header with the title (the accessible name) and a × ("Close dialog"), a body that scrolls, and
+  the `tb-dialog__actions` row as a sticky footer, secondary actions left and primary right
+  (CSS `order`, no change to the dialogs themselves). The dialog is as wide as its footer needs
+  (`width: max-content`, the body made `contain: inline-size`), at least 440 px, so a footer of
+  five buttons (Backup and storage) is one row at 1024 px and on an upright iPad.
+- **Escape** is handled once, on the window in the capture phase, for the newest overlay
+  (`src/ui/kit/layers.ts`): menus, popovers, inline edits and dialogs push a layer. It works
+  wherever the keyboard is, which fixes audit B's Move dialog (every control disabled, focus on
+  the page, Escape ignored). When every control is disabled the title takes the keyboard.
+- **Focus** returns to the control that opened the dialog; when that control has gone (it was in
+  an action sheet that the dialog replaced) to the one that opened that sheet. It is not moved
+  when something else already has it.
+
+### D-054 · 2026-12-14 · Toasts at the bottom; the gallery is a build of its own
+
+- **Toasts** (UI-9) are bottom-centre, above the bottom row (`--tb-bar-h`, taller on an upright
+  iPad), in a polite live region; errors are alerts and stay until closed, others go after 6 s
+  (`INFO_NOTICE_MS`). `showNotice(kind, text, { action })` adds one action such as "Undo". The
+  toast's text lets the pointer through to the drawing; only its buttons take it (a stamp under a
+  toast could not be dragged otherwise).
+- **The component gallery** (gate U1) is `bench/gallery`, built by its own Vite config into
+  `bench/dist/dev/gallery/` and served by the bench's preview server
+  (`http://localhost:4174/dev/gallery/`, `npm run gallery` in development). A separate build, so
+  the bench page, the PERF-1 baseline, is byte for byte what it was; the app's production build
+  has no gallery (`ui-gallery.spec.ts` checks `dist`).
