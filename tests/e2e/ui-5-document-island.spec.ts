@@ -154,8 +154,18 @@ test.describe("UI-5: the document island", () => {
     await expect(status(page)).toHaveAttribute("data-tone", "danger");
     await expect(page.getByTestId("save-retry")).toBeVisible();
 
+    // Writes come back with the press on Retry itself, before the app sees the click. Turned on
+    // any earlier, any change on the canvas (WebKit scrolling the button into view is one) saves
+    // the board by itself, and Retry is gone before it is pressed.
     await page.evaluate(() => {
-      (window as unknown as { __refuseWrites?: boolean }).__refuseWrites = false;
+      const flags = window as unknown as { __refuseWrites?: boolean };
+      const allowOnRetry = (event: Event) => {
+        if (!(event.target instanceof Element)) return;
+        if (!event.target.closest('[data-testid="save-retry"]')) return;
+        flags.__refuseWrites = false;
+        document.removeEventListener("click", allowOnRetry, true);
+      };
+      document.addEventListener("click", allowOnRetry, true);
     });
     await press(page, page.getByTestId("save-retry"));
     await expect(status(page)).toHaveText("Saved");
