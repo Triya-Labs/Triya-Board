@@ -118,7 +118,14 @@ function SheetList({
   readonly readOnly: boolean;
 }) {
   const list = useRef<HTMLOListElement>(null);
-  const [drag, setDrag] = useState<Drag>();
+  const [drag, setDragState] = useState<Drag>();
+  // The drag as the pointer handlers see it, at once: a move or the release can come before
+  // React has rendered the last change (a quick flick), and must not be lost.
+  const current = useRef<Drag | undefined>(undefined);
+  const setDrag = (next: Drag | undefined) => {
+    current.current = next;
+    setDragState(next);
+  };
 
   const middles = (): number[] =>
     [...(list.current?.querySelectorAll<HTMLElement>("[data-testid=sheet-item]") ?? [])].map(
@@ -146,6 +153,7 @@ function SheetList({
     });
   };
   const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = current.current;
     if (!drag || event.pointerId !== drag.pointerId) return;
     setDrag({
       ...drag,
@@ -154,6 +162,7 @@ function SheetList({
     });
   };
   const endDrag = (event: ReactPointerEvent<HTMLElement>, drop: boolean) => {
+    const drag = current.current;
     if (!drag || event.pointerId !== drag.pointerId) return;
     setDrag(undefined);
     if (drop && drag.places !== 0) controller.move(drag.sheetId, drag.places);
