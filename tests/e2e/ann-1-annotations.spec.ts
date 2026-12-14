@@ -19,6 +19,7 @@ import { andWaitForSave, interactiveCanvas, openEditor } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import { clickInDrawing, dragInDrawing, undo } from "./sheets.ts";
+import { minTarget } from "./touchAudit.ts";
 
 /** The scallops of a cloud: the corners of its outline, where one arc meets the next. */
 function scallopCount(cloud: Drawn): number {
@@ -334,13 +335,15 @@ test.describe("ANN-1: the annotation tools", () => {
   });
 
   test("the strip's buttons are comfortable touch targets", async ({ page }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     const buttons = page.getByTestId("annotation-tools").getByRole("button");
     await expect(buttons).toHaveCount(7);
     for (const button of await buttons.all()) {
       const box = await button.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(44);
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(target);
+      expect(box?.height).toBeGreaterThanOrEqual(target);
     }
   });
 });

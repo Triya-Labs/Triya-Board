@@ -1,0 +1,160 @@
+/* The one dialog layout (UI-14). See Dialog.tsx. */
+.tb-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--tb-z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: max(var(--tb-space-4), var(--tb-safe-top)) var(--tb-space-4)
+    max(var(--tb-space-4), var(--tb-safe-bottom));
+  background: var(--tb-backdrop);
+}
+
+.tb-dialog {
+  --tb-dialog-pad: var(--tb-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-4);
+  box-sizing: border-box;
+  /* As wide as the footer's buttons on one row, at least 440 px, never wider than the window.
+     The body does not count towards it (contain below), so long text wraps instead. */
+  width: max-content;
+  min-width: min(440px, 100%);
+  max-width: min(760px, 100%);
+  max-height: 100%;
+  padding: 0 var(--tb-dialog-pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-overlay-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+.tb-dialog > :not(.tb-dialog__header, .tb-dialog__actions) {
+  contain: inline-size;
+}
+
+.tb-dialog--wide {
+  width: min(1180px, 100%);
+  max-width: 100%;
+}
+
+/* Header: the title and the ×. It stays in view while the body scrolls. */
+.tb-dialog__header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tb-space-3);
+  margin: 0 calc(-1 * var(--tb-dialog-pad));
+  padding: var(--tb-space-4) var(--tb-space-3) 0 var(--tb-dialog-pad);
+  background: var(--tb-island-bg);
+}
+
+.tb-dialog__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-top: calc((var(--tb-control-h) - var(--tb-leading-lg)) / 2);
+  font-size: var(--tb-text-lg);
+  font-weight: var(--tb-weight-bold);
+  line-height: var(--tb-leading-lg);
+  overflow-wrap: anywhere;
+  contain: inline-size;
+}
+
+.tb-dialog__title:focus {
+  outline: none;
+}
+
+.tb-dialog__close {
+  flex: none;
+}
+
+.tb-dialog p {
+  margin: 0;
+}
+
+/* Footer: secondary actions on the left, the primary (or danger) action on the right. It stays in
+   view while the body scrolls. */
+.tb-dialog__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tb-space-2);
+  margin: 0 calc(-1 * var(--tb-dialog-pad));
+  padding: var(--tb-space-3) var(--tb-dialog-pad) var(--tb-space-4);
+  border-top: 1px solid var(--tb-border);
+  background: var(--tb-island-bg);
+}
+
+.tb-dialog__actions::before {
+  content: "";
+  flex: 1 0 0;
+  order: 1;
+}
+
+.tb-dialog__actions > :is(.tb-button--primary, .tb-button--danger, [type="submit"]) {
+  order: 2;
+}
+
+.tb-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-1);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+}
+
+.tb-dialog__input {
+  box-sizing: border-box;
+  min-height: var(--tb-field-h);
+  padding: 0 var(--tb-space-3);
+  border: 1px solid var(--tb-border-strong);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+  font: inherit;
+  font-size: var(--tb-text-md);
+}
+
+.tb-dialog__input:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-dialog__hint {
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+}
+
+.tb-dialog__warning {
+  padding: var(--tb-space-2) var(--tb-space-3);
+  border-left: 4px solid var(--tb-attention);
+  border-radius: var(--tb-radius-xs);
+  background: var(--tb-attention-bg);
+  color: var(--tb-text);
+  font-size: var(--tb-text-sm);
+}
+
+.tb-action-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-2);
+}
+
+.tb-action-sheet .tb-button {
+  justify-content: flex-start;
+  text-align: left;
+}

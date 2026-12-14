@@ -1,33 +1,53 @@
-.tb-notices {
+/*
+ * Toasts (UI-9): bottom centre, above the bottom row of controls (--tb-bar-h), newest at the
+ * bottom. Never over Excalidraw's toolbar at the top, which is where notices used to be.
+ */
+.tb-toasts {
   position: fixed;
-  top: 12px;
+  bottom: calc(var(--tb-safe-bottom) + var(--tb-bar-h) + var(--tb-space-2));
   left: 50%;
-  z-index: 950;
+  z-index: var(--tb-z-toast);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: min(560px, calc(100% - 24px));
+  gap: var(--tb-space-2);
+  width: min(520px, calc(100% - 2 * var(--tb-space-3)));
   transform: translateX(-50%);
+  pointer-events: none;
 }
 
-.tb-notice {
+.tb-toast {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 8px 8px 16px;
-  border: 1px solid var(--tb-border);
+  gap: var(--tb-space-2);
+  box-sizing: border-box;
+  min-height: calc(var(--tb-control-h) + 2 * var(--tb-space-1));
+  padding: var(--tb-space-1) var(--tb-space-1) var(--tb-space-1) var(--tb-space-4);
   border-left: 4px solid var(--tb-accent);
-  border-radius: var(--tb-radius);
-  background: var(--tb-bg);
-  box-shadow: var(--tb-shadow);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-overlay-shadow);
   color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+  /* Only its buttons take the pointer: the text never stands in the way of the drawing. */
+  pointer-events: none;
 }
 
-.tb-notice[data-kind="error"] {
-  border-left-color: #c62828;
+.tb-toast > button {
+  pointer-events: auto;
 }
 
-.tb-notice > .tb-button {
-  flex-shrink: 0;
+.tb-toast[data-kind="error"] {
+  border-left-color: var(--tb-danger);
+}
+
+.tb-toast__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--tb-space-1);
+}
+
+.tb-toast > button {
+  flex: none;
 }

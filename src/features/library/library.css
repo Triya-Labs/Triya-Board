@@ -74,8 +74,8 @@
 }
 
 .tb-library__place:focus-visible {
-  outline: 3px solid var(--tb-accent);
-  outline-offset: 1px;
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
 }
 
 .tb-library__preview {

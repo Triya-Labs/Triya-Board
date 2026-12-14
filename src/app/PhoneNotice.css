@@ -25,5 +25,5 @@
 }
 
 .tb-phone-notice__icon {
-  border-radius: 16px;
+  border-radius: var(--tb-radius-md);
 }

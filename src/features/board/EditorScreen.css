@@ -37,8 +37,8 @@
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--tb-border);
   border-radius: var(--tb-radius);
-  background: var(--tb-bg);
-  box-shadow: var(--tb-shadow);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
   color: var(--tb-text);
   transform: translateX(-50%);
 }

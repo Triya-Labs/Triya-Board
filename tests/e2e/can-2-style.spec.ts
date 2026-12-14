@@ -10,6 +10,7 @@ import {
   waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { minTarget } from "./touchAudit.ts";
 
 const NUNITO = 6;
 const EXCALIFONT = 5;
@@ -99,11 +100,13 @@ test.describe("CAN-2: clean by default, hand-drawn one click away, last style re
   test("the toggle is a comfortable touch target and is in the canvas menu as well", async ({
     page,
   }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     for (const id of ["style-toggle", "board-home", "board-title"]) {
       const box = await page.getByTestId(id).boundingBox();
-      expect(box?.height, id).toBeGreaterThanOrEqual(44);
-      expect(box?.width, id).toBeGreaterThanOrEqual(44);
+      expect(box?.height, id).toBeGreaterThanOrEqual(target);
+      expect(box?.width, id).toBeGreaterThanOrEqual(target);
     }
 
     await openMainMenu(page);
