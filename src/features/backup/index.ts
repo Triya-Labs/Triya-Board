@@ -10,4 +10,6 @@ export type { BackupHostProps } from "./BackupHost";
 export { BackupHost } from "./BackupHost";
 export type { BackupStatusProps } from "./BackupStatus";
 export { BackupStatus } from "./BackupStatus";
+export type { BackupSummaryProps } from "./BackupSummary";
+export { BackupSummary } from "./BackupSummary";
 export { openBackupDialog, refreshBackup, startExport } from "./store";

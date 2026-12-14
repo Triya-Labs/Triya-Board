@@ -31,6 +31,11 @@ export interface SceneSnapshot {
    * the same fingerprint need not be saved twice.
    */
   readonly fingerprint: string;
+  /**
+   * Changes whenever the elements change, and not with the view: what a PDF or a frozen board
+   * shows. Issuing compares it (D-086): moving the view while the preview is open is no change.
+   */
+  readonly contentFingerprint: string;
 }
 
 /**
@@ -358,6 +363,7 @@ export function createCanvasApi(
         elements: elements as unknown as readonly StoredElement[],
         appState,
         fingerprint: `${elements.length}:${hashElements(elements)}:${JSON.stringify(appState)}`,
+        contentFingerprint: `${elements.length}:${hashElements(elements)}`,
       };
     },
 

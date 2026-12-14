@@ -9,6 +9,8 @@ import type {
   StoredElement,
   StoredFile,
 } from "@/core/model";
+import type { BoardMeasure } from "@/core/readiness";
+import { EMPTY_BOARD_REASON, hasPrintableContent } from "@/core/readiness";
 import {
   DEFAULT_REVISION_SCHEME,
   inIssueOrder,
@@ -21,14 +23,14 @@ import {
   schemeSettingsOf,
 } from "@/core/revisions";
 import type { SceneElement, SheetChoice, SheetInfo } from "@/core/sheets";
-import { listSheets, paperFamily } from "@/core/sheets";
+import { elementsToFit, findSheets, listSheets, paperFamily } from "@/core/sheets";
 import { stripDate } from "@/core/strip";
 import type { CanvasApi } from "@/excalidraw";
 import type { SheetsController } from "@/features/sheets";
 import type { BuiltPdf, CrossingOnPage } from "@/pdf";
 import { crossingOnPage, loadPdfEngine, NoSheetsError } from "@/pdf";
 import type { Storage } from "@/storage";
-import { DuplicateRevisionLabelError, storageGate } from "@/storage";
+import { DuplicateRevisionLabelError, readStorage, storageGate } from "@/storage";
 import { showStorageFull } from "@/ui/storageFullStore";
 
 /**
@@ -57,14 +59,28 @@ export interface PreviewPage {
   readonly crossing: readonly CrossingOnPage[];
 }
 
+/** Something on the board that is on no sheet, so it is left out of the PDF (SHT-3). */
+export interface OutsideElement {
+  readonly id: string;
+  readonly type: string;
+  /** What a text says, for the list. */
+  readonly text?: string;
+}
+
+/** A PDF made for the preview, with what the preview says about it (UI-15). */
+export interface PreparedPdf {
+  readonly pdf: BuiltPdf;
+  readonly pages: readonly PreviewPage[];
+  /** What is on no sheet and so not in the PDF. A label goes with its shape. */
+  readonly outside: readonly OutsideElement[];
+}
+
 /** A revision that is ready to be stored: the frozen board and the PDF made from it. */
-export interface PreparedIssue {
+export interface PreparedIssue extends PreparedPdf {
   readonly details: IssueDetails;
   readonly elements: readonly StoredElement[];
   readonly appState: PersistedAppState;
   readonly files: readonly StoredFile[];
-  readonly pdf: BuiltPdf;
-  readonly pages: readonly PreviewPage[];
   /** What the canvas showed when the PDF was made. */
   readonly fingerprint: string;
 }
@@ -86,8 +102,13 @@ export interface CasualExportChoice extends SheetChoice {
 }
 
 export type RevisionsDialog =
-  /** The board has no sheet, so there is nothing to issue (REV-2). */
+  /**
+   * The board has no sheet, so there is nothing to issue yet (REV-2): it offers Fit to drawing
+   * or Place sheet, and the issue carries on once there is a sheet.
+   */
   | { readonly kind: "no-sheet" }
+  /** "Download draft PDF": the PDF marked DRAFT, shown before it is handed out (UI-15). */
+  | { readonly kind: "draft-preview"; readonly prepared: PreparedPdf }
   /** The board has no sheet, so its PDF is one page around what is drawn (OUT-4). */
   | { readonly kind: "casual-export"; readonly offer: CasualExportOffer }
   | { readonly kind: "issue"; readonly details: IssueDetails; readonly problem?: string }
@@ -103,6 +124,12 @@ export interface RevisionsState {
   readonly dialog: RevisionsDialog | undefined;
   /** What is being done right now, in words for the user. Nothing else can be started meanwhile. */
   readonly busy: string | undefined;
+  /** What the board holds for the readiness check (UI-15). Undefined until first measured. */
+  readonly measure: BoardMeasure | undefined;
+  /** An issue waits for a sheet to be fitted or placed, then carries on (UI-15). */
+  readonly issueWaitsForSheet: boolean;
+  /** Each revision's sheet count, by its id, as far as it has been read (UI-16). */
+  readonly sheetCounts: Readonly<Record<string, number>>;
 }
 
 /** A file handed to the user: a download. */
@@ -115,7 +142,10 @@ export interface RevisionsControllerOptions {
   readonly boardId: string;
   readonly storage: Storage;
   readonly canvas: CanvasApi;
-  readonly sheets: Pick<SheetsController, "sceneForIssue" | "showRevisions" | "getState">;
+  readonly sheets: Pick<
+    SheetsController,
+    "sceneForIssue" | "showRevisions" | "getState" | "subscribe" | "startPlacing"
+  >;
   /** Whether this window may change the board. */
   readonly canWrite: () => boolean;
   /** Saves whatever on the canvas is not stored yet. */
@@ -131,13 +161,23 @@ export interface RevisionsControllerOptions {
   readonly reloadDraft: () => void;
   /** Opens another board. */
   readonly openBoard: (boardId: string) => void;
+  /** Opens the PDF insert, offered on an empty board (UI-15). */
+  readonly insertPdf?: () => void;
+  /** Shows the board's revisions (the Revisions tab). */
+  readonly showRevisions?: () => void;
   readonly saveFile: (file: FileToSave) => void;
-  /** Tells the user something in passing. */
-  readonly notify: (kind: "info" | "error", text: string) => void;
+  /** Tells the user something in passing, with one action at most ("Undo"). */
+  readonly notify: (kind: "info" | "error", text: string, action?: NoticeAction) => void;
   /** Today's date, `YYYY-MM-DD`. Replaceable for tests. */
   readonly today?: () => string;
   /** The PDF engine. Replaceable for tests. */
   readonly loadEngine?: typeof loadPdfEngine;
+}
+
+/** A button on a message: "Undo", "Download issued PDF". */
+export interface NoticeAction {
+  readonly label: string;
+  readonly run: () => void;
 }
 
 export interface RevisionsController {
@@ -145,13 +185,26 @@ export interface RevisionsController {
   getState(): RevisionsState;
 
   togglePanel(): void;
+  openPanel(): void;
   closePanel(): void;
   closeDialog(): void;
 
-  /** Starts "Issue revision": asks for a sheet first if the board has none (REV-2). */
+  /**
+   * Measures the board for the readiness check (UI-15): whether anything is on it, its sheets,
+   * and whether storage is critical. Called after a save and when an output menu opens, never
+   * while drawing.
+   */
+  measure(): void;
+
+  /**
+   * Starts "Issue revision": on a board without a sheet it offers one first (REV-2), and carries
+   * on once there is one.
+   */
   startIssue(): Promise<void>;
-  /** The no-sheet dialog's answer: fit a sheet around the content. */
+  /** The no-sheet dialog's answer: fit a sheet around the content, then carry on. */
   fitFirst(): void;
+  /** The no-sheet dialog's other answer: place a sheet, then carry on. */
+  placeFirst(): void;
   /**
    * Takes the details, makes the PDF from the board as it will be frozen, and opens the preview
    * (ARCHITECTURE §7.3, steps 3 to 5). Nothing is stored.
@@ -165,11 +218,14 @@ export interface RevisionsController {
   showOnCanvas(elementId: string): void;
 
   /**
-   * "Export PDF": the board as it stands. A board with nothing unissued gets the stored PDF of
-   * its latest revision; any other gets a new PDF marked DRAFT (REV-9). A board without sheets
-   * is asked what to put on one page (OUT-4).
+   * "Download draft PDF": the board as it stands. A board with nothing unissued gets the stored
+   * PDF of its latest revision ("Download issued PDF"); any other gets a new PDF marked DRAFT
+   * (REV-9), shown in a preview first. A board without sheets is asked what to put on one page
+   * (OUT-4).
    */
   exportCurrent(): Promise<void>;
+  /** The draft preview's answer: hands out the PDF it shows. */
+  downloadDraft(): void;
   /**
    * The casual export's answer: a PDF of one page, handed to the user. It is not a revision and
    * nothing of it is stored; the board gets no sheet.
@@ -189,10 +245,28 @@ export interface RevisionsController {
   dispose(): void;
 }
 
-const NOTHING_TO_EXPORT = "There is nothing on this board to export yet.";
+const NOTHING_TO_EXPORT = EMPTY_BOARD_REASON;
 
 const asStored = (elements: readonly SceneElement[]) =>
   elements as unknown as readonly StoredElement[];
+
+/**
+ * What is on no sheet (SHT-3): the elements the sheets leave out of the PDF. A text that labels a
+ * shape goes with the shape, so it is not listed on its own.
+ */
+export function outsideElements(elements: readonly SceneElement[]): OutsideElement[] {
+  return elementsToFit(elements, [])
+    .elements.filter((element) => {
+      const container = (element as SceneElement & { containerId?: string | null }).containerId;
+      return container === null || container === undefined;
+    })
+    .map((element) => {
+      const text = (element as SceneElement & { text?: unknown }).text;
+      return typeof text === "string" && element.type === "text"
+        ? { id: element.id, type: element.type, text }
+        : { id: element.id, type: element.type };
+    });
+}
 
 function previewPages(elements: readonly SceneElement[], pdf: BuiltPdf): PreviewPage[] {
   const sheets = new Map<string, SheetInfo>(listSheets(elements).map((sheet) => [sheet.id, sheet]));
@@ -222,7 +296,14 @@ export function createRevisionsController(
     panelOpen: false,
     dialog: undefined,
     busy: undefined,
+    measure: undefined,
+    issueWaitsForSheet: false,
+    sheetCounts: {},
   };
+  /** The latest storage reading, for the readiness check. */
+  let storageCritical = false;
+  /** Counts measurements, so a slow storage reading never overwrites a later one. */
+  let measuring = 0;
 
   const update = (changes: Partial<RevisionsState>) => {
     if (disposed) return;
@@ -230,14 +311,30 @@ export function createRevisionsController(
     for (const listener of [...listeners]) listener();
   };
 
+  /** Reads the sheet count of each revision not counted yet. A revision never changes. */
+  const countSheets = (revisions: readonly RevisionRecord[]) => {
+    for (const revision of revisions) {
+      if (state.sheetCounts[revision.id] !== undefined) continue;
+      storage.revisions.sheetCount(revision.id).then(
+        (count) => update({ sheetCounts: { ...state.sheetCounts, [revision.id]: count } }),
+        (error: unknown) => console.error("A revision's sheets could not be counted", error),
+      );
+    }
+  };
+
   /** The board's revisions changed here: the list and the title strips follow. */
   const setRevisions = (revisions: readonly RevisionRecord[]) => {
     update({ revisions });
     if (!disposed) sheets.showRevisions(revisions.map(stripRow));
+    countSheets(revisions);
   };
 
   storage.revisions.listByBoard(boardId).then(
-    (revisions) => update({ revisions: inIssueOrder(revisions) }),
+    (revisions) => {
+      const listed = inIssueOrder(revisions);
+      update({ revisions: listed });
+      countSheets(listed);
+    },
     (error: unknown) => console.error("The board's revisions could not be read", error),
   );
 
@@ -261,7 +358,60 @@ export function createRevisionsController(
   const find = (revisionId: string) =>
     state.revisions?.find((revision) => revision.id === revisionId);
 
-  const hasSheets = () => listSheets(canvas.getElements() as readonly SceneElement[]).length > 0;
+  const hasSheets = () => findSheets(canvas.getElements() as readonly SceneElement[]).length > 0;
+  const hasContent = () =>
+    hasPrintableContent(canvas.getElements() as readonly SceneElement[]) || hasSheets();
+
+  /** The board as the readiness check needs it, with the storage level last read. */
+  const measureNow = (): BoardMeasure => {
+    const elements = canvas.getElements() as readonly SceneElement[];
+    return {
+      hasContent: hasPrintableContent(elements),
+      sheetCount: findSheets(elements).length,
+      storageCritical,
+    };
+  };
+
+  /** Says why nothing can be made of an empty board, with the way to bring a PDF in. */
+  const notifyEmpty = () => {
+    const { insertPdf } = options;
+    notify(
+      "info",
+      EMPTY_BOARD_REASON,
+      insertPdf && canWrite() ? { label: "Insert PDF", run: insertPdf } : undefined,
+    );
+  };
+
+  /**
+   * While an issue waits for a sheet: once the sheet is there and the sheet tools have nothing
+   * more to ask (the paper, the author's name), the issue carries on. If the sheet tools close
+   * their dialog with no sheet on the board, the issue is let go.
+   */
+  let sheetDialogSeen = false;
+  /**
+   * Whether the sheet tools list a sheet: they do once they have settled after it was put on the
+   * canvas, and ask for the author's name (TTL-3) at that moment if they are going to.
+   */
+  const sheetSettled = () => {
+    const listed = sheets.getState().sheets as readonly unknown[] | undefined;
+    return listed ? listed.length > 0 : hasSheets();
+  };
+  const stopWatchingSheets = sheets.subscribe(() => {
+    if (!state.issueWaitsForSheet || disposed) return;
+    if (sheets.getState().dialog !== undefined) sheetDialogSeen = true;
+    // Looked at once the sheet tools have finished what they are doing: a dialog closes before
+    // its sheet is put on the canvas.
+    queueMicrotask(() => {
+      if (!state.issueWaitsForSheet || disposed) return;
+      if (sheets.getState().dialog !== undefined) return;
+      if (sheetSettled()) {
+        update({ issueWaitsForSheet: false });
+        void controller.startIssue();
+      } else if (sheetDialogSeen) {
+        update({ issueWaitsForSheet: false });
+      }
+    });
+  });
 
   /** The image files the elements use, as far as the canvas holds their data. */
   const filesOf = (elements: readonly StoredElement[]) => {
@@ -289,6 +439,22 @@ export function createRevisionsController(
     });
   };
 
+  /**
+   * The Undo of a withdrawal: its Trash entry is put back, which makes the revision the latest
+   * again (REV-6). The canvas is not touched. A restore into the board has no Undo here: it
+   * replaces the canvas, and its draft comes back from the Trash.
+   */
+  const undoWithdraw = (entryId: string, label: string) =>
+    run("Putting it back…", `Rev ${label} could not be put back.`, async () => {
+      await storage.trash.restore(entryId);
+      const [board, listed] = await Promise.all([
+        storage.boards.get(boardId),
+        storage.revisions.listByBoard(boardId),
+      ]);
+      if (board) options.onBoardChange(board);
+      setRevisions(inIssueOrder(listed));
+    });
+
   const controller: RevisionsController = {
     subscribe(listener) {
       listeners.add(listener);
@@ -297,16 +463,38 @@ export function createRevisionsController(
     getState: () => state,
 
     togglePanel: () => update({ panelOpen: !state.panelOpen }),
+    openPanel: () => update({ panelOpen: true }),
     closePanel: () => update({ panelOpen: false }),
+
+    measure() {
+      if (disposed) return;
+      const turn = ++measuring;
+      update({ measure: measureNow() });
+      readStorage().then(
+        (reading) => {
+          if (disposed || turn !== measuring) return;
+          storageCritical = reading.level === "critical";
+          if (state.measure?.storageCritical !== storageCritical) update({ measure: measureNow() });
+        },
+        () => undefined,
+      );
+    },
     closeDialog: () => {
-      if (state.busy === undefined) update({ dialog: undefined });
+      if (state.busy !== undefined) return;
+      const waiting = state.dialog?.kind === "no-sheet" ? { issueWaitsForSheet: false } : {};
+      update({ dialog: undefined, ...waiting });
     },
 
     async startIssue() {
       const { revisions } = state;
       if (!canWrite() || !revisions || state.busy !== undefined) return;
+      if (!hasContent()) {
+        notifyEmpty();
+        return;
+      }
       if (!hasSheets()) {
-        update({ dialog: { kind: "no-sheet" } });
+        sheetDialogSeen = false;
+        update({ dialog: { kind: "no-sheet" }, issueWaitsForSheet: true });
         return;
       }
       let suggestion = "";
@@ -328,8 +516,21 @@ export function createRevisionsController(
     },
 
     fitFirst() {
+      const fromIssue = state.dialog?.kind === "no-sheet";
       update({ dialog: undefined });
       options.fitSheet();
+      if (!fromIssue) return;
+      // The issue carries on once the sheet tools have settled with the sheet (and asked what they
+      // ask: text that would print too small, the author's name). If nothing was fitted and
+      // nothing is asked, it is let go.
+      if (!hasSheets() && sheets.getState().dialog === undefined) {
+        update({ issueWaitsForSheet: false });
+      }
+    },
+
+    placeFirst() {
+      update({ dialog: undefined });
+      sheets.startPlacing();
     },
 
     async preview(entered) {
@@ -384,7 +585,8 @@ export function createRevisionsController(
               files,
               pdf,
               pages: previewPages(elements, pdf),
-              fingerprint: snapshot.fingerprint,
+              outside: outsideElements(elements),
+              fingerprint: snapshot.contentFingerprint,
             },
           },
         });
@@ -404,8 +606,9 @@ export function createRevisionsController(
       const { details } = prepared;
       await run("Issuing…", "The revision could not be stored. Nothing was issued.", async () => {
         // The PDF shows the board as it was when the preview was made. If the board has moved on
-        // since, issuing would freeze something the user has not seen.
-        if (canvas.snapshotScene()?.fingerprint !== prepared.fingerprint) {
+        // since, issuing would freeze something the user has not seen. The view is not the
+        // board: a sheet still scrolling into view, or a pan, is no change (D-086).
+        if (canvas.snapshotScene()?.contentFingerprint !== prepared.fingerprint) {
           notify("error", "The board changed while the preview was open. Preview it again.");
           update({ dialog: { kind: "issue", details } });
           return;
@@ -427,10 +630,17 @@ export function createRevisionsController(
             pdfEngine: prepared.pdf.engine,
             pdfFileName: prepared.pdf.fileName,
           });
-          update({ dialog: undefined });
+          update({
+            dialog: undefined,
+            sheetCounts: { ...state.sheetCounts, [change.revision.id]: prepared.pages.length },
+          });
           options.onBoardChange(change.board);
           setRevisions([...revisions, change.revision]);
-          notify("info", `Rev ${change.revision.label} was issued.`);
+          const issuedId = change.revision.id;
+          notify("info", `Rev ${change.revision.label} issued`, {
+            label: "Download issued PDF",
+            run: () => void controller.exportStored(issuedId),
+          });
         } catch (error) {
           // Another window issued the same label in the meantime.
           if (!(error instanceof DuplicateRevisionLabelError)) throw error;
@@ -460,6 +670,10 @@ export function createRevisionsController(
 
     async exportCurrent() {
       if (state.busy !== undefined) return;
+      if (!hasContent()) {
+        notifyEmpty();
+        return;
+      }
       if (!hasSheets()) {
         offerCasualExport();
         return;
@@ -475,9 +689,10 @@ export function createRevisionsController(
           return;
         }
         const engine = await loadEngine();
+        const elements = canvas.getElements() as readonly SceneElement[];
         try {
           const pdf = await engine.buildPdf({
-            elements: canvas.getElements() as readonly SceneElement[],
+            elements,
             identity: {
               title: board.title,
               number: board.number,
@@ -487,12 +702,32 @@ export function createRevisionsController(
             draft: true,
             tools: canvas.printTools(),
           });
-          options.saveFile({ bytes: pdf.bytes, fileName: pdf.fileName });
+          // Shown before it is handed out: the pages, what is left out, the file name (UI-15).
+          update({
+            dialog: {
+              kind: "draft-preview",
+              prepared: {
+                pdf,
+                pages: previewPages(elements, pdf),
+                outside: outsideElements(elements),
+              },
+            },
+          });
         } catch (error) {
           // The last sheet went while the PDF was being made.
           if (!(error instanceof NoSheetsError)) throw error;
           offerCasualExport();
         }
+      });
+    },
+
+    downloadDraft() {
+      const { dialog } = state;
+      if (dialog?.kind !== "draft-preview" || state.busy !== undefined) return;
+      update({ dialog: undefined });
+      options.saveFile({
+        bytes: dialog.prepared.pdf.bytes,
+        fileName: dialog.prepared.pdf.fileName,
       });
     },
 
@@ -560,11 +795,14 @@ export function createRevisionsController(
       if (dialog?.kind !== "withdraw" || !revisions) return;
       const { id, label } = dialog.revision;
       await run("Withdrawing…", `Rev ${label} could not be withdrawn.`, async () => {
-        const { board } = await storage.revisions.withdraw(id);
+        const { board, entry } = await storage.revisions.withdraw(id);
         update({ dialog: undefined });
         options.onBoardChange(board);
         setRevisions(revisions.filter((revision) => revision.id !== id));
-        notify("info", `Rev ${label} was withdrawn. It stays in the Trash for 30 days.`);
+        notify("info", `Rev ${label} moved to the Trash. It stays there for 30 days.`, {
+          label: "Undo",
+          run: () => void undoWithdraw(entry.id, label),
+        });
       });
     },
 
@@ -585,7 +823,7 @@ export function createRevisionsController(
         options.onBoardChange(board);
         notify(
           "info",
-          `The board is as it was at Rev ${label}. The draft it replaced is in the Trash.`,
+          `The board is as it was at Rev ${label}. The draft it replaced moved to the Trash for 30 days.`,
         );
         options.reloadDraft();
       });
@@ -600,6 +838,7 @@ export function createRevisionsController(
 
     dispose() {
       disposed = true;
+      stopWatchingSheets();
       listeners.clear();
     },
   };

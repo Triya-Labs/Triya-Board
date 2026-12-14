@@ -137,7 +137,8 @@ test.describe("REV-1, REV-2, REV-4, REV-9: issuing a revision", () => {
 
     const offer = page.getByTestId("no-sheet-dialog");
     await expect(offer).toBeVisible();
-    await expect(offer.getByTestId("confirm-ok")).toHaveText("Fit a sheet around my content");
+    await expect(offer.getByTestId("confirm-ok")).toHaveText("Fit to drawing");
+    await expect(offer.getByTestId("no-sheet-place")).toHaveText("Place sheet…");
     await expect(issueDialog(page)).toHaveCount(0);
     await press(page, offer.getByTestId("confirm-ok"));
     await expect(offer).toHaveCount(0);
@@ -147,8 +148,7 @@ test.describe("REV-1, REV-2, REV-4, REV-9: issuing a revision", () => {
     expect(await drawnTypes(page)).toEqual(["rectangle", "frame"]);
     expect(await storedRevisions(page)).toEqual([]);
 
-    // With the sheet there, issuing goes on to the details.
-    await startIssue(page);
+    // With the sheet there, the issue carries on to the details by itself (UI-15).
     await expect(issueDialog(page)).toBeVisible();
   });
 

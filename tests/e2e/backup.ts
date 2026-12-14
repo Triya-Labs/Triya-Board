@@ -154,6 +154,14 @@ export async function backUpEverything(page: Page) {
 export async function chooseZipToImport(page: Page, bytes: Buffer, name: string): Promise<void> {
   await openBackupDialog(page);
   const chooser = page.waitForEvent("filechooser");
-  await press(page, page.getByTestId("import-backup"));
+  await chooseImport(page, "zip");
   await (await chooser).setFiles({ name, mimeType: "application/zip", buffer: bytes });
+}
+
+/** "Import backup" in the open backup dialog, then "ZIP file…" or "Folder…" (UI-17). */
+export async function chooseImport(page: Page, kind: "zip" | "folder"): Promise<void> {
+  await press(page, page.getByTestId("import-backup"));
+  const menu = page.getByTestId("import-menu");
+  await expect(menu).toBeVisible();
+  await press(page, menu.getByTestId(`menu-import-${kind}`));
 }

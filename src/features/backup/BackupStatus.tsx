@@ -22,7 +22,7 @@ export const formatTime = (time: number) => {
 /**
  * The backup status and the storage meter beside it (STO-3, STO-5), always on screen. Tapping it
  * opens the backup dialog: back up everything, export, import, the folder mirror. While the
- * mirror is paused for want of permission, a tap gives it (STO-2).
+ * mirror is paused for want of permission, a tap reconnects it (STO-2, UI-17).
  */
 export function BackupStatus({ compact = false, testId = "backup-status" }: BackupStatusProps) {
   const report = useBackup((state) => state.report);
@@ -40,8 +40,8 @@ export function BackupStatus({ compact = false, testId = "backup-status" }: Back
   let label = (compact ? backup?.compact : backup?.short) ?? "Backup";
   let spoken = backup?.short ?? "Backup";
   if (mirror.kind === "paused") {
-    label = compact ? "Mirror paused" : "Mirror paused — click to resume";
-    spoken = "Mirror paused — click to resume";
+    label = compact ? "Mirror paused" : "Mirror paused · Reconnect";
+    spoken = "Mirror paused · Reconnect";
   } else if (mirror.kind === "problem") {
     label = "Mirror problem";
     spoken = "Mirror problem";

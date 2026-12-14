@@ -6,9 +6,9 @@ import {
   changeDrawing,
   downloadFrom,
   issueRevision,
-  openRevisionActions,
   openRevisionList,
   revisionAction,
+  revisionRow,
   storedBlob,
 } from "./revisions.ts";
 
@@ -26,9 +26,8 @@ test.describe("REV-7, REV-5: an issued revision opened read-only", () => {
 
     // From the list, the stored PDF of Rev A, byte for byte.
     await openRevisionList(page);
-    const sheet = await openRevisionActions(page, "A");
     const fromList = await downloadFrom(page, () =>
-      press(page, sheet.getByTestId("action-export")),
+      press(page, revisionRow(page, "A").getByTestId("revision-download")),
     );
     expect(fromList.fileName).toBe("Rev A Untitled sketch.pdf");
     expect(fromList.bytes.equals(storedPdf)).toBe(true);

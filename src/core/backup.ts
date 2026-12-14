@@ -123,6 +123,33 @@ export function describeBackup(
   }
 }
 
+/**
+ * The backup state in one calm sentence for the save and backup popover and the backup dialog
+ * (UI-17): saving in this browser is said apart from it, so "Saved" and "not backed up" never
+ * read as a contradiction.
+ */
+export function backupSentence(status: BackupStatus, now: number): string {
+  if (status.kind === "backed-up") {
+    return `Backed up ${ageInWords(now - status.lastBackupAt)} ago.`;
+  }
+  const last = status.kind === "changes" ? status.lastBackupAt : null;
+  if (last === null) {
+    return "No separate backup yet. Save a copy before switching devices or clearing site data.";
+  }
+  return `Last backed up ${ageInWords(now - last)} ago. Changes since then are only in this browser.`;
+}
+
+/** Storage use in a sentence (UI-17): "12 % of 2.1 GB used." */
+export function storageSentence(reading: StorageReading): string {
+  if (reading.share !== null && reading.quota !== null) {
+    return `${Math.round(reading.share * 100)} % of ${formatBytes(reading.quota)} used.`;
+  }
+  if (reading.usage !== null) {
+    return `${formatBytes(reading.usage)} used. This browser does not say how much it allows.`;
+  }
+  return "This browser does not say how much storage is used.";
+}
+
 /** What the browser says about storage (`navigator.storage.estimate()`), in bytes. */
 export interface StorageEstimateBytes {
   readonly usage: number;

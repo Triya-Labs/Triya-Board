@@ -315,6 +315,29 @@ describe("issuing a revision (REV-1, REV-4)", () => {
   });
 });
 
+describe("a revision's sheet count (UI-16)", () => {
+  it("counts the sheets of the frozen board, which are its PDF's pages", async () => {
+    const { storage } = await open();
+    const board = await storage.boards.create({ title: "Inlet manifold" });
+    const sheet = (id: string, order: number) =>
+      ({
+        ...rectangle(id),
+        type: "frame",
+        customData: {
+          triya: { v: 1, kind: "sheet", size: "A4", orientation: "landscape", order },
+        },
+      }) as unknown as StoredElement;
+    const { revision: a } = await storage.revisions.issue(
+      toIssue(board, "A", [sheet("s1", 1), sheet("s2", 2), rectangle("on-sheet")]),
+    );
+    expect(await storage.revisions.sheetCount(a.id)).toBe(2);
+    const { revision: b } = await storage.revisions.issue(
+      toIssue(board, "B", [rectangle("no-sheets")]),
+    );
+    expect(await storage.revisions.sheetCount(b.id)).toBe(0);
+  });
+});
+
 describe("after issue (REV-5)", () => {
   it("lets the description be corrected and nothing else", async () => {
     const { storage, db } = await open();

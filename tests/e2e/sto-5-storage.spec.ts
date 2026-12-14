@@ -6,7 +6,13 @@ import {
   storageMeter,
   withoutSavePicker,
 } from "./backup.ts";
-import { andWaitForSave, drawShape, openEditor } from "./canvas.ts";
+import {
+  andWaitForSave,
+  chooseFromPdfMenu,
+  drawShape,
+  openEditor,
+  waitForCanvas,
+} from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { gotoHome } from "./home.ts";
 import {
@@ -20,10 +26,11 @@ import {
 } from "./pdfInsert.ts";
 import {
   boardWithSheet,
+  closeRevisionList,
   fillIssueDetails,
+  openRevisionList,
   previewDialog,
   previewShown,
-  startIssue,
   storedRevisions,
 } from "./revisions.ts";
 
@@ -87,10 +94,30 @@ test.describe("STO-5: storage meter and limits", () => {
     await press(page, page.getByTestId("storage-full-close"));
     await expect(refusal).toHaveCount(0);
 
-    // A new revision is refused, and nothing is issued.
-    await startIssue(page);
+    // Issuing is paused where it is offered, with the reason and Empty Trash (UI-15).
+    await press(page, page.getByTestId("pdf-menu"));
+    const pdfMenu = page.getByTestId("pdf-menu-list");
+    await expect(pdfMenu.getByTestId("menu-pdf-issue")).toBeDisabled();
+    await expect(pdfMenu.getByTestId("menu-pdf-issue")).toContainText("issuing is paused");
+    await expect(pdfMenu.getByTestId("menu-pdf-download")).toBeEnabled();
+    await expect(pdfMenu.getByTestId("menu-pdf-empty-trash")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await openRevisionList(page);
+    await expect(page.getByTestId("revision-issue")).toBeDisabled();
+    await expect(page.getByTestId("revision-issue-reason")).toContainText("issuing is paused");
+    await expect(page.getByTestId("revision-empty-trash")).toBeVisible();
+
+    // A revision whose preview was open before storage filled up is refused on confirming, and
+    // nothing is issued.
+    await mockStorageEstimate(page, { usage: 0.2 * GB, quota: GB });
+    // Opening the tab again reads storage again.
+    await closeRevisionList(page);
+    await openRevisionList(page);
+    await expect(page.getByTestId("revision-issue")).toBeEnabled();
+    await press(page, page.getByTestId("revision-issue"));
     await fillIssueDetails(page);
     await previewShown(page);
+    await mockStorageEstimate(page, { usage: 0.93 * GB, quota: GB });
     await press(page, page.getByTestId("preview-confirm"));
     await expectRefusal("issuing new revisions");
     await expect(previewDialog(page)).toHaveCount(0);
@@ -105,13 +132,21 @@ test.describe("STO-5: storage meter and limits", () => {
     await backUpEverything(page);
     await expectBackupState(page, "backed-up");
 
-    // "Empty Trash" leads to the Trash.
-    await startIssue(page);
-    await fillIssueDetails(page);
-    await previewShown(page);
-    await press(page, page.getByTestId("preview-confirm"));
+    // "Empty Trash", from the refusal and from where issuing is offered, leads to the Trash.
+    await openRevisionList(page);
+    await expect(page.getByTestId("revision-empty-trash")).toBeVisible();
+    await closeRevisionList(page);
+    await openInsertDialog(page);
+    await openPdfInDialog(page, samplePdf([PAGE.A4]), 1);
+    await chooseMode(page, "reference");
+    await choosePages(page, [1]);
+    await press(page, page.getByTestId("insert-confirm"));
     await expect(refusal).toBeVisible();
     await press(page, page.getByTestId("storage-full-empty-trash"));
+    await expect(page).toHaveURL(/\/trash$/);
+    await page.goBack();
+    await waitForCanvas(page);
+    await chooseFromPdfMenu(page, "empty-trash");
     await expect(page).toHaveURL(/\/trash$/);
   });
 

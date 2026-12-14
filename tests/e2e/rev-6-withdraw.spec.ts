@@ -39,9 +39,9 @@ test.describe("REV-6: withdrawing the latest revision", () => {
 
     // Rev A is not the latest: it has no Withdraw.
     const older = await openRevisionActions(page, "A");
-    await expect(older.getByTestId("action-open")).toBeVisible();
-    await expect(older.getByTestId("action-withdraw")).toHaveCount(0);
-    await press(page, older.getByTestId("action-close"));
+    await expect(older.getByTestId("menu-revision-restore")).toBeVisible();
+    await expect(older.getByTestId("menu-revision-withdraw")).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(older).toHaveCount(0);
 
     // Rev B has, and asks before it does anything.

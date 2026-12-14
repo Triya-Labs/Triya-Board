@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   backUpEverything,
   backupStatus,
+  chooseImport,
   expectBackupState,
   openBackupDialog,
   withoutSavePicker,
@@ -257,10 +258,7 @@ test.describe("STO-2: the folder mirror", () => {
     await waitForCanvas(page);
     await expect(backupStatus(page)).toHaveAttribute("data-mirror", "paused");
     await expect(backupStatus(page)).toContainText("Mirror paused");
-    await expect(backupStatus(page)).toHaveAttribute(
-      "aria-label",
-      /^Mirror paused — click to resume\./,
-    );
+    await expect(backupStatus(page)).toHaveAttribute("aria-label", /^Mirror paused · Reconnect\./);
     const paused = await manifestText(page);
     await andWaitForSave(page, () =>
       drawShape(page, "rectangle", { x: 0.4, y: 0.4 }, { x: 0.5, y: 0.5 }),
@@ -269,7 +267,7 @@ test.describe("STO-2: the folder mirror", () => {
     expect(await manifestText(page)).toBe(paused);
     // The home screen says it in full.
     await leaveBoard(page);
-    await expect(backupStatus(page)).toContainText("Mirror paused — click to resume");
+    await expect(backupStatus(page)).toContainText("Mirror paused · Reconnect");
 
     // One click gives the permission back, and the change is written.
     await press(page, backupStatus(page));
@@ -377,7 +375,7 @@ test.describe("STO-2: the folder mirror", () => {
     await leaveBoard(page);
     await linkMirror(page);
     await openBackupDialog(page);
-    await press(page, page.getByTestId("import-folder"));
+    await chooseImport(page, "folder");
     await expect(page.getByTestId("import-dialog")).toBeVisible();
     await expect(page.getByTestId("import-summary")).toContainText("Everything: 2 projects");
     await press(page, page.getByTestId("import-confirm"));
@@ -401,7 +399,12 @@ test.describe("STO-2 on the iPad", () => {
     await expectBackupState(page, "changes");
     await openBackupDialog(page);
     await expect(mirrorSection(page)).toHaveCount(0);
-    await expect(page.getByTestId("import-folder")).toHaveCount(0);
+    // "Import backup" offers a ZIP file only: folders cannot be picked here.
+    await press(page, page.getByTestId("import-backup"));
+    await expect(page.getByTestId("menu-import-zip")).toBeVisible();
+    await expect(page.getByTestId("menu-import-folder")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("import-menu")).toHaveCount(0);
     await press(page, page.getByTestId("backup-dialog-close"));
     await backUpEverything(page);
     await expectBackupState(page, "backed-up");

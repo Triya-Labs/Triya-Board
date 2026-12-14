@@ -26,19 +26,21 @@ test.describe("UI-6: the PDF menu and the view group", () => {
 
     await press(page, button);
     const list = page.getByTestId("pdf-menu-list");
+    // On a blank board the two PDF actions say what they need, and Insert PDF is offered (UI-15).
     await expect(list.getByRole("menuitem")).toHaveText([
-      "Download draft PDF",
-      "Issue revision…",
+      /^Download draft PDF/,
+      /^Issue revision…/,
+      "Insert PDF…",
       // The dock's tabs (UI-11), the Sheets one with the board's count (UI-12).
       "Sheets (0)",
       "Revisions",
     ]);
-    await expect(list.getByRole("menuitem").first()).toBeFocused();
+    await expect(list.getByTestId("menu-pdf-insert-pdf")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(list).toHaveCount(0);
     await expect(button).toBeFocused();
 
-    // On a blank board without a sheet, each says what it needs, as the canvas menu's do.
+    // On a drawn board without a sheet, each says what it needs, as the canvas menu's do.
     await drawShape(page, "rectangle");
     await chooseFromPdfMenu(page, "issue");
     await expect(page.getByTestId("no-sheet-dialog")).toBeVisible();

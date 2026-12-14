@@ -14,6 +14,8 @@ export type {
   CasualExportOffer,
   FileToSave,
   IssueDetails,
+  OutsideElement,
+  PreparedPdf,
   RevisionsController,
   RevisionsControllerOptions,
   RevisionsState,
@@ -27,5 +29,9 @@ export type RevisionsHost = Omit<RevisionsControllerOptions, "saveFile" | "notif
 /** Revisions for the board the editor has open. */
 export function openRevisions(host: RevisionsHost): RevisionsController {
   exposePdfToTests(host.canvas);
-  return createRevisionsController({ ...host, saveFile, notify: showNotice });
+  return createRevisionsController({
+    ...host,
+    saveFile,
+    notify: (kind, text, action) => showNotice(kind, text, action ? { action } : {}),
+  });
 }

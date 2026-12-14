@@ -5,6 +5,7 @@ import {
   casualExportDialog,
   chooseExportPdf,
   downloadFrom,
+  downloadFromDraftPreview,
   readPdf,
   storedRevisions,
   textOnPage,
@@ -234,7 +235,7 @@ test.describe("OUT-4: casual export of a board without sheets", () => {
     // Nothing drawn: there is nothing to ask.
     await chooseExportPdf(page);
     await expect(page.getByTestId("notice").last()).toContainText(
-      "There is nothing on this board to export yet.",
+      "Draw something or insert a PDF to get started.",
     );
     await expect(casualExportDialog(page)).toHaveCount(0);
 
@@ -255,9 +256,13 @@ test.describe("OUT-4: casual export of a board without sheets", () => {
     await skipAuthorPrompt(page);
     await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(1);
 
-    // With a sheet, "Export PDF" is the board's PDF again: one page for the sheet, no question.
+    // With a sheet, "Download draft PDF" is the board's PDF again: one page for the sheet, no
+    // question; it is shown before it is handed out (UI-15).
     await openMainMenu(page);
-    const file = await downloadFrom(page, () => press(page, page.getByTestId("menu-export-pdf")));
+    const file = await downloadFrom(page, async () => {
+      await press(page, page.getByTestId("menu-export-pdf"));
+      await downloadFromDraftPreview(page);
+    });
     await expect(casualExportDialog(page)).toHaveCount(0);
     expect((await readPdf(file.bytes)).pageCount).toBe(1);
   });

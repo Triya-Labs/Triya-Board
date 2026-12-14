@@ -541,6 +541,7 @@ function BoardEditor({
           statusRef={statusRef}
           statusOpen={statusOpen}
           onStatus={() => setStatusOpen((open) => !open)}
+          onDraft={toolsView?.openRevisions}
           onRetry={retry}
           takingOver={takingOver}
           onTakeOver={takeOver}

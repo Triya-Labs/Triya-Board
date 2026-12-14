@@ -9,8 +9,10 @@
 import "./tools.css";
 import type { ReactNode, RefObject } from "react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useLocation } from "wouter";
 import type { BoardRecord } from "@/core/model";
 import { UNFILED_PROJECT_ID } from "@/core/model";
+import { outputReadiness } from "@/core/readiness";
 import type { StyleMode } from "@/core/style";
 import type { Theme } from "@/core/theme";
 import type { CanvasApi, CanvasMenuItem, DockContent, DockMemory, DockTab } from "@/excalidraw";
@@ -59,6 +61,8 @@ export interface EditorToolsView {
   readonly draftSince: string | null;
   /** The field that edits the title in place, while `titleEdit` is "inline" (UI-5). */
   readonly titleEditor: ReactNode;
+  /** Shows the board's revisions: what the island's Draft word does (UI-16). */
+  readonly openRevisions: (() => void) | undefined;
   /**
    * The island's Explorer button and its breadcrumb: the project's name, none for Unfiled
    * (UI-5), which shows the board's place in the Explorer (TREE-14).
@@ -379,6 +383,7 @@ export function EditorTools({
       onBoardChange,
       reloadDraft: onDraftReplaced,
       openBoard,
+      insertPdf: openInsertPdf,
     });
     setRevisions(controller);
     return () => {
@@ -397,6 +402,7 @@ export function EditorTools({
     onBoardChange,
     onDraftReplaced,
     openBoard,
+    openInsertPdf,
   ]);
 
   // The dock (UI-11): its tab shown last and its pin, remembered on the device.
@@ -473,6 +479,32 @@ export function EditorTools({
       ? latest.label
       : null;
 
+  // What output the board is ready for (UI-15): measured after each save and when an output
+  // menu opens, never while drawing.
+  useEffect(() => {
+    if (saveCount >= 0) revisions?.measure();
+  }, [revisions, saveCount]);
+  const measured = revisionsState?.measure;
+  const latestLabel = latest?.label ?? null;
+  const readiness = useMemo(
+    () =>
+      measured
+        ? outputReadiness({
+            ...measured,
+            readOnly,
+            latestLabel,
+            changedSinceLatest: draftSince !== null,
+          })
+        : undefined,
+    [measured, readOnly, latestLabel, draftSince],
+  );
+  const [, navigate] = useLocation();
+  const openTrash = useCallback(() => navigate("/trash"), [navigate]);
+  const measure = useMemo(() => revisions && (() => revisions.measure()), [revisions]);
+  const boardName =
+    board !== undefined ? `${number ? `${number} ` : ""}${title ?? board.title}` : undefined;
+
+  const downloadLabel = readiness?.download.label ?? "Download draft PDF";
   const downloadDraft = useMemo(
     () => (revisions ? () => void revisions.exportCurrent() : undefined),
     [revisions],
@@ -548,7 +580,7 @@ export function EditorTools({
     if (revisions && downloadDraft) {
       items.push({
         id: "export-pdf",
-        label: "Download draft PDF",
+        label: downloadLabel,
         group: "output",
         icon: "download",
         onSelect: downloadDraft,
@@ -626,6 +658,7 @@ export function EditorTools({
     openInsertPdf,
     revisions,
     downloadDraft,
+    downloadLabel,
     issue,
     openRevisionsTab,
   ]);
@@ -636,8 +669,13 @@ export function EditorTools({
       topRight: (
         <PdfMenu
           readOnly={readOnly}
+          readiness={readiness}
+          latestLabel={latestLabel}
+          onOpen={measure}
           onDownloadDraft={downloadDraft}
           onIssue={issue}
+          onInsertPdf={sheets && storage && !readOnly ? openInsertPdf : undefined}
+          onEmptyTrash={openTrash}
           onSheets={openSheets}
           sheetsLabel={sheetsLabel}
           onRevisions={openRevisionsTab}
@@ -681,6 +719,9 @@ export function EditorTools({
               draftHash={draftHash}
               issuedHash={issuedHash}
               readOnly={readOnly}
+              readiness={readiness}
+              onInsertPdf={storage && !readOnly ? openInsertPdf : undefined}
+              onEmptyTrash={openTrash}
             />
           ) : undefined,
         // On a tablet the dock covers the bottom row, so the backup status (STO-3) is repeated
@@ -696,10 +737,16 @@ export function EditorTools({
       },
       draftSince,
       titleEditor,
+      openRevisions: openRevisionsTab,
       explorer,
     });
   }, [
     titleEditor,
+    readiness,
+    latestLabel,
+    measure,
+    openInsertPdf,
+    openTrash,
     explorer,
     onView,
     menuItems,
@@ -712,7 +759,6 @@ export function EditorTools({
     openRevisionsTab,
     sheetsLabel,
     sheetCount,
-    openInsertPdf,
     revisionsModule,
     boardId,
     draftHash,
@@ -765,9 +811,7 @@ export function EditorTools({
           draftSince={draftSince}
           onRetry={status.onRetry}
           onClose={status.onClose}
-          backup={
-            backupModule ? <backupModule.BackupStatus testId="popover-backup-status" /> : null
-          }
+          backup={backupModule ? <backupModule.BackupSummary onAction={status.onClose} /> : null}
         />
       ) : null}
       {sheets && sheetsModule ? (
@@ -780,6 +824,10 @@ export function EditorTools({
           draftHash={savedHash ?? board?.draftHash}
           issuedHash={board?.issuedHash}
           readOnly={readOnly}
+          boardName={boardName}
+          readiness={readiness}
+          onInsertPdf={storage && !readOnly ? openInsertPdf : undefined}
+          onEmptyTrash={openTrash}
         />
       ) : null}
       {backupModule ? (

@@ -594,6 +594,19 @@ and if the canvas has changed since the PDF was made, nothing is stored and the 
 again. Details: D-029. The flow, the revision list and the read-only screen are
 `src/features/revisions`, loaded on demand.
 
+From Phase 20 (UI-15, D-085, D-086) one pure check, `outputReadiness()` in `src/core/readiness.ts`,
+says what the board can give: `empty` (both PDF actions off, with the reason, and "Insert PDF…"
+offered), `no-sheet` (a DRAFT casual export, and an issue that starts at step 1) or `ready`; a
+read-only window and a critical storage level turn issuing off with their own reason. The PDF
+menu, the Revisions tab and the main menu all read it. The board is measured after each save and
+when an output surface opens, never on pointer move. Step 1 offers "Fit to drawing" and "Place
+sheet…", and the issue goes on by itself to step 2 once the sheet is there. The review is three
+steps (Details, Preview, Issue); the preview lists the sheet count, the file name and the content
+outside every sheet ("Show outside content" lists it, the PDF is unchanged), and the confirm line
+reads "Rev A · 1 page · file.pdf". "Download draft PDF" of a board with sheets shows the same
+preview before handing the file out. Issuing ends in the toast "Rev A issued" with "Download
+issued PDF".
+
 ### 7.4 After issue (REV-5 … REV-9)
 
 - Content is immutable. Only `description` can be edited.
@@ -608,6 +621,12 @@ again. Details: D-029. The flow, the revision list and the read-only screen are
 - Withdrawing sets the board's `issuedHash` to the `contentHash` of the revision before, or to
   null. A withdrawn revision can come back from the Trash only while its label is free and no
   later revision exists.
+- The Revisions tab (UI-16, D-087, `RevisionsTab.tsx`) starts with the Working draft (state, the
+  issue action and the download, from the readiness check), then the issued revisions newest
+  first: label, date, sheet count (`revisions.sheetCount(id)`, read from the frozen scene), note,
+  "Download issued PDF", Open, and "…" with the change note, the two restore choices and, on the
+  latest only, Withdraw. Withdraw says the Trash keeps it for 30 days and offers Undo. The
+  island's "Draft" word opens this tab.
 
 ### 7.5 Trash (TRASH-1, TRASH-2)
 
@@ -901,6 +920,14 @@ Built in Phase 8 (D-035):
   dialog that also says how to add the app to the Home Screen when it is not installed
   (`display-mode: standalone` or `navigator.standalone`).
 
+From Phase 20 (UI-17, D-088) the save status's popover holds the whole picture: saved in this
+browser, then `BackupSummary` with the backup, the mirror and storage, each in a sentence
+(`backupSentence`, `storageSentence` in `src/core/backup.ts`), "Download backup ZIP" (a full
+export, so it counts as a backup) and "Backup and mirror…". A mirror that needs permission again
+says "Mirror paused · Reconnect" and offers Reconnect there and in the dialog. The backup dialog
+leads with the same summary; its footer is one row: "Import backup" (a menu: "ZIP file…" and,
+where folders can be read, "Folder…"), Close, and the one primary "Download backup ZIP".
+
 ### 10.5 Library (LIB-1, LIB-2, STO-4)
 
 Built in Phase 11 (D-040).
@@ -974,7 +1001,8 @@ Built in Phase 11 (D-040).
   download never competes with start-up, and it claims the page that installed it. A new version
   is offered through a "Reload to update" prompt, never applied in the middle of a drawing
   session. Before the reload, the prompt waits for every open editor to save (`saveBeforeReload`
-  in `src/ui/beforeReload.ts`).
+  in `src/ui/beforeReload.ts`). If the new version has not taken over after a moment, the
+  prompt asks it again and in the end reloads anyway, so the button never sticks (D-089).
 - **Background services** (`src/app/background.tsx`): the update prompt, the About panel, the
   persistent-storage request and the daily Trash expiry. One lazy chunk, fetched once start-up has
   settled, or at once when About is opened (D-041).

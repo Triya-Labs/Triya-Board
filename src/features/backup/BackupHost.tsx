@@ -1,12 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { ageInWords, describeBackup, formatBytes } from "@/core/backup";
+import { ageInWords, backupSentence, storageSentence } from "@/core/backup";
 import { STORAGE_STATUS_REFRESH_MS } from "@/core/limits";
 import type { MirrorState } from "@/core/mirror";
 import { describeMirrorProblem } from "@/core/mirror";
 import type { Storage } from "@/storage";
 import { Dialog } from "@/ui/Dialog";
 import { isInstalled, isIpad } from "@/ui/device";
+import { Icon } from "@/ui/icons";
+import { Menu } from "@/ui/kit/Menu";
 import { closeStorageFull, useStorageFull } from "@/ui/storageFullStore";
 import {
   closeBackupDialog,
@@ -109,47 +111,52 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
 
       {dialog?.kind === "backup" ? (
         <Dialog
-          heading="Backup and storage"
+          heading="Backup and mirror"
           testId="backup-dialog"
           onSubmit={() => startExport({ kind: "all" })}
           onCancel={closeBackupDialog}
         >
-          <p data-testid="backup-dialog-status">
-            {report ? describeBackup(report.status, now).long : "Reading the backup status…"}
-          </p>
-          <p className="tb-backup__note">
-            A backup is a zip of everything on this device: projects, boards, revisions and their
-            PDFs, in an open format. Keep it somewhere else, such as another drive or a cloud
-            folder.
-          </p>
-          <div className="tb-backup__storage" data-testid="backup-dialog-storage">
-            {reading?.share !== null && reading?.share !== undefined && reading.quota !== null ? (
-              <p>
-                Storage: {Math.round(reading.share * 100)} % of {formatBytes(reading.quota)} used.
-              </p>
-            ) : reading?.usage !== null && reading?.usage !== undefined ? (
-              <p>
-                Storage: {formatBytes(reading.usage)} used. This browser does not say how much it
-                allows.
-              </p>
-            ) : (
-              <p>This browser does not say how much storage is used.</p>
-            )}
-            {reading?.level === "warning" ? (
-              <p className="tb-backup__warning" data-testid="storage-warning">
-                Storage is filling up. Empty the Trash, then export and delete boards you no longer
-                need.
-              </p>
+          <section className="tb-backup__summary" aria-label="Summary">
+            <p className="tb-backup__saved">
+              Every change is saved in this browser as you work. A backup is your copy elsewhere.
+            </p>
+            <p data-testid="backup-dialog-status">
+              {report ? backupSentence(report.status, now) : "Reading the backup status…"}
+            </p>
+            <div className="tb-backup__storage" data-testid="backup-dialog-storage">
+              <p>Storage: {reading ? storageSentence(reading) : "being read…"}</p>
+              {reading?.level === "warning" ? (
+                <p className="tb-backup__warning" data-testid="storage-warning">
+                  Storage is filling up. Empty the Trash, then export and delete boards you no
+                  longer need.
+                </p>
+              ) : null}
+              {reading?.level === "critical" ? (
+                <p className="tb-backup__warning" data-testid="storage-warning">
+                  Storage is almost full. New revisions and PDF inserts are paused until there is
+                  room. Empty the Trash first.
+                </p>
+              ) : null}
+            </div>
+            <p className="tb-backup__note">
+              The backup ZIP holds everything on this device: projects, boards, revisions and their
+              PDFs, in an open format. Keep it on another drive or in a cloud folder.
+            </p>
+            {board ? (
+              <button
+                type="button"
+                className="tb-button tb-button--quiet tb-backup__board"
+                data-testid="export-board"
+                onClick={() => startExport({ kind: "board", boardId: board.id }, board.name)}
+              >
+                <Icon name="export" />
+                Export this board only
+              </button>
             ) : null}
-            {reading?.level === "critical" ? (
-              <p className="tb-backup__warning" data-testid="storage-warning">
-                Storage is almost full. New revisions and PDF inserts are paused until there is
-                room. Empty the Trash first.
-              </p>
-            ) : null}
-          </div>
+          </section>
           {canMirror ? <MirrorSection mirror={mirror} progress={mirrorProgress} /> : null}
           <div className="tb-dialog__actions tb-backup__actions">
+            <ImportMenu canFolder={canMirror} onZip={pickZip} />
             <button
               type="button"
               className="tb-button tb-button--quiet"
@@ -159,39 +166,12 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
               Close
             </button>
             <button
-              type="button"
-              className="tb-button"
-              data-testid="import-backup"
-              onClick={pickZip}
-            >
-              Import a zip…
-            </button>
-            {canMirror ? (
-              <button
-                type="button"
-                className="tb-button"
-                data-testid="import-folder"
-                onClick={readImportFolder}
-              >
-                Import a folder…
-              </button>
-            ) : null}
-            {board ? (
-              <button
-                type="button"
-                className="tb-button"
-                data-testid="export-board"
-                onClick={() => startExport({ kind: "board", boardId: board.id }, board.name)}
-              >
-                Export this board
-              </button>
-            ) : null}
-            <button
               type="submit"
               className="tb-button tb-button--primary"
               data-testid="backup-everything"
             >
-              Back up everything
+              <Icon name="download" />
+              Download backup ZIP
             </button>
           </div>
         </Dialog>
@@ -227,8 +207,8 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
             ))}
           </ul>
           <p className="tb-backup__note">
-            Everything is added as a copy. Nothing on this device is changed or merged; a project
-            whose name is taken gets a number after its name.
+            Everything is added as a copy, with new names where needed. Nothing on this device is
+            replaced, changed or merged. Nothing is written until you press Import.
           </p>
           <div className="tb-dialog__actions">
             <button
@@ -324,6 +304,63 @@ export function BackupHost({ storage, refreshKey, board }: BackupHostProps) {
 }
 
 /**
+ * "Import backup" (UI-17, EXP-3): one menu with a ZIP file and, where folders can be picked, a
+ * folder such as a mirror. Either is shown as a summary before anything is written.
+ */
+function ImportMenu({
+  canFolder,
+  onZip,
+}: {
+  readonly canFolder: boolean;
+  readonly onZip: () => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="tb-button tb-backup__import"
+        data-testid="import-backup"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((shown) => !shown)}
+      >
+        <Icon name="import" />
+        Import backup
+        <Icon name="chevron" />
+      </button>
+      {open ? (
+        <Menu
+          anchor={button}
+          label="Import backup"
+          testId="import-menu"
+          onClose={() => setOpen(false)}
+          groups={[
+            {
+              items: [
+                { id: "import-zip", label: "ZIP file…", icon: "import", onSelect: onZip },
+                ...(canFolder
+                  ? [
+                      {
+                        id: "import-folder",
+                        label: "Folder…",
+                        icon: "folder-open" as const,
+                        onSelect: readImportFolder,
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ]}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
  * The folder mirror in the backup dialog (STO-2): link a folder, see when it was last written
  * and what went wrong, resume, link again, unlink. Only where folders can be picked.
  */
@@ -382,6 +419,17 @@ function MirrorSection({
           )}
           <div className="tb-backup__mirror-actions">
             {unlink}
+            {mirror.kind === "current" ? null : (
+              // Until the mirror writes again, a ZIP is the way to a copy elsewhere.
+              <button
+                type="button"
+                className="tb-button"
+                data-testid="mirror-download-zip"
+                onClick={() => startExport({ kind: "all" })}
+              >
+                Download backup ZIP
+              </button>
+            )}
             {mirror.kind === "paused" ? (
               <button
                 type="button"
@@ -389,12 +437,13 @@ function MirrorSection({
                 data-testid="mirror-resume"
                 onClick={resumeMirror}
               >
-                Resume
+                <Icon name="reconnect" />
+                Reconnect
               </button>
             ) : (
               <button
                 type="button"
-                className="tb-button"
+                className={mirror.kind === "problem" ? "tb-button tb-button--primary" : "tb-button"}
                 data-testid="mirror-relink"
                 onClick={linkMirrorFolder}
               >

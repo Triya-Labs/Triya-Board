@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PDF_PREVIEW_MAX_WIDTH_PX, PDF_PREVIEW_ZOOMS } from "@/core/limits";
 import type { OpenedPdf } from "@/pdf";
 import { loadPdfReader } from "@/pdf";
-import type { PreparedIssue, PreviewPage } from "./controller";
+import type { PreparedPdf, PreviewPage } from "./controller";
 import { previewPixelWidth, zoomStep } from "./previewZoom";
 
 export interface PdfPreviewProps {
-  readonly prepared: PreparedIssue;
+  readonly prepared: PreparedPdf;
   /** False while the revision is being stored: the flagged elements cannot be visited then. */
   readonly canLeave: boolean;
   readonly onShowOnCanvas: (elementId: string) => void;
@@ -18,7 +18,7 @@ type Reading =
   | { readonly status: "open"; readonly pdf: OpenedPdf };
 
 /** What an element is called in the list of things that cross a sheet's edge. */
-function elementName(type: string): string {
+export function elementName(type: string): string {
   switch (type) {
     case "rectangle":
       return "A rectangle";

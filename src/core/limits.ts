@@ -64,6 +64,14 @@ export const SERVICE_WORKER_DELAY_AFTER_STARTUP_MS = 1_000;
  */
 export const STARTUP_SETTLE_FALLBACK_MS = 8_000;
 
+/**
+ * After "Reload to update", the new version normally takes over at once. Chrome can leave it
+ * waiting when code is fetched at that moment (DECISIONS D-089), so the page asks it again every
+ * UPDATE_NUDGE_MS, and after UPDATE_NUDGE_TRIES reloads anyway rather than look stuck.
+ */
+export const UPDATE_NUDGE_MS = 1_500;
+export const UPDATE_NUDGE_TRIES = 4;
+
 /** How long the canvas must be quiet before the draft is saved (ARCHITECTURE §5.3). */
 export const AUTOSAVE_DEBOUNCE_MS = 500;
 

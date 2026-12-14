@@ -24,52 +24,6 @@
   top: 112px;
 }
 
-/* The revision list: a panel over the right edge of the canvas, between the two toolbars. */
-.tb-revisions {
-  position: absolute;
-  top: 72px;
-  right: 12px;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-sizing: border-box;
-  width: min(360px, calc(100% - 24px));
-  max-height: calc(100% - 72px - 84px);
-  padding: 12px;
-  overflow-y: auto;
-  border: 1px solid var(--tb-border);
-  border-radius: var(--tb-radius);
-  background: var(--tb-island-bg);
-  box-shadow: var(--tb-island-shadow);
-  color: var(--tb-text);
-  font-family: var(--tb-font);
-}
-
-.tb-revisions__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tb-revisions__header h2 {
-  margin: 0 0 0 4px;
-  font-size: 1.125rem;
-}
-
-.tb-revisions__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.tb-revisions__state {
-  margin: 0 4px;
-  color: var(--tb-text-muted);
-  font-size: 0.875rem;
-}
-
 .tb-revisions__list {
   display: flex;
   flex-direction: column;
@@ -79,39 +33,208 @@
   list-style: none;
 }
 
+/* A revision row (UI-16): what it is on top, its PDF and its actions under it. */
 .tb-revisions__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
   border: 1px solid var(--tb-border);
   border-radius: var(--tb-radius);
   background: var(--tb-surface);
 }
 
-/* The whole row is the target that opens the revision's actions. */
-.tb-revisions__row {
+.tb-revisions__summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.tb-revisions__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-weight: 600;
+}
+
+.tb-revisions__meta > span + span {
+  color: var(--tb-text-muted);
+  font-weight: 400;
+}
+
+.tb-revisions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* "…" sits on the summary row, so the buttons below keep to one row in a narrow dock. */
+.tb-revisions__summary .tb-icon-button {
+  flex: none;
+  margin-left: auto;
+}
+
+/* The tab's content: the working draft, then the history. */
+.tb-revisions-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+}
+
+.tb-working-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius);
+  background: var(--tb-surface);
+}
+
+.tb-working-draft__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.tb-working-draft__title,
+.tb-history__title {
+  margin: 0;
+  font-size: var(--tb-text-md);
+  font-weight: var(--tb-weight-bold);
+}
+
+.tb-working-draft__state {
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-working-draft__state[data-tone="attention"] {
+  color: var(--tb-attention);
+}
+
+.tb-working-draft__text,
+.tb-working-draft__reason,
+.tb-history__empty {
+  margin: 0;
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+}
+
+.tb-working-draft__reason {
+  color: var(--tb-text);
+}
+
+.tb-working-draft__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The issue review's steps: Details, Preview, Issue. */
+.tb-issue-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  list-style: none;
+}
+
+.tb-issue-steps__step {
   display: flex;
   align-items: center;
-  gap: 12px;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 56px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--tb-radius);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
+  gap: 6px;
 }
 
-.tb-revisions__row:focus-visible {
-  outline: var(--tb-focus-width) solid var(--tb-focus);
-  outline-offset: var(--tb-focus-gap);
+.tb-issue-steps__step[data-state="current"] {
+  color: var(--tb-text);
+  font-weight: var(--tb-weight-strong);
 }
 
-.tb-revisions__row:disabled {
-  cursor: default;
-  opacity: 0.6;
+.tb-issue-steps__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--tb-border-strong);
+  border-radius: var(--tb-radius-round);
+  font-size: var(--tb-text-xs);
+}
+
+.tb-issue-steps__step[data-state="current"] .tb-issue-steps__number {
+  border-color: var(--tb-accent);
+  background: var(--tb-accent);
+  color: var(--tb-on-accent);
+}
+
+.tb-issue-steps__step[data-state="done"] .tb-issue-steps__number {
+  border-color: var(--tb-accent);
+  color: var(--tb-accent-text);
+}
+
+.tb-issue__board {
+  margin: 0;
+  font-weight: var(--tb-weight-strong);
+}
+
+/* What the preview says before the pages: sheets, file name, what is left out. */
+.tb-preview-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-preview-facts__list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: var(--tb-text-sm);
+}
+
+.tb-preview-facts__list dt {
+  color: var(--tb-text-muted);
+}
+
+.tb-preview-facts__list dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.tb-preview-facts__file {
+  font-weight: var(--tb-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.tb-preview-facts__outside li {
+  border-left-color: var(--tb-border-strong);
+}
+
+/* The confirm line: what will be stored, beside the buttons that store it. */
+.tb-preview__summary {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin-right: auto;
+  align-self: center;
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  overflow-wrap: anywhere;
 }
 
 .tb-revisions__label {
@@ -134,10 +257,6 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.tb-revisions__date {
-  font-weight: 600;
 }
 
 .tb-revisions__note {

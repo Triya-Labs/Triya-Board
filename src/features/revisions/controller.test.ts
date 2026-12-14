@@ -62,6 +62,7 @@ async function start(options: Options = {}) {
       elements: canvasState.elements as unknown as readonly StoredElement[],
       appState: { scrollX: canvasState.view },
       fingerprint: `${JSON.stringify(canvasState.elements)}|${canvasState.view}`,
+      contentFingerprint: JSON.stringify(canvasState.elements),
     }),
     availableFileIds: (ids: readonly string[]) =>
       ids.filter((id) => !canvasState.loading.includes(id)),
@@ -89,7 +90,19 @@ async function start(options: Options = {}) {
     opened: [] as string[],
     files: [] as FileToSave[],
     notices: [] as string[],
+    /** The action each notice offered, by its place in `notices`. */
+    actions: [] as ({ label: string; run: () => void } | undefined)[],
     strips: [] as string[][],
+    placing: 0,
+  };
+  /** The sheet tools as the controller sees them: a dialog that may be open, and listeners. */
+  const sheetTools = {
+    dialog: undefined as SheetsState["dialog"],
+    listeners: new Set<() => void>(),
+    set(dialog: SheetsState["dialog"]) {
+      sheetTools.dialog = dialog;
+      for (const listener of [...sheetTools.listeners]) listener();
+    },
   };
   const host: RevisionsControllerOptions = {
     // The real engine, with the stand-in for the one part that needs a browser.
@@ -108,7 +121,18 @@ async function start(options: Options = {}) {
       ],
       showRevisions: (revisions) => void calls.strips.push(revisions.map((r) => r.label)),
       getState: () =>
-        ({ choice: options.paper ?? { size: "A3", orientation: "landscape" } }) as SheetsState,
+        ({
+          choice: options.paper ?? { size: "A3", orientation: "landscape" },
+          dialog: sheetTools.dialog,
+        }) as SheetsState,
+      subscribe: (listener) => {
+        sheetTools.listeners.add(listener);
+        return () => void sheetTools.listeners.delete(listener);
+      },
+      startPlacing: () => {
+        calls.placing += 1;
+        sheetTools.set({ kind: "place" });
+      },
     },
     canWrite: () => options.canWrite ?? true,
     flush: async () => {
@@ -130,13 +154,16 @@ async function start(options: Options = {}) {
     },
     openBoard: (id) => void calls.opened.push(id),
     saveFile: (file) => void calls.files.push(file),
-    notify: (kind, text) => void calls.notices.push(`${kind}: ${text}`),
+    notify: (kind, text, action) => {
+      calls.notices.push(`${kind}: ${text}`);
+      calls.actions.push(action);
+    },
     today: () => "2026-12-06",
   };
   const controller = createRevisionsController(host);
   // The list is read when the controller starts.
   await expect.poll(() => controller.getState().revisions).toBeDefined();
-  return { ...test, board, controller, canvasState, calls, printing };
+  return { ...test, board, controller, canvasState, calls, printing, sheetTools };
 }
 
 type Started = Awaited<ReturnType<typeof start>>;
@@ -225,6 +252,78 @@ describe("starting to issue (REV-2, REV-3)", () => {
     const started = await start({ canWrite: false });
     await started.controller.startIssue();
     expect(started.controller.getState().dialog).toBeUndefined();
+  });
+});
+
+describe("issuing a board without a sheet carries on once it has one (UI-15)", () => {
+  it("says what to do on an empty board, with Insert PDF, and opens nothing", async () => {
+    const started = await start({ elements: [] });
+    await started.controller.startIssue();
+    expect(started.controller.getState().dialog).toBeUndefined();
+    expect(started.calls.notices).toEqual(["info: Draw something or insert a PDF to get started."]);
+  });
+
+  it("goes on to the details after Fit to drawing", async () => {
+    const started = await start({ elements: [shape("only", 0, 0)] });
+    // Fitting puts a sheet around the drawing at once.
+    const fitted = [...started.canvasState.elements];
+    await started.controller.startIssue();
+    expect(started.controller.getState().issueWaitsForSheet).toBe(true);
+    started.canvasState.elements = [sheet("s1", "A4", "landscape", 1), ...fitted];
+    started.controller.fitFirst();
+    // Not before the sheet tools have settled: they may still ask for the author's name.
+    expect(started.controller.getState().dialog).toBeUndefined();
+    started.sheetTools.set({ kind: "author", first: true });
+    await Promise.resolve();
+    expect(started.controller.getState().dialog).toBeUndefined();
+    started.sheetTools.set(undefined);
+    await expect.poll(() => started.controller.getState().dialog?.kind).toBe("issue");
+    expect(started.controller.getState().issueWaitsForSheet).toBe(false);
+  });
+
+  it("goes on to the details after a sheet is placed, and lets go when the placing is cancelled", async () => {
+    const started = await start({ elements: [shape("only", 0, 0)] });
+    await started.controller.startIssue();
+    started.controller.placeFirst();
+    expect(started.calls.placing).toBe(1);
+    expect(started.controller.getState().dialog).toBeUndefined();
+
+    // Cancelled: the paper dialog closes with no sheet on the board.
+    started.sheetTools.set(undefined);
+    await expect.poll(() => started.controller.getState().issueWaitsForSheet).toBe(false);
+    expect(started.controller.getState().dialog).toBeUndefined();
+
+    // Placed: the issue carries on to its details.
+    await started.controller.startIssue();
+    started.controller.placeFirst();
+    started.canvasState.elements = [sheet("s1", "A4", "landscape", 1), shape("only", 0, 0)];
+    started.sheetTools.set(undefined);
+    await expect.poll(() => started.controller.getState().dialog?.kind).toBe("issue");
+  });
+
+  it("lets go of the issue when the question is closed", async () => {
+    const started = await start({ elements: [shape("only", 0, 0)] });
+    await started.controller.startIssue();
+    started.controller.closeDialog();
+    expect(started.controller.getState().issueWaitsForSheet).toBe(false);
+  });
+});
+
+describe("measuring the board for the readiness check (UI-15)", () => {
+  it("counts sheets and content", async () => {
+    const started = await start();
+    started.controller.measure();
+    expect(started.controller.getState().measure).toEqual({
+      hasContent: true,
+      sheetCount: 1,
+      storageCritical: false,
+    });
+    started.canvasState.elements = [];
+    started.controller.measure();
+    expect(started.controller.getState().measure).toMatchObject({
+      hasContent: false,
+      sheetCount: 0,
+    });
   });
 });
 
@@ -358,7 +457,12 @@ describe("confirming (REV-1, REV-4)", () => {
     expect(started.calls.boards.at(-1)).toEqual(board);
     expect(started.calls.strips).toEqual([["A"]]);
     expect(labels(started)).toEqual(["A"]);
-    expect(started.calls.notices).toEqual(["info: Rev A was issued."]);
+    expect(started.calls.notices).toEqual(["info: Rev A issued"]);
+    // The message offers the PDF that was just stored.
+    expect(started.calls.actions[0]?.label).toBe("Download issued PDF");
+    started.calls.actions[0]?.run();
+    await expect.poll(() => started.calls.files.length).toBe(1);
+    expect(started.calls.files[0]?.fileName).toBe("Rev A Inlet manifold.pdf");
     // The draft is the frozen board, strip and all.
     const draft = await started.storage.drafts.get(started.board.id);
     expect(draft?.elements.at(-1)).toMatchObject({ id: "s1:strip:field:revision", text: "A" });
@@ -381,6 +485,18 @@ describe("confirming (REV-1, REV-4)", () => {
       "error: The board changed while the preview was open. Preview it again.",
     ]);
     expect(await started.db.revisions.count()).toBe(0);
+  });
+
+  it("still issues when only the view moved while the preview was open (D-086)", async () => {
+    const started = await start();
+    await started.controller.preview({ label: "A", date: "2026-12-06", description: "" });
+    // As when a sheet just placed is still scrolling into view, or the user pans.
+    started.canvasState.view = 240;
+
+    await started.controller.confirmIssue();
+    expect(started.controller.getState().dialog).toBeUndefined();
+    expect(started.calls.notices).toEqual(["info: Rev A issued"]);
+    expect(await started.db.revisions.count()).toBe(1);
   });
 
   it("stores nothing when storing fails, and says so", async () => {
@@ -408,6 +524,16 @@ describe("Export PDF (REV-9, OUT-3)", () => {
   it("marks the PDF of a board that was never issued as a draft", async () => {
     const started = await start({ board: { number: "SK-001" } });
     await started.controller.exportCurrent();
+    // It is shown first, with what is left out, and handed out from there (UI-15).
+    const { dialog } = started.controller.getState();
+    expect(dialog?.kind).toBe("draft-preview");
+    if (dialog?.kind !== "draft-preview") return;
+    expect(dialog.prepared.pdf.fileName).toBe("SK-001 Inlet manifold DRAFT.pdf");
+    expect(dialog.prepared.pages).toHaveLength(1);
+    expect(dialog.prepared.outside).toEqual([{ id: "scratch", type: "rectangle" }]);
+    expect(started.calls.files).toEqual([]);
+    started.controller.downloadDraft();
+    expect(started.controller.getState().dialog).toBeUndefined();
     const [file] = started.calls.files;
     expect(file?.fileName).toBe("SK-001 Inlet manifold DRAFT.pdf");
     const facts = await pdfFacts(file?.bytes ?? new ArrayBuffer(0));
@@ -437,6 +563,7 @@ describe("Export PDF (REV-9, OUT-3)", () => {
     started.canvasState.elements = [...started.canvasState.elements, shape("new", 300, 300)];
 
     await started.controller.exportCurrent();
+    started.controller.downloadDraft();
     const [file] = started.calls.files;
     expect(file?.fileName).toBe("Rev A Inlet manifold DRAFT.pdf");
     const facts = await pdfFacts(file?.bytes ?? new ArrayBuffer(0));
@@ -499,6 +626,18 @@ describe("after issue (REV-5, REV-6, REV-8)", () => {
 
     await started.controller.startIssue();
     expect(started.controller.getState().dialog).toMatchObject({ details: { label: "B" } });
+    started.controller.closeDialog();
+
+    // The message says where it went and for how long, and Undo brings it back as the latest.
+    expect(started.calls.notices.at(-1)).toBe(
+      "info: Rev B moved to the Trash. It stays there for 30 days.",
+    );
+    const undo = started.calls.actions.at(-1);
+    expect(undo?.label).toBe("Undo");
+    undo?.run();
+    await expect.poll(() => labels(started)).toEqual(["A", "B"]);
+    expect(await started.storage.trash.list()).toEqual([]);
+    expect(started.calls.boards.at(-1)?.issuedHash).toBe(b?.contentHash);
   });
 
   it("restores a revision into the board: the draft goes to the Trash and the canvas reloads", async () => {
@@ -550,6 +689,8 @@ describe("after issue (REV-5, REV-6, REV-8)", () => {
         sceneForIssue: async () => undefined,
         showRevisions: () => undefined,
         getState: () => ({}) as SheetsState,
+        subscribe: () => () => undefined,
+        startPlacing: () => undefined,
       },
       canWrite: () => false,
       flush: async () => undefined,
@@ -607,7 +748,7 @@ describe("casual export of a board without sheets (OUT-4)", () => {
     const started = await start({ elements: [] });
     await started.controller.exportCurrent();
     expect(started.controller.getState().dialog).toBeUndefined();
-    expect(started.calls.notices).toEqual(["info: There is nothing on this board to export yet."]);
+    expect(started.calls.notices).toEqual(["info: Draw something or insert a PDF to get started."]);
   });
 
   it("makes one page of the chosen paper with everything on it, marked DRAFT", async () => {

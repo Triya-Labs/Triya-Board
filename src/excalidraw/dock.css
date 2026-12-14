@@ -138,20 +138,3 @@
 .excalidraw .default-sidebar-trigger {
   font-family: var(--tb-font);
 }
-
-/* Today's revision list (Phase 20 gives the tab its own content): in the dock it is a plain
-   panel, and the dock has its own close button. */
-.excalidraw .triya-dock .tb-revisions {
-  position: static;
-  width: auto;
-  max-height: none;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.excalidraw .triya-dock [data-testid="revision-panel-close"] {
-  display: none;
-}
