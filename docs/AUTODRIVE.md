@@ -91,3 +91,18 @@ Give the options and a recommendation. Do not guess past a blocker.
 
 Bugs Shubham reports from daily use are fixed in separate small PRs (`fix/short-name`) with a
 regression test, following the same rules. They do not change phase status.
+
+## 7. Parallel phases (13–22)
+
+The second cycle runs some phases at the same time in separate threads (REDESIGN.md §7). On top
+of everything above:
+
+- The coordinator starts a phase thread when the phases it depends on have merged. A thread never
+  starts another phase.
+- Stay inside the folders the phase file lists under "Owns".
+- Use only the decision numbers reserved for the phase (REDESIGN.md §7.1).
+- In STATUS.md and REQUIREMENTS.md change only your phase's rows and your own known-issue lines.
+- Before the last push, merge the latest `main` into the branch (no rebase, no force-push), run
+  `npm run check` and the e2e specs of what you touched, then push and enable auto-merge.
+- Save screenshots of what changed in `/mnt/project-files/redesign-screenshots/phase-NN/` and
+  share them in the thread.

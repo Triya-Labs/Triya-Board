@@ -151,3 +151,48 @@ A phase PR changes `planned` to `done` and fills in "Verified by" with the test 
 | PRD §2 | English only | all | done | No translation layer; every string is English (Phase 12 audit) |
 | PRD §8 | MIT licence, open source, self-hostable | 0, 12 | done | `LICENSE`, About shows "MIT licence" and the source link (`tests/e2e/prv-3-about.spec.ts`), `README.md` (self-host, browsers, privacy, limits), `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md` kept current by `scripts/notices.test.ts`. Installable: `tests/e2e/prv-2-installable.spec.ts` |
 | PRD §9 | Zero unrecoverable data-loss incidents | all | manual | Storage, Trash and migration tests, `tests/e2e/sto-7-upgrade.spec.ts`, "Reload to update" saves first (`tests/e2e/update-prompt.spec.ts`). An outcome measured after release |
+
+## Beyond the PRD: 1.1
+
+Work Shubham asked for on 2026-12-14 that the PRD does not list. Defined in
+[REDESIGN.md](REDESIGN.md) §8; the PRD stays as it is and wins where the two touch.
+
+| ID | Summary | Phase | Status | Verified by |
+| --- | --- | --- | --- | --- |
+| UI-1 | One token set bound to Excalidraw's variables; no look values outside it | 13 | planned | |
+| UI-2 | Shared component kit used by every Triya Board screen | 13 | planned | |
+| UI-3 | 36 px controls with a mouse, 40 px fields, 44 px by touch (Q1) | 13 | planned | |
+| UI-4 | No overlap between surfaces at the seven viewports, any panel state, long titles | 13, 14, 15, 21 | planned | |
+| UI-5 | Document island: Home, breadcrumb, number and title, status with save popover | 14 | planned | |
+| UI-6 | PDF output menu top-right; view group bottom-right | 14 | planned | |
+| UI-7 | Annotation rail: Excalidraw look, one active tool, tooltips, instruction line | 14 | planned | |
+| UI-8 | Main menu: icons, groups, named; "Reset the canvas" removed (Q7) | 14 | planned | |
+| UI-9 | Toasts bottom-centre, with action and Undo | 13, 14 | planned | |
+| UI-10 | First-use cue on a blank board | 14 | planned | |
+| UI-11 | One dock with one active view; pin; Escape order and focus | 15 | planned | |
+| UI-12 | Sheets tab: one entry, paper chips with picture, strip inheritance | 15 | planned | |
+| UI-13 | Library tab: starter first when empty; Add selection needs a selection | 15 | planned | |
+| UI-14 | One dialog layout; accessible roles; nothing truncated | 13, 15 | planned | |
+| UI-15 | Output readiness: one check, Download draft PDF vs Issue revision…, issue review | 20 | planned | |
+| UI-16 | Revisions tab: history rows, Working draft, Download issued PDF | 20 | planned | |
+| UI-17 | Save and backup popover; backup dialog; Import menu; Reconnect | 20 | planned | |
+| UI-18 | Home: header, two panes, one collection with views, cards and register, search detail, filters, theme switch | 19 | planned | |
+| UI-19 | Board thumbnails stored on the device only (Q6) | 18 | planned | |
+| UI-20 | No blank screen and no theme flash at start-up | 13 | planned | |
+| UI-21 | Light and dark parity, AA contrast, 200 % zoom, reduced motion | 13, 22 | planned | |
+| UI-22 | Keyboard shortcuts panel, including the annotation tools | 22 | planned | |
+| TREE-1 | Explorer rows, chips, counts, highlight, sort switch | 16 | planned | |
+| TREE-2 | Inline create and rename; visible New board per project | 16 | planned | |
+| TREE-3 | Multi-select by mouse, keyboard and touch | 16 | planned | |
+| TREE-4 | Move many in one transaction, clash warning, Undo | 16 | planned | |
+| TREE-5 | Move many to the Trash in one transaction, Undo, the 30-day period stated | 16 | planned | |
+| TREE-6 | Keyboard: ARIA tree pattern, cut and paste | 16 | planned | |
+| TREE-7 | Row menu by right-click, "…" and long-press | 16 | planned | |
+| TREE-8 | Filter and type-ahead | 16 | planned | |
+| TREE-9 | Drag and drop by mouse, finger and pencil | 17 | planned | |
+| TREE-10 | Drop a `.excalidraw` file on a folder to import it there | 17 | planned | |
+| TREE-11 | Live tree across windows | 16 | planned | |
+| TREE-12 | 5 000 boards stay responsive | 16 | planned | |
+| TREE-13 | Duplicate board (Q4) | 16 | planned | |
+| TREE-14 | Explorer in the editor, breadcrumb reveal, quick open (Q5) | 21 | planned | |
+| TREE-15 | New project: name first, drawing defaults with a live sample; Move dialog fixed and offers New folder | 16 | planned | |
