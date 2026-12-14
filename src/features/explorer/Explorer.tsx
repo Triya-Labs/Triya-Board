@@ -84,6 +84,21 @@ export interface ExplorerProps {
    * project's or folder's boards, Phase 19). Not called for selections the Explorer makes itself.
    */
   readonly onPick?: (item: ItemRef) => void;
+  /**
+   * Shows one item (Phase 21): what is above it unfolds, it becomes the row the keyboard and the
+   * toolbar's "New" buttons start from, and it is scrolled into view. Acted on whenever a new
+   * object is passed.
+   */
+  readonly reveal?: ExplorerReveal;
+}
+
+/** What `reveal` asks for. */
+export interface ExplorerReveal {
+  readonly item: ItemRef;
+  /** Selects the item as well, as a click would. */
+  readonly select: boolean;
+  /** Moves the keyboard onto its row. */
+  readonly focus: boolean;
 }
 
 /** A row as drawn: a tree row, or the field of an item being created. */
@@ -165,6 +180,7 @@ export function Explorer({
   onExport,
   currentBoardId,
   onPick,
+  reveal: revealAsked,
 }: ExplorerProps) {
   const { storage } = data;
   const [sort, setSort] = useState<TreeSort>("name");
@@ -924,6 +940,39 @@ export function Explorer({
     window.addEventListener(EXPLORER_COMMAND_EVENT, listen);
     return () => window.removeEventListener(EXPLORER_COMMAND_EVENT, listen);
   }, []);
+
+  // ---- An item to show, from the screen around the Explorer (the editor's panel, Phase 21) ----
+  /** The row to scroll into view once it is drawn. */
+  const scrollToKey = useRef<string | null>(null);
+  const onReveal = useRef<(asked: ExplorerReveal) => void>(undefined);
+  onReveal.current = ({ item, select, focus }) => {
+    const key = itemKey(item);
+    if (!exists(key)) return;
+    if (item.kind === "board") {
+      const board = byId.boards.get(item.id);
+      if (board) reveal({ projectId: board.projectId, folderId: board.folderId });
+    } else if (item.kind === "folder") {
+      const folder = byId.folders.get(item.id);
+      if (folder) reveal(rowPlaceOfParent(folder));
+    }
+    setFilter(null);
+    if (select) setSelection(selectOnly(key));
+    wantFocus.current = focus;
+    setFocusKey(key);
+    scrollToKey.current = key;
+  };
+  useEffect(() => {
+    if (revealAsked) onReveal.current?.(revealAsked);
+  }, [revealAsked]);
+  useLayoutEffect(() => {
+    const key = scrollToKey.current;
+    if (key === null) return;
+    const element = tree.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+    // Not drawn yet: its place unfolds in the next render.
+    if (!element) return;
+    scrollToKey.current = null;
+    element.scrollIntoView({ block: "nearest" });
+  });
 
   // ---- Pointer and keyboard on rows ----
   const onRowClick = (event: MouseEvent, view: ViewRow) => {

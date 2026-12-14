@@ -489,6 +489,17 @@ from the header's "…" menu (`about`, `install`, `feedback`, `theme-light|dark|
 changed, never issued and blank boards. A window shorter than 600 px is a phone (the notice
 covers everything): resize to 600 at least.
 
+### The Explorer in the editor (from Phase 21)
+
+`tests/e2e/tree-14-explorer-editor.spec.ts` (TREE-14); helpers in `tests/e2e/editorExplorer.ts`:
+`openExplorerPanel` (the island's button), `panelRow`, `currentRow` (the board row marked open),
+`openFromPanel` (opens a board and waits for its canvas), `quickOpen`, `quickOpenOptions`.
+`ui-zones.spec.ts` checks the open panel against every surface at the seven viewports, with a
+toast and with Excalidraw's shape properties showing. Draw right of x 0.62 while the panel is
+open: on an upright iPad the panel and Excalidraw's shape properties beside it take the left of
+the canvas. Board names in the tree include the number ("PS-001 Inlet manifold"), and a project
+prefix needs its dash ("PS-").
+
 ### Release (from Phase 12)
 
 - `prv-2-installable.spec.ts` asks Chrome (over CDP, in a persistent profile) for its

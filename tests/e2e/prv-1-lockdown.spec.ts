@@ -44,6 +44,8 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       // Board
       "Home",
       "Quick sketch",
+      "Explorer",
+      "Go to a board…",
       "Rename",
       "Title and number…",
       // Insert

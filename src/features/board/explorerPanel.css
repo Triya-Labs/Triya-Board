@@ -1,0 +1,120 @@
+/*
+ * The Explorer beside the canvas (TREE-14, REDESIGN.md §5.3): floating over the left of the
+ * canvas, below Excalidraw's top row (its menu button and the document island) and above the
+ * bottom row, so both stay within reach. It lies over the drawing and under Excalidraw's own
+ * toolbars and menus (--tb-z-side). It does not resize the canvas.
+ */
+:root[data-explorer="open"] {
+  --tb-side-w: clamp(280px, 28vw, 360px);
+}
+
+.tb-side {
+  position: fixed;
+  top: calc(var(--tb-safe-top) + 16px + var(--tb-target) + var(--tb-space-3));
+  bottom: calc(var(--tb-safe-bottom) + var(--tb-bar-h));
+  left: var(--tb-space-3);
+  z-index: var(--tb-z-side);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--tb-side-w);
+  overflow: hidden;
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+  animation: tb-side-in var(--tb-motion) ease-out;
+}
+
+/* Where Excalidraw's toolbar is wide for the window (narrower windows, and touch, where its
+   buttons are bigger), its hint line under the toolbar reaches over the panel's place: the
+   panel then starts below that line, where the first-use cue would be. */
+@media (max-width: 1365px), (pointer: coarse) {
+  .tb-side {
+    top: calc(var(--tb-safe-top) + 112px);
+  }
+}
+
+@keyframes tb-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+.tb-side__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tb-space-1);
+  padding: var(--tb-space-1) var(--tb-space-1) var(--tb-space-1) var(--tb-space-4);
+  border-bottom: 1px solid var(--tb-border);
+}
+
+.tb-side__title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-side__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--tb-space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tb-side__message {
+  margin: var(--tb-space-2);
+  color: var(--tb-text-muted);
+}
+
+/* A narrow pane, as on Home (D-082): names first; badges and chips give way. */
+.tb-side .tb-explorer__new-board-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tb-side .tb-explorer__main {
+  overflow: hidden;
+}
+
+.tb-side .tb-explorer__name {
+  flex: 1 1 auto;
+}
+
+.tb-side .tb-explorer__badge,
+.tb-side .tb-explorer__main .tb-chip {
+  display: none;
+}
+
+/* While the panel is open, toasts centre on what the panel leaves, and the first-use cue steps
+   aside, as it does for the library: the panel is itself a way to start. */
+:root[data-explorer="open"] .tb-toasts {
+  left: calc(50% + var(--tb-side-w) / 2 + var(--tb-space-3) / 2);
+  width: min(520px, calc(100% - var(--tb-side-w) - 3 * var(--tb-space-3)));
+}
+
+:root[data-explorer="open"] .tb-first-use {
+  display: none;
+}
+
+/* The island's Explorer button shows when the panel is open, like a pressed tool. */
+.tb-doc > .tb-doc__explorer[aria-pressed="true"] {
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
+}
+
+/* Excalidraw's shape properties stand beside the panel, not over it. */
+:root[data-explorer="open"] .excalidraw .App-menu__left {
+  left: calc(var(--tb-side-w) + var(--tb-space-2));
+}

@@ -1,5 +1,5 @@
 import "./EditorScreen.css";
-import type { RefObject } from "react";
+import type { ComponentType, RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { createAutosaver } from "@/core/autosave";
@@ -27,6 +27,38 @@ export interface EditorScreenProps {
   readonly boardId: string;
   /** Creates a blank board in Unfiled and opens it (HOME-2). */
   readonly onQuickSketch: () => void;
+}
+
+/**
+ * What stands beside the board and outlives it (TREE-14): the Explorer panel and quick open.
+ * The board's tools supply it once they have arrived. `root` is the element it draws into,
+ * which each board's editor takes in, so the panel shares the editor's layers with
+ * Excalidraw's own.
+ */
+export interface SideHost {
+  readonly Component: ComponentType<{ readonly boardId: string }>;
+  readonly root: HTMLElement;
+}
+
+/**
+ * The board in the address, with the side (TREE-14). The editor is made anew for each board,
+ * which saves and lets go of the old one first (ARCHITECTURE §5.4); the side is not, so the
+ * Explorer stays open, as it was, while boards change under it.
+ */
+export function BoardScreen({ boardId, onQuickSketch }: EditorScreenProps) {
+  const [side, setSide] = useState<SideHost>();
+  return (
+    <>
+      <EditorScreen
+        key={boardId}
+        boardId={boardId}
+        onQuickSketch={onQuickSketch}
+        side={side}
+        onSide={setSide}
+      />
+      {side ? <side.Component boardId={boardId} /> : null}
+    </>
+  );
 }
 
 type Problem = { readonly kind: "missing" } | { readonly kind: "failed"; readonly error: unknown };
@@ -73,7 +105,15 @@ const blankScene = (): InitialScene => ({
  * The canvas is put on screen at once and the board is read from storage next to it, so start-up
  * does not wait for the database (PERF-1). The canvas shows the board when the read is done.
  */
-export function EditorScreen({ boardId, onQuickSketch }: EditorScreenProps) {
+export function EditorScreen({
+  boardId,
+  onQuickSketch,
+  side,
+  onSide,
+}: EditorScreenProps & {
+  readonly side?: SideHost | undefined;
+  readonly onSide?: (side: SideHost) => void;
+}) {
   const [, navigate] = useLocation();
   // On a first launch the board is new and known to be blank: there is nothing to read.
   const [isFirstBoard] = useState(() => isFirstLaunchBoard(boardId));
@@ -198,6 +238,8 @@ export function EditorScreen({ boardId, onQuickSketch }: EditorScreenProps) {
       onBoardChange={renameBoard}
       onReload={reload}
       onQuickSketch={onQuickSketch}
+      side={side}
+      onSide={onSide}
     />
   );
 }
@@ -223,6 +265,8 @@ interface BoardEditorProps {
   /** Loads the board's stored draft onto a new canvas. */
   readonly onReload: () => void;
   readonly onQuickSketch: () => void;
+  readonly side: SideHost | undefined;
+  readonly onSide: ((side: SideHost) => void) | undefined;
 }
 
 /** One loading of a board's draft onto the canvas. Remounted to load it again. */
@@ -239,6 +283,8 @@ function BoardEditor({
   onBoardChange,
   onReload,
   onQuickSketch,
+  side,
+  onSide,
 }: BoardEditorProps) {
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
@@ -270,6 +316,11 @@ function BoardEditor({
   roleNow.current = role;
   /** The style last written to the settings, as far as this editor knows. */
   const rememberedStyle = useRef<StyleMode | undefined>(undefined);
+  const main = useRef<HTMLElement>(null);
+  // The side joins this editor's screen before it is painted (TREE-14).
+  useLayoutEffect(() => {
+    if (side) main.current?.append(side.root);
+  }, [side]);
   /** What the canvas showed when it opened, which is what storage holds. */
   const baseline = useRef<DraftBaseline | undefined>(undefined);
 
@@ -447,7 +498,7 @@ function BoardEditor({
   );
 
   return (
-    <main className="tb-editor" data-testid="editor" data-role={role}>
+    <main ref={main} className="tb-editor" data-testid="editor" data-role={role}>
       <BoardCanvas
         theme={theme}
         initialScene={scene}
@@ -477,7 +528,7 @@ function BoardEditor({
         <DocumentIsland
           title={title}
           number={number}
-          project={toolsView?.project ?? null}
+          explorer={toolsView?.explorer ?? null}
           readOnly={readOnly}
           saveStatus={saveStatus}
           saveCount={saveCount}
@@ -522,6 +573,7 @@ function BoardEditor({
           onDraftReplaced={draftReplaced}
           openBoard={openBoard}
           onView={setToolsView}
+          onSide={onSide}
         />
       ) : null}
     </main>
