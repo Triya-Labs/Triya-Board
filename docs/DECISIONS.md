@@ -1615,4 +1615,4 @@ choice paints right on the first frame. The theme store keeps the choice and the
 screen, and follows the system's changes while the choice is System. The editor's "Toggle
 theme" chooses light or dark outright. Home gets the choice and its setter as props from
 `App`: importing the theme store from Home split a shared shell chunk in two (+0.3 kB); the
-props cost 0.1 kB. The shell is 84.7 of 85 kB after this phase.
+props cost 0.1 kB. The shell is 84.6 of 85 kB after this phase (merged with Phases 14 and 17).
