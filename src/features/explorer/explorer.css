@@ -290,3 +290,99 @@
 .tb-explorer__row[data-selected] .tb-explorer__number {
   color: inherit;
 }
+
+/* Drag and drop (TREE-9, TREE-10, DECISIONS D-070). The place a drag would go to is drawn as one
+   block: its own row and every row inside it, as a file explorer does. There is no line between
+   rows, because the order is automatic: a drop never chooses a position. */
+.tb-explorer__row[data-drop="into"],
+.tb-explorer__row[data-drop-zone="into"] {
+  background: var(--tb-highlight);
+}
+
+.tb-explorer__row[data-drop="into"] {
+  box-shadow: inset 0 0 0 var(--tb-focus-width) var(--tb-accent);
+}
+
+.tb-explorer__row[data-drop="refused"],
+.tb-explorer__row[data-drop-zone="refused"] {
+  background: var(--tb-danger-bg);
+}
+
+.tb-explorer__row[data-drop="refused"] {
+  box-shadow: inset 0 0 0 var(--tb-focus-width) var(--tb-danger);
+}
+
+.tb-explorer__row[data-dragging] {
+  opacity: 0.45;
+}
+
+/* A finger or pencil held long enough: the row lifts, and can now be dragged. */
+.tb-explorer__row[data-armed] {
+  background: var(--tb-selected-bg);
+  box-shadow: var(--tb-island-shadow);
+  transform: scale(1.02);
+  transition: transform var(--tb-motion-fast);
+}
+
+:root[data-tree-drag],
+:root[data-tree-drag] * {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root[data-tree-drag="refused"],
+:root[data-tree-drag="refused"] * {
+  cursor: no-drop;
+}
+
+.tb-explorer-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--tb-z-tooltip);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 320px;
+  padding: var(--tb-space-1) var(--tb-space-2);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-overlay-shadow);
+  color: var(--tb-text);
+  font-size: var(--tb-text-sm);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.tb-explorer-ghost__title {
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-1);
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--tb-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-explorer-ghost__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--tb-text-muted);
+}
+
+/* The reason a drop is refused is read in full: it may take two lines. */
+.tb-explorer-ghost__hint {
+  color: var(--tb-text-muted);
+}
+
+.tb-explorer-ghost[data-state="refused"] {
+  box-shadow:
+    var(--tb-overlay-shadow),
+    inset 0 0 0 1px var(--tb-danger);
+}
+
+.tb-explorer-ghost[data-state="refused"] .tb-explorer-ghost__hint {
+  color: var(--tb-danger);
+}

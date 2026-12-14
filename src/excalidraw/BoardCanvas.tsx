@@ -2,15 +2,27 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model";
 import type { Theme } from "@/core/theme";
+import type { IconName } from "@/ui/icons";
 import type { CanvasApi } from "./canvasApi";
 import type { CanvasComponent } from "./loader";
 import { loadedBoardCanvas, preloadBoardCanvas } from "./loader";
 
-/** An entry Triya Board adds to the top of the canvas menu. */
+/**
+ * The groups of the canvas menu (UI-8): the board itself, what can be put on it, what comes out
+ * of it, how it looks, and help. Excalidraw's own items join the group they belong to.
+ */
+export type CanvasMenuGroup = "board" | "insert" | "output" | "view" | "help";
+
+/** An entry Triya Board adds to the canvas menu. */
 export interface CanvasMenuItem {
   /** Stable id. The item gets the test id `menu-<id>`. */
   readonly id: string;
   readonly label: string;
+  readonly group: CanvasMenuGroup;
+  /** Every item has an icon, on the grid of Excalidraw's own (UI-8). */
+  readonly icon: IconName;
+  /** Shown in the shortcut column, like Excalidraw's: "Shift+D". */
+  readonly shortcut?: string;
   readonly onSelect: () => void;
 }
 
@@ -39,12 +51,14 @@ export interface BoardCanvasProps {
   readonly readOnly?: boolean;
   /** The board's title. Used as the file name when a picture is saved from the canvas. */
   readonly name?: string;
-  /** Triya Board's own menu entries, shown above the canvas's built-in ones. */
+  /** Triya Board's own menu entries, each in its group with the canvas's built-in ones. */
   readonly menuItems?: readonly CanvasMenuItem[];
+  /** Controls at the top right, before the canvas's sidebar button (UI-6: the PDF menu). */
+  readonly topRight?: ReactNode;
   /**
-   * Triya Board's own controls for the bottom bar, between the zoom buttons and help. Excalidraw
-   * has no bottom bar on narrow layouts, so everything here must also be reachable from
-   * `menuItems`.
+   * Triya Board's own controls for the bottom bar, at its right end before help (UI-6: the view
+   * group). Excalidraw has no bottom bar on narrow layouts, so everything here must also be
+   * reachable from `menuItems`.
    */
   readonly footer?: ReactNode;
   /**

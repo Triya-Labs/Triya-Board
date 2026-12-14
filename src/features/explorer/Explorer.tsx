@@ -47,6 +47,8 @@ import { Tooltip } from "@/ui/kit/Tooltip";
 import { showNotice, useNoticeStore } from "@/ui/noticeStore";
 import type { ExplorerCommand } from "./commands";
 import { EXPLORER_COMMAND_EVENT } from "./commands";
+import type { DropTarget } from "./dragTree";
+import { useFileDropTarget, useTreeDrag } from "./dragTree";
 import { MoveDialog } from "./MoveDialog";
 import type { ProjectSettings } from "./ProjectDialog";
 import { ProjectDialog } from "./ProjectDialog";
@@ -543,6 +545,47 @@ export function Explorer({
     });
   };
 
+  // ---- Drag and drop (TREE-9, TREE-10) ----
+  /** What a row stands for as a drop target: a project or folder itself, a board its place. */
+  const dropTargetOf = (key: string): DropTarget | null => {
+    const row = rows[rowIndex.get(key) ?? -1]?.row;
+    if (!row) return null;
+    if (row.kind !== "board") return { place: rowPlace(row), placeKey: key, folded: !row.expanded };
+    const place = rowPlace(row);
+    const placeKey =
+      place.folderId === null
+        ? itemKey({ kind: "project", id: place.projectId })
+        : itemKey({ kind: "folder", id: place.folderId });
+    return { place, placeKey, folded: false };
+  };
+  const unfold = (key: string) => setExpanded(parseItemKey(key).id, true);
+  const drag = useTreeDrag({
+    tree,
+    itemsFor: (key) => {
+      if (!exists(key) || (editing?.mode === "rename" && editing.key === key)) return null;
+      const items = itemsFor(key);
+      return items.some((item) => item.kind === "project") ? null : items;
+    },
+    targetOf: dropTargetOf,
+    check: (items, place) => {
+      const plan = planMove(data, items, place);
+      return plan.ok
+        ? { ok: true, moves: plan.folderIds.length + plan.boardIds.length }
+        : { ok: false, reason: plan.reason };
+    },
+    nameOf,
+    placeName,
+    unfold,
+    onStart: () => {
+      // A finger held long enough also opened the row menu; dragging on puts it away.
+      longPress.current?.cancel();
+      setMenuKey(null);
+    },
+    onDrop: (items, place) => void moveItems(items, place),
+    onRefused: (reason) => showNotice("error", `Nothing was moved. ${reason}`),
+  });
+  const fileTarget = useFileDropTarget(tree, dropTargetOf, unfold);
+
   /** The row that takes the place of rows about to go, with what is inside them, for the keyboard. */
   const rowAfterRemoving = (gone: ReadonlySet<string>): string | null => {
     const kept: string[] = [];
@@ -887,6 +930,11 @@ export function Explorer({
     if (view.kind === "new" || !view.row) return;
     // Clicks in a rename field are the field's own.
     if (editing?.mode === "rename" && editing.key === view.key) return;
+    // The click that ends a drag on the row it started from.
+    if (drag.takeClick()) {
+      event.preventDefault();
+      return;
+    }
     if (swallowClick.current) {
       swallowClick.current = false;
       event.preventDefault();
@@ -1009,6 +1057,18 @@ export function Explorer({
       ? { projectId: UNFILED_PROJECT_ID, folderId: null }
       : placeOfKey(effectiveFocus);
   const cutKeys = new Set(cut.map(itemKey));
+  // The place a drag or dragged files would go to, and the rows inside it, drawn as one block.
+  const dropKey = drag.view?.placeKey ?? fileTarget;
+  const dropState = drag.view ? drag.view.state : fileTarget !== null ? "into" : "none";
+  const dropZone = new Set<string>();
+  const dropAt = dropKey === null ? undefined : rowIndex.get(dropKey);
+  if (dropAt !== undefined) {
+    const depth = rows[dropAt]?.depth ?? 0;
+    for (let at = dropAt + 1; at < rows.length && (rows[at]?.depth ?? 0) > depth; at += 1) {
+      dropZone.add(rowKeys[at] ?? "");
+    }
+  }
+  const draggedKeys = new Set(drag.view?.items.map(itemKey) ?? []);
   const many = selection.keys.size > 1 || selectMode;
   const firstShown = shown[0]?.index ?? 0;
   const lastShown = shown[shown.length - 1]?.index ?? rows.length - 1;
@@ -1073,6 +1133,12 @@ export function Explorer({
     const isBoard = row.kind === "board";
     const label = isBoard ? null : `${name}, ${plural(row.boardCount, "board")}`;
     const current = isBoard && row.board.id === currentBoardId;
+    // Where dragged files go when dropped here (TREE-10), read by the app's drop listener.
+    const place = rowPlace(row);
+    const dropName =
+      place.folderId === null
+        ? (byId.projects.get(place.projectId)?.name ?? "")
+        : (byId.folders.get(place.folderId)?.name ?? "");
     let chip: { text: string; tone: "neutral" | "attention" } | null = null;
     if (isBoard) {
       const revision = data.latestLabels.get(row.board.id);
@@ -1122,13 +1188,30 @@ export function Explorer({
         data-selected={selected || undefined}
         data-cut={cutKeys.has(key) || undefined}
         data-current={current || undefined}
+        data-drop={key === dropKey && dropState !== "none" ? dropState : undefined}
+        data-drop-zone={(dropZone.has(key) && dropState) || undefined}
+        data-dragging={draggedKeys.has(key) || undefined}
+        data-armed={drag.armedKey === key || undefined}
+        data-drop-project={place.projectId}
+        data-drop-folder={place.folderId ?? ""}
+        data-drop-name={dropName}
         style={{ paddingLeft: indent }}
         onClick={(event) => onRowClick(event, view)}
         onContextMenu={(event) => {
           event.preventDefault();
           openMenu(key);
         }}
-        onPointerDown={(event) => onRowPointerDown(event, key)}
+        onPointerDown={(event) => {
+          onRowPointerDown(event, key);
+          // The row's own buttons and a rename field are not handles to drag it by.
+          const handle =
+            !renaming &&
+            !(
+              event.target instanceof Element &&
+              event.target.closest(".tb-explorer__actions, .tb-explorer__new-board, input")
+            );
+          drag.onRowPointerDown(event, handle ? key : null);
+        }}
         onPointerMove={(event) => longPress.current?.move(event.clientX, event.clientY)}
         onPointerUp={() => longPress.current?.cancel()}
         onPointerCancel={() => longPress.current?.cancel()}
@@ -1460,6 +1543,7 @@ export function Explorer({
         ) : null}
       </div>
 
+      {drag.ghost}
       {menuKey !== null ? (
         <Menu
           anchor={menuAnchor}

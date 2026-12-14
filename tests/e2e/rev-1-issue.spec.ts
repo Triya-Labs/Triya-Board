@@ -113,7 +113,7 @@ test.describe("REV-1, REV-2, REV-4, REV-9: issuing a revision", () => {
     await andWaitForSave(page, () =>
       drawShape(page, "ellipse", { x: 0.62, y: 0.3 }, { x: 0.7, y: 0.38 }),
     );
-    await expect(draftBanner(page)).toHaveText("Draft – changes since Rev A");
+    await expect(draftBanner(page)).toHaveText("Draft · since Rev A");
 
     // A PDF exported in that state is marked DRAFT on every page.
     const draft = await exportCurrentPdf(page);

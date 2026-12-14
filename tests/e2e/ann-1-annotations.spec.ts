@@ -334,13 +334,18 @@ test.describe("ANN-1: the annotation tools", () => {
     await expect.poll(() => balloonNumbers(page)).toEqual(["1"]);
   });
 
-  test("the strip's buttons are comfortable touch targets", async ({ page }) => {
+  test("the rail's tools and the grid and snap switches are comfortable touch targets", async ({
+    page,
+  }) => {
     // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
     const target = await minTarget(page);
     await openEditor(page);
-    const buttons = page.getByTestId("annotation-tools").getByRole("button");
-    await expect(buttons).toHaveCount(7);
-    for (const button of await buttons.all()) {
+    // The rail holds the four tools only (UI-7); grid and snap are in the view group (UI-6).
+    const tools = page.getByTestId("annotation-tools").getByRole("button");
+    await expect(tools).toHaveCount(4);
+    const switches = page.getByTestId("view-group").getByRole("switch");
+    await expect(switches).toHaveCount(2);
+    for (const button of [...(await tools.all()), ...(await switches.all())]) {
       const box = await button.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(target);
       expect(box?.height).toBeGreaterThanOrEqual(target);
@@ -367,9 +372,9 @@ test.describe("ANN-2: grid and snap", () => {
       });
     expect(await aids()).toEqual({ grid: false, snap: false });
     await press(page, page.getByTestId("toggle-grid"));
-    await expect(page.getByTestId("toggle-grid")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("toggle-grid")).toHaveAttribute("aria-checked", "true");
     await press(page, page.getByTestId("toggle-snap"));
-    await expect(page.getByTestId("toggle-snap")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("toggle-snap")).toHaveAttribute("aria-checked", "true");
     await expect.poll(aids).toEqual({ grid: true, snap: true });
 
     // A drawing with the grid on lands on it.
@@ -389,8 +394,8 @@ test.describe("ANN-2: grid and snap", () => {
 
     await page.reload();
     await openEditor(page, new URL(page.url()).pathname);
-    await expect(page.getByTestId("toggle-grid")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("toggle-snap")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("toggle-grid")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("toggle-snap")).toHaveAttribute("aria-checked", "true");
     await expect.poll(aids).toEqual({ grid: true, snap: true });
 
     await press(page, page.getByTestId("toggle-grid"));
@@ -400,6 +405,6 @@ test.describe("ANN-2: grid and snap", () => {
     await page.reload();
     await openEditor(page, new URL(page.url()).pathname);
     await expect.poll(aids).toEqual({ grid: false, snap: false });
-    await expect(page.getByTestId("toggle-grid")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByTestId("toggle-grid")).toHaveAttribute("aria-checked", "false");
   });
 });

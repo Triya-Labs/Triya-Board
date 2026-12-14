@@ -1,5 +1,4 @@
-/* "Draft – changes since Rev X" (REV-9): over the canvas, under its top toolbar. */
-.tb-draft-banner,
+/* What the revision tools are busy with (a PDF being made): over the canvas, under its toolbar. */
 .tb-revisions-busy {
   position: absolute;
   left: 50%;
@@ -19,11 +18,6 @@
   transform: translateX(-50%);
   /* It says something and does nothing: what is under it can still be drawn on. */
   pointer-events: none;
-}
-
-.tb-draft-banner {
-  top: 68px;
-  border-color: var(--tb-attention);
 }
 
 .tb-revisions-busy {

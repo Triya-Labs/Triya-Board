@@ -253,7 +253,7 @@ One Dexie database per *format generation*, named `triya-g<N>` (see §5.5).
 | `trash` | `id` | one row per deletion: kind (`project`, `folder`, `board`, `draft`, `revision`, `libraryItem`), target id, label, original location (`origin`), the records that went with it (`members`), `trashedAt`, `expiresAt`; a `draft` entry also holds the replaced draft itself (`draft`, D-029) |
 | `library` | `id` | personal library items: name, elements, the picture file ids they use (`fileIds`), timestamps, `trashedAt`. Starter items are bundled and never stored (§10.5) |
 | `thumbnails` | `boardId` | a cache of board pictures (UI-19, D-075): the picture's bytes (WebP or PNG, `ArrayBuffer`), mime type, the `draftHash` it shows, width, height, `madeAt`. In no export, mirror, backup status or search; goes with its board when the Trash lets it go. Added by version step 2 of generation 1 |
-| `settings` | `key` | author name (`authorName`: no row means never asked, `null` means asked and none given), last sheet size, last style, last insert mode, theme, folded tree nodes, mirror handle, backup bookkeeping |
+| `settings` | `key` | author name (`authorName`: no row means never asked, `null` means asked and none given), last sheet size, last style, last insert mode, theme, folded tree nodes, first-use cue dismissed, mirror handle, backup bookkeeping |
 
 Notes:
 
@@ -638,6 +638,11 @@ editor too. It replaced `features/projects` (D-065).
   visible, once per frame at most; folds, focus and selection are kept by id.
 - **Scale** (TREE-12): rows are drawn in a window from 200 rows on; the keyboard's row is kept
   by key, so it survives rows being unmounted.
+- **Drag and drop** (TREE-9, D-070): pointer events through a pure gesture machine
+  (`dragGesture.ts`) and a hook (`dragTree.tsx`). Validity is `planMove`, the drop is the same
+  `moveItems` as "Move to…". While a drag is under way its pointer events stop at the window, so
+  nothing behind the Explorer sees them. Files dropped on a row go to that row's place
+  (TREE-10, D-071), read from the row's `data-drop-*` attributes by the window drop listener.
 
 ## 8. PDF output (OUT-1 … OUT-5)
 
@@ -830,8 +835,9 @@ disk; they are still stored once in the browser.
 - Import reads the same layout and **always creates copies with new ids**. It never merges. The
   zip is read whole (`unzipSync`), checked, shown as a summary, and written by
   `storage.imports.importExport()` in one transaction (D-035).
-- A plain `.excalidraw` file, dropped or picked, becomes a new board in Unfiled with no sheets,
-  number or revisions, titled from the file's name and shown centred on its drawing. A file that
+- A plain `.excalidraw` file, dropped or picked, becomes a new board in Unfiled (or, dropped on
+  an Explorer row, in that row's project or folder: TREE-10, D-071) with no sheets, number or
+  revisions, titled from the file's name and shown centred on its drawing. A file that
   is not a drawing is refused with a message and creates nothing. A drop is taken by a capture
   listener on `window` before the canvas sees it, because the canvas would load the file into the
   open board (D-023).
@@ -973,8 +979,25 @@ Built in Phase 11 (D-040).
   screen and About offer it; on an iPad About explains "Add to Home Screen". The manifest is
   `config/manifest.ts`: PNG icons from 48 to 512 px, maskable 192 and 512, Apple touch icons,
   and the "New quick sketch" shortcut.
-- **Upright iPad.** Below 900 px wide in portrait, the board bar is a floating row of its own above
-  Excalidraw's bottom tools, and the library sidebar carries its own copy of the backup status.
+- **Editor layout** (1.1, Phase 14, D-055 … D-059). Each part of the editor has one job.
+  *Top-left*, after Excalidraw's menu button: the document island (`DocumentIsland.tsx`): Home,
+  the project as a breadcrumb (none for Unfiled), number and title, and the save status as one
+  word with a dot (Saving…, Saved, Could not save with Retry, Draft · since Rev X, Read-only with
+  "Take over editing here"). The status opens a popover ("Saved in this browser" and the backup
+  status). The island measures Excalidraw's menu button and toolbar (`src/excalidraw/topRow.ts`)
+  so the title shortens before it reaches the toolbar; the number never shortens. *Top-right*:
+  the PDF menu (Download draft PDF, Issue revision…, Sheets, Revisions) through Excalidraw's
+  `renderTopRightUI`, beside the sidebar trigger. *Bottom row* (Excalidraw's footer): the
+  compact backup status on the left (STO-3), the view group on the right (style as a Clean |
+  Hand-drawn segmented control, Grid and Snap switches), then Excalidraw's help. *Right*: the
+  annotation rail, Excalidraw's island look, `right: calc(var(--tb-dock-w) + 12px)`, with an
+  instruction line above the bottom row while a tool is active. The main menu has an icon on
+  every item and the groups Board, Insert, Output, View and Help; Excalidraw's "Reset the
+  canvas" is not offered (Q7). A blank board shows a first-use cue under the toolbar until the
+  first element or until dismissed (remembered per device in `settings`).
+- **Upright iPad.** Below 900 px wide in portrait, the document island and the PDF button sit in a
+  row of their own under the canvas; Excalidraw's bottom row keeps the backup status and the
+  view group. The library sidebar carries its own copy of the backup status.
 
 ## 12. Performance (PERF-1)
 

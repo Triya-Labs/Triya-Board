@@ -32,10 +32,10 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 11 | [Library](phases/phase-11-library.md) | done | [#20](https://github.com/Triya-Labs/Triya-Board/pull/20) | 2026-12-07 |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | done | [#22](https://github.com/Triya-Labs/Triya-Board/pull/22) | 2026-12-07 |
 | 13 | [Design foundation](phases/phase-13-design-foundation.md) | done | [#31](https://github.com/Triya-Labs/Triya-Board/pull/31) | 2026-12-14 |
-| 14 | [Editor layout](phases/phase-14-editor-layout.md) | not started | | |
+| 14 | [Editor layout](phases/phase-14-editor-layout.md) | done | [#35](https://github.com/Triya-Labs/Triya-Board/pull/35) | 2026-12-14 |
 | 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | not started | | |
 | 16 | [Explorer core](phases/phase-16-explorer-core.md) | done | [#34](https://github.com/Triya-Labs/Triya-Board/pull/34) | 2026-12-14 |
-| 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | not started | | |
+| 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | done | [#36](https://github.com/Triya-Labs/Triya-Board/pull/36) | 2026-12-14 |
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | done | [#33](https://github.com/Triya-Labs/Triya-Board/pull/33) | 2026-12-14 |
 | 19 | [Home workspace](phases/phase-19-home-workspace.md) | done | [#PR](https://github.com/Triya-Labs/Triya-Board/pull/PR) | 2026-12-14 |
 | 20 | [Output and safety](phases/phase-20-output-and-safety.md) | not started | | |

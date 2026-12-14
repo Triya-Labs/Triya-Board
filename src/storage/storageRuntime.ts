@@ -509,7 +509,8 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
           const stored = await db.blobs.bulkGet(offered.map((record) => record.hash));
           const missing = offered.filter((_record, index) => !stored[index]);
           if (missing.length > 0) await db.blobs.bulkAdd(missing);
-          return insertBoard({ title: scene.title }, newId(), {
+          const place = { projectId: scene.projectId, folderId: scene.folderId };
+          return insertBoard({ title: scene.title, ...place }, newId(), {
             elements: scene.elements,
             appState: scene.appState,
             fileIds,

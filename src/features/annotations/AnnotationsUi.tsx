@@ -5,6 +5,7 @@ import type { Point } from "@/core/sheets";
 import type { CanvasApi } from "@/excalidraw";
 import type { AnnotationKind } from "@/smart/annotations";
 import { revisionCloudShape } from "@/smart/annotations";
+import { Tooltip } from "@/ui/kit/Tooltip";
 import type { AidsStore, AnnotationsController, Gesture } from "./controller";
 import { ANNOTATION_KINDS, createAnnotationsController } from "./controller";
 
@@ -15,10 +16,9 @@ export interface AnnotationSettings {
 }
 
 export interface AnnotationsUiProps {
+  readonly controller: AnnotationsController;
   readonly canvas: CanvasApi;
   readonly readOnly: boolean;
-  /** Undefined until storage is open: the toggles are then not remembered. */
-  readonly settings: AnnotationSettings | undefined;
 }
 
 const LABELS: Readonly<Record<AnnotationKind, string>> = {
@@ -35,16 +35,34 @@ const SHORTCUT_LETTERS: Readonly<Record<AnnotationKind, string>> = {
   balloon: "B",
 };
 
+/** The first step, in the tool's tooltip (UI-7). */
+const FIRST_STEPS: Readonly<Record<AnnotationKind, string>> = {
+  dimension: "Drag from the first point to the second",
+  leader: "Drag from the point to where the note goes",
+  revcloud: "Drag around what changed",
+  balloon: "Tap where the balloon goes",
+};
+
+/** The line above the bottom row while a tool is active (UI-7). */
+const INSTRUCTIONS: Readonly<Record<AnnotationKind, string>> = {
+  dimension:
+    "Drag from the first point to the second, then type the value; this sketch is not to scale. Esc to cancel",
+  leader: "Drag from the point to where the note goes, then type the note. Esc to cancel",
+  revcloud: "Drag around what changed to draw a cloud. Esc to cancel",
+  balloon: "Tap where the balloon goes; it takes the next free number. Esc to cancel",
+};
+
+/** Drawn on the grid of Excalidraw's own tool icons: 24 units shown at 20 px, 1.5 strokes. */
 const svg = (children: ReactNode) => (
   <svg
     viewBox="0 0 24 24"
-    width="22"
-    height="22"
+    width="20"
+    height="20"
     aria-hidden="true"
     focusable="false"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.6"
+    strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
   >
@@ -52,7 +70,7 @@ const svg = (children: ReactNode) => (
   </svg>
 );
 
-const ICONS: Readonly<Record<AnnotationKind | "grid" | "snap" | "renumber", ReactNode>> = {
+const ICONS: Readonly<Record<AnnotationKind | "renumber", ReactNode>> = {
   dimension: svg(
     <path d="M3 6v12M21 6v12M4 12h16M4 12l3-2.5M4 12l3 2.5M20 12l-3-2.5M20 12l-3 2.5" />,
   ),
@@ -69,14 +87,6 @@ const ICONS: Readonly<Record<AnnotationKind | "grid" | "snap" | "renumber", Reac
     <>
       <circle cx="12" cy="12" r="8" />
       <path d="M11 9.5l1.5-1.5v8" />
-    </>,
-  ),
-  grid: svg(<path d="M4 4h16v16H4zM4 9.33h16M4 14.67h16M9.33 4v16M14.67 4v16" strokeWidth="1.2" />),
-  snap: svg(
-    <>
-      <path d="M7 4v6a5 5 0 0 0 10 0V4" />
-      <path d="M7 4h3v6M17 4h-3v6" />
-      <path d="M4 20h4M16 20h4" strokeDasharray="1 2" />
     </>,
   ),
   renumber: svg(
@@ -200,110 +210,111 @@ function AnnotationPreview({
 }
 
 /**
- * The annotation tools (ANN-1, ANN-2): the strip of four tools, the grid and snap toggles and
- * "Renumber balloons", and the preview of what is being drawn. Hidden in a read-only window.
+ * The annotation controller of a board (ANN-1, ANN-2), with the grid and snap toggles remembered
+ * in the device's settings once storage is open (undefined until then). Dispose it with the
+ * canvas.
  */
-export function AnnotationsUi({ canvas, readOnly, settings }: AnnotationsUiProps) {
-  const readOnlyNow = useRef(readOnly);
-  readOnlyNow.current = readOnly;
-  const [controller, setController] = useState<AnnotationsController>();
+export function openAnnotations({
+  canvas,
+  canWrite,
+  settings,
+}: {
+  readonly canvas: CanvasApi;
+  readonly canWrite: () => boolean;
+  readonly settings: AnnotationSettings | undefined;
+}): AnnotationsController {
+  const aids: AidsStore | undefined = settings && {
+    load: async () => {
+      const [grid, snap] = await Promise.all([settings.get("gridMode"), settings.get("snapMode")]);
+      return {
+        ...(grid === undefined ? {} : { grid }),
+        ...(snap === undefined ? {} : { snap }),
+      };
+    },
+    save: (next) => {
+      void Promise.all([settings.set("gridMode", next.grid), settings.set("snapMode", next.snap)]);
+    },
+  };
+  return createAnnotationsController({ canvas, canWrite, aids });
+}
 
-  useEffect(() => {
-    const aids: AidsStore | undefined = settings && {
-      load: async () => {
-        const [grid, snap] = await Promise.all([
-          settings.get("gridMode"),
-          settings.get("snapMode"),
-        ]);
-        return {
-          ...(grid === undefined ? {} : { grid }),
-          ...(snap === undefined ? {} : { snap }),
-        };
-      },
-      save: (next) => {
-        void Promise.all([
-          settings.set("gridMode", next.grid),
-          settings.set("snapMode", next.snap),
-        ]);
-      },
-    };
-    const created = createAnnotationsController({
-      canvas,
-      canWrite: () => !readOnlyNow.current,
-      aids,
-    });
-    setController(created);
-    return () => {
-      created.dispose();
-      setController(undefined);
-    };
-  }, [canvas, settings]);
-
-  if (!controller) return null;
+/**
+ * The annotation tools on the canvas (ANN-1, UI-7): the rail of four tools, the line that says
+ * what to do while one is active, "Renumber balloons" beside the rail, and the preview of what
+ * is being drawn. The rail is hidden in a read-only window. The grid and snap switches are in
+ * the editor's view group (UI-6).
+ */
+export function AnnotationsUi({ controller, canvas, readOnly }: AnnotationsUiProps) {
   return (
     <>
       <AnnotationPreview controller={controller} canvas={canvas} />
-      {readOnly ? null : <ToolStrip controller={controller} />}
+      {readOnly ? null : <ToolRail controller={controller} />}
     </>
   );
 }
 
-function ToolStrip({ controller }: { readonly controller: AnnotationsController }) {
+function ToolRail({ controller }: { readonly controller: AnnotationsController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   if (state.sidebarOpen) return null;
+  const offerRenumber = state.tool === "balloon" || state.balloonSelected;
+  const changes = state.renumberChanges;
   return (
-    <div
-      className="tb-annotations"
-      role="toolbar"
-      aria-label="Annotations"
-      aria-orientation="vertical"
-      data-testid="annotation-tools"
-    >
-      {ANNOTATION_KINDS.map((kind) => (
-        <button
-          key={kind}
-          type="button"
-          data-testid={`annotation-tool-${kind}`}
-          aria-pressed={state.tool === kind}
-          aria-label={LABELS[kind]}
-          title={`${LABELS[kind]} — Shift+${SHORTCUT_LETTERS[kind]}`}
-          onClick={() => controller.toggleTool(kind)}
+    <>
+      <div
+        className="tb-annotations"
+        role="toolbar"
+        aria-label="Annotations"
+        aria-orientation="vertical"
+        data-testid="annotation-tools"
+      >
+        {ANNOTATION_KINDS.map((kind) => (
+          <span key={kind} className="tb-annotations__slot">
+            <Tooltip
+              text={`${LABELS[kind]}. ${FIRST_STEPS[kind]}`}
+              shortcut={`Shift+${SHORTCUT_LETTERS[kind]}`}
+            >
+              <button
+                type="button"
+                data-testid={`annotation-tool-${kind}`}
+                aria-pressed={state.tool === kind}
+                aria-label={LABELS[kind]}
+                aria-keyshortcuts={`Shift+${SHORTCUT_LETTERS[kind]}`}
+                onClick={() => controller.toggleTool(kind)}
+              >
+                {ICONS[kind]}
+              </button>
+            </Tooltip>
+            {kind === "balloon" && offerRenumber ? (
+              <button
+                type="button"
+                className="tb-annotations__renumber"
+                data-testid="renumber-balloons"
+                disabled={changes === 0}
+                onClick={() => controller.renumber()}
+              >
+                {ICONS.renumber}
+                <span>
+                  Renumber balloons
+                  <span className="tb-annotations__count" data-testid="renumber-count">
+                    {changes === 0
+                      ? "Numbers run 1, 2, 3"
+                      : `${changes} ${changes === 1 ? "label changes" : "labels change"}`}
+                  </span>
+                </span>
+              </button>
+            ) : null}
+          </span>
+        ))}
+      </div>
+      {state.tool ? (
+        <div
+          className="tb-annotation-instruction"
+          role="status"
+          data-testid="annotation-instruction"
         >
-          {ICONS[kind]}
-        </button>
-      ))}
-      <div className="tb-annotations__rule" />
-      <button
-        type="button"
-        data-testid="toggle-grid"
-        aria-pressed={state.aids.grid}
-        aria-label="Grid"
-        title="Grid"
-        onClick={() => controller.setAids({ grid: !state.aids.grid })}
-      >
-        {ICONS.grid}
-      </button>
-      <button
-        type="button"
-        data-testid="toggle-snap"
-        aria-pressed={state.aids.snap}
-        aria-label="Snap to objects"
-        title="Snap to objects"
-        onClick={() => controller.setAids({ snap: !state.aids.snap })}
-      >
-        {ICONS.snap}
-      </button>
-      <div className="tb-annotations__rule" />
-      <button
-        type="button"
-        data-testid="renumber-balloons"
-        aria-label="Renumber balloons"
-        title="Renumber balloons: close the gaps"
-        disabled={!state.canRenumber}
-        onClick={() => controller.renumber()}
-      >
-        {ICONS.renumber}
-      </button>
-    </div>
+          {INSTRUCTIONS[state.tool]}
+        </div>
+      ) : null}
+    </>
   );
 }

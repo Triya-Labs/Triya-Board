@@ -41,25 +41,32 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       (text) => text.split("\n")[0]?.trim() ?? "",
     );
     expect(labels.filter((label) => label !== "")).toEqual([
+      // Board
       "Home",
       "Quick sketch",
+      "Rename",
+      "Title and number…",
+      // Insert
       "Add a sheet…",
       "Fit a sheet around my content",
       "Insert PDF pages…",
-      "Sheets",
+      // Output
+      "Download draft PDF",
       "Issue revision…",
+      "Sheets",
       "Revisions",
-      "Export PDF",
-      "Rename board…",
+      "Export image...",
+      // View
       "Hand-drawn style",
       "Dark mode",
+      "Find on canvas",
+      // Help
       "About Triya Board",
       "Send feedback",
-      "Export image...",
-      "Find on canvas",
       "Help",
-      "Reset the canvas",
     ]);
+    // "Reset the canvas" wipes a draft outside the Trash, so it is not offered (UI-8, Q7).
+    await expect(menu.getByText("Reset the canvas")).toHaveCount(0);
     // None of the stock entries that open, save, share or leave the app.
     for (const removed of [
       /^open$/i,

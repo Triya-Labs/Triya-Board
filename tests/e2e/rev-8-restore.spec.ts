@@ -71,7 +71,7 @@ test.describe("REV-8: the two ways of going back to a revision", () => {
 
     // The history is whole: both revisions, the strip says the latest, and the next is C.
     await expect.poll(async () => (await stripFields(page, sheet.id)).revision).toBe("B");
-    await expect(draftBanner(page)).toHaveText("Draft – changes since Rev B");
+    await expect(draftBanner(page)).toHaveText("Draft · since Rev B");
     expect((await storedRevisions(page)).map((revision) => revision.label)).toEqual(["A", "B"]);
     await startIssue(page);
     await expect(page.getByTestId("issue-label")).toHaveValue("C");

@@ -312,6 +312,8 @@ export interface SettingsMap {
   readonly gridMode: boolean;
   /** Whether shapes snap to other shapes while they are drawn and moved (ANN-2). */
   readonly snapMode: boolean;
+  /** Set once the first-use cue on a blank board was dismissed on this device (UI-10). */
+  readonly firstUseCueDismissed: boolean;
   /** When work was last backed up, and since when it has changes that are not (STO-3). */
   readonly backup: BackupRecord;
   /** The folder the mirror writes to, or null once it was unlinked (STO-2). */
