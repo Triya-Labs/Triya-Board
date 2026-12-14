@@ -112,6 +112,10 @@ function BackgroundServices({ withStorage }: { readonly withStorage: boolean }) 
 function Screens() {
   const quickSketch = useQuickSketch();
   const search = useSearch();
+  // Home offers Light, Dark and System (UI-18). Passed down, so that Home's chunk does not share
+  // the theme store's and the app shell keeps its chunks as they are.
+  const themeChoice = useThemeStore((state) => state.choice);
+  const chooseTheme = useThemeStore((state) => state.choose);
   useDroppedFiles();
   // On a first launch there is nothing to list, so the app opens a blank board at once (HOME-3).
   const firstBoardId = firstLaunchBoardId();
@@ -127,7 +131,10 @@ function Screens() {
           // The installed app's "New quick sketch" shortcut (HOME-4).
           <LazyScreen load={loadQuickSketchAction} props={NO_PROPS} />
         ) : (
-          <LazyScreen load={loadHomeScreen} props={{ onQuickSketch: quickSketch }} />
+          <LazyScreen
+            load={loadHomeScreen}
+            props={{ onQuickSketch: quickSketch, themeChoice, onChooseTheme: chooseTheme }}
+          />
         )}
       </Route>
       <Route path="/trash">

@@ -366,4 +366,18 @@ describe("latest revision labels (TREE-1)", () => {
     ]);
     expect(await test.storage.revisions.latestLabels()).toEqual(new Map([[board.id, "B"]]));
   });
+
+  it("gives each board's latest live revision with its date of issue (UI-18)", async () => {
+    const test = await open();
+    const board = await test.storage.boards.create({ title: "B" });
+    const other = await test.storage.boards.create({ title: "Never issued" });
+    await test.db.revisions.bulkAdd([
+      revisionRow({ id: "a", boardId: board.id, seq: 1, label: "A", date: "2026-11-02" }),
+      revisionRow({ id: "b", boardId: board.id, seq: 2, label: "B", date: "2026-12-01" }),
+      revisionRow({ id: "c", boardId: board.id, seq: 3, label: "C", trashedAt: 5 }),
+    ]);
+    const issues = await test.storage.revisions.latestIssues();
+    expect(issues).toEqual(new Map([[board.id, { label: "B", date: "2026-12-01" }]]));
+    expect(issues.has(other.id)).toBe(false);
+  });
 });

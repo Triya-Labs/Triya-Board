@@ -9,6 +9,7 @@ import {
   waitForCanvasOnScreen,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { gotoHome } from "./home.ts";
 import { minTarget } from "./touchAudit.ts";
 
 test.describe("HOME-3: the very first launch opens a blank canvas", () => {
@@ -62,8 +63,8 @@ test.describe("HOME-3: the very first launch opens a blank canvas", () => {
     await openEditor(page);
     const first = boardPath(page);
 
-    await page.goto("/");
-    await expect(page.getByTestId("home")).toBeVisible();
+    // The Explorer is in the left pane; on an upright iPad that is a drawer, opened here.
+    await gotoHome(page);
     await expect(page.locator('[data-testid="tree-project"][data-name="Unfiled"]')).toBeVisible();
     const links = page.getByTestId("board-link");
     await expect(links).toHaveCount(1);
@@ -109,8 +110,7 @@ test.describe("HOME-2: Quick sketch opens a blank board at once, saved to Unfile
   test("by keyboard shortcut, from the home screen and from a board", async ({ page }) => {
     await openEditor(page);
     const first = boardPath(page);
-    await page.goto("/");
-    await expect(page.getByTestId("home")).toBeVisible();
+    await gotoHome(page);
     await expect(page.getByTestId("quick-sketch")).toHaveAttribute("aria-keyshortcuts", "Alt+N");
 
     await page.keyboard.press("Alt+KeyN");

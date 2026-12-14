@@ -11,6 +11,7 @@ import {
   waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { gotoHome } from "./home.ts";
 import { imagesOnCanvas, insertFromPdf, PAGE, pictureFacts, samplePdf } from "./pdfInsert.ts";
 import { exportCurrentPdf, pageOperations, readPdf, waitForRevisions } from "./revisions.ts";
 import { openSheetList, placeSheet } from "./sheets.ts";
@@ -165,8 +166,7 @@ test.describe("PRV-2: installable and fully usable offline after first load", ()
     await waitForServiceWorker(page);
     await context.setOffline(true);
 
-    await page.goto("/");
-    await expect(page.getByTestId("home")).toBeVisible();
+    await gotoHome(page);
     await press(page, page.getByTestId("new-project"));
     await page.getByTestId("project-name").fill("Offline project");
     await press(page, page.getByTestId("project-save"));

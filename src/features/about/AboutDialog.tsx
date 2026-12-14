@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { Dialog } from "@/ui/Dialog";
 import { isInstalled, isIpad } from "@/ui/device";
 import { feedbackHref, openFeedback } from "@/ui/feedback";
+import { Icon } from "@/ui/icons";
 import { INSTALL_OFFER_EVENT, install, installOffer } from "@/ui/install";
 
 /** Where the source code is published (PRD §8: open source, MIT). */
@@ -30,15 +31,23 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
   return (
     <Dialog heading="About Triya Board" testId="about-dialog" onSubmit={onClose} onCancel={onClose}>
       <div className="tb-about">
-        <p className="tb-about__tagline">
-          Fast engineering whiteboards. Revisioned, offline, not to scale.
-        </p>
-        <p className="tb-dialog__hint" data-testid="about-version">
-          Version {__APP_VERSION__} · MIT licence
-        </p>
+        <div className="tb-about__brand">
+          <img className="tb-about__mark" src="/icons/icon.svg" alt="" width="40" height="40" />
+          <div>
+            <p className="tb-about__tagline">
+              Fast engineering whiteboards. Revisioned, offline, not to scale.
+            </p>
+            <p className="tb-dialog__hint" data-testid="about-version">
+              Version {__APP_VERSION__} · MIT licence
+            </p>
+          </div>
+        </div>
 
         <section aria-labelledby="tb-about-privacy">
-          <h3 id="tb-about-privacy">Your data never leaves your device</h3>
+          <h3 id="tb-about-privacy">
+            <Icon name="lock" />
+            Your data never leaves your device
+          </h3>
           <p>
             Boards, revisions and their PDFs are kept in this browser on this device. Nothing is
             sent anywhere: there are no accounts, no cloud, no analytics and no tracking. Back up
@@ -47,7 +56,10 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
         </section>
 
         <section aria-labelledby="tb-about-limits">
-          <h3 id="tb-about-limits">What it does not promise</h3>
+          <h3 id="tb-about-limits">
+            <Icon name="info" />
+            What it does not promise
+          </h3>
           <p data-testid="about-limits">
             Triya Board gives your sketches discipline, not security. An issued revision is a record
             you keep, not a lock: anyone using this device can withdraw it or delete the board.
@@ -57,7 +69,10 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
         </section>
 
         <section aria-labelledby="tb-about-help">
-          <h3 id="tb-about-help">Getting started</h3>
+          <h3 id="tb-about-help">
+            <Icon name="help" />
+            Getting started
+          </h3>
           <ul>
             <li>Sketch anywhere on the canvas. Everything is saved as you draw.</li>
             <li>“Add a sheet” in the menu marks what will print; the rest stays scratch space.</li>
@@ -68,7 +83,10 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
 
         {installed ? null : offer ? (
           <section aria-labelledby="tb-about-install">
-            <h3 id="tb-about-install">Install</h3>
+            <h3 id="tb-about-install">
+              <Icon name="download" />
+              Install
+            </h3>
             <p>Installed, Triya Board opens from its own icon and works without a connection.</p>
             <button
               type="button"
@@ -81,7 +99,10 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
           </section>
         ) : isIpad() ? (
           <section aria-labelledby="tb-about-install">
-            <h3 id="tb-about-install">Install</h3>
+            <h3 id="tb-about-install">
+              <Icon name="download" />
+              Install
+            </h3>
             <p data-testid="about-install-ipad">
               In Safari, tap the Share button, then “Add to Home Screen”. Safari can clear the
               storage of websites that are not installed; an installed app keeps it.

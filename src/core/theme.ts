@@ -25,3 +25,19 @@ export function resolveInitialTheme(remembered: unknown, systemPrefersDark: bool
 export function toggleTheme(theme: Theme): Theme {
   return theme === "dark" ? "light" : "dark";
 }
+
+/**
+ * What the person chose on Home (UI-18): a theme, or "system" to follow the operating system,
+ * also when it changes later. The editor's "Toggle theme" chooses a theme outright.
+ */
+export type ThemeChoice = Theme | "system";
+
+export function isThemeChoice(value: unknown): value is ThemeChoice {
+  return value === "system" || isTheme(value);
+}
+
+/** The theme a choice shows, given what the system prefers now. */
+export function resolveTheme(choice: ThemeChoice, systemPrefersDark: boolean): Theme {
+  if (choice === "system") return systemPrefersDark ? "dark" : "light";
+  return choice;
+}

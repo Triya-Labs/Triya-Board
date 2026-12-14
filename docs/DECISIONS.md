@@ -1541,3 +1541,78 @@ Phase 18, with Shubham's Q6 default: thumbnails are kept on the device only.
   mode through `--tb-picture-filter`, Excalidraw's own `invert(93%) hue-rotate(180deg)`, so one
   light picture serves both themes. A picture made in another window replaces the shown one at
   once (a `BroadcastChannel`, `triya-thumbnails`, that carries only a board id).
+
+### D-080 · 2026-12-14 · Home shows one collection of boards, seen from a place (UI-18)
+
+Phase 19. The rules are pure, in `src/core/collection.ts`; the screen is `src/features/home/`.
+
+- **Places.** Recent (the 8 boards opened last, `RECENT_BOARDS_SHOWN`), All boards, a project, a
+  folder, or what a search found. A project or folder holds **everything below it**, subfolders
+  included, so selecting a folder gives the register of all its drawings; cards show the path
+  only where it is not obvious (Recent, All boards, search).
+- **Issue state** is the Explorer chip's rule (TREE-1, REV-9): issued and unchanged, changed since
+  the latest live issue ("Draft changes"), or never issued. A board whose every revision was
+  withdrawn counts as never issued. The quick filters are these three plus All.
+- **Orders.** Last opened (the default, newest first), Number (numeric-aware, boards without a
+  number last either way), Title, Last changed, Latest issue (by the typed date of issue, never
+  issued last) and Project. Choosing the order in use turns it round. A search keeps title and
+  number matches before drawing-text matches and applies the order within each group.
+- **What is kept.** The place, the filter and the main pane's scroll position live in memory while
+  the app is open, so coming back from a board finds them. The view (cards or register), the
+  order and the left pane's width are also stored in `settings.homeView`, read with the tree's
+  folded state before the first listing. A search is not kept: Home comes back to its place.
+- **Dates** are short in cards ("Today", "Yesterday", "11 Dec", "11 Dec 2025"), with the full
+  moment in the `title` and in visually hidden text for screen readers. Formatters are made on
+  first use (D-025). The register's Issue column shows the card's chip ("Rev A", or "Draft · since
+  Rev A") with that issue's date, or "Never issued": one column, so the register fits beside the
+  tree on an iPad in landscape without scrolling sideways. Storage gained
+  `revisions.latestIssues()` (label and date per board, one pass over the small rows) and Home
+  derives `latestLabels` from it.
+- **Sparse states.** One board in the whole app shows its card and "Continue drawing"; an empty
+  project or folder explains itself with "New board" and "New folder"; a filter that leaves
+  nothing says so with "Show all". No placeholder cards.
+
+### D-081 · 2026-12-14 · Home drives the Explorer by one prop and one window event
+
+Phase 19 mounts the Explorer without reshaping it (REDESIGN.md §7.1). Two additions, named in the
+PR:
+
+- **`onPick(item)`** is called when the person picks one row by click, tap or arrow keys. Home
+  shows a picked project or folder; boards still open. Selections the Explorer makes itself (a
+  new folder) are not reported, so they never move the main pane.
+- **`triya:explorer-command`** (`sendExplorerCommand`, `src/features/explorer/commands.ts`):
+  `menu` opens the Explorer's own row menu at a card's "…" button, so a card has exactly the
+  board's tree menu; `new` starts the inline name field of a new board or folder in a place
+  (Home's empty state); `select` selects a row and unfolds its parents, or clears the selection
+  (Recent, All boards and the breadcrumb). A window event keeps the Explorer's state its own and
+  costs Phase 17's and 21's work nothing.
+
+### D-082 · 2026-12-14 · Home's left pane: resizable on a desktop, a push drawer on an upright iPad
+
+- **Desktop.** 240–320 px, 272 by default, by a splitter (WAI-ARIA window splitter: drag, arrow
+  keys, Home and End); remembered in `settings.homeView`. The pane holds Recent, All boards, the
+  Explorer (scrolling on its own) and, pinned at the bottom, the Trash with its count and the
+  backup status, which keeps one line in every state (the Phase 9 wrap). The Explorer's project
+  "New board" shows its icon only there, and the tree leaves out project prefix badges and board
+  issue chips: the cards and the register show both, and in 272 px they left names cut to a
+  few letters.
+- **By touch** the pane is 320 px and has no splitter: a handle a finger can hit would take more
+  room than it gives, and the Explorer's 44 px toolbar needs that width to stay one row.
+- **Below 960 px** (an upright iPad, `HOME_DRAWER_BELOW_PX`) the pane is a drawer opened from the
+  header's Explorer button. It **pushes** the boards over instead of covering them: nothing
+  modal, no scrim, every card still reachable while the tree is open. It starts shut (the boards
+  get the full width) and remembers its state for the tab in `sessionStorage`.
+- **Header**, one row from 1024 px: brand, search (Ctrl+K or ⌘K, Esc clears), "Open file…" (icon
+  only below 1100 px), Quick sketch with Alt+N, and "…" with the theme, About, Install and
+  Feedback.
+
+### D-083 · 2026-12-14 · The theme can follow the system
+
+Home offers Light, Dark and System (UI-18). `settings.theme` may now be `"system"`, and so may
+the copy `public/theme.js` reads. `theme.js` is unchanged: it applies only light or dark, and
+with no `data-theme` the tokens already follow `prefers-color-scheme` (D-052), so a system
+choice paints right on the first frame. The theme store keeps the choice and the theme on
+screen, and follows the system's changes while the choice is System. The editor's "Toggle
+theme" chooses light or dark outright. Home gets the choice and its setter as props from
+`App`: importing the theme store from Home split a shared shell chunk in two (+0.3 kB); the
+props cost 0.1 kB. The shell is 84.6 of 85 kB after this phase (merged with Phases 14 and 17).

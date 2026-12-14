@@ -68,6 +68,20 @@ export interface RevisionsContext {
 
 const isLive = (record: { readonly trashedAt: number | null }) => record.trashedAt === null;
 
+/**
+ * Every board's latest revision that is not in the Trash. Small rows: the frozen board and its
+ * PDF are blobs elsewhere, so this stays cheap.
+ */
+async function latestRevisions(db: TriyaDatabase): Promise<Map<string, RevisionRecord>> {
+  const latest = new Map<string, RevisionRecord>();
+  await db.revisions.each((revision) => {
+    if (!isLive(revision)) return;
+    const current = latest.get(revision.boardId);
+    if (!current || current.seq < revision.seq) latest.set(revision.boardId, revision);
+  });
+  return latest;
+}
+
 /** A board's revisions that are not in the Trash, oldest first. Runs in any transaction. */
 export async function liveRevisionsOf(
   db: TriyaDatabase,
@@ -106,14 +120,15 @@ export function createRevisionsRepository(context: RevisionsContext): RevisionsR
     listByBoard: (boardId) => liveRevisionsOf(db, boardId),
 
     async latestLabels() {
-      // Small rows: the frozen board and its PDF are blobs elsewhere, so this stays cheap.
-      const latest = new Map<string, RevisionRecord>();
-      await db.revisions.each((revision) => {
-        if (!isLive(revision)) return;
-        const current = latest.get(revision.boardId);
-        if (!current || current.seq < revision.seq) latest.set(revision.boardId, revision);
-      });
+      const latest = await latestRevisions(db);
       return new Map([...latest].map(([boardId, revision]) => [boardId, revision.label]));
+    },
+
+    async latestIssues() {
+      const latest = await latestRevisions(db);
+      return new Map(
+        [...latest].map(([boardId, { label, date }]) => [boardId, { label, date }] as const),
+      );
     },
 
     async get(id) {

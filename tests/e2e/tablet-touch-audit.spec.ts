@@ -124,7 +124,9 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     await check.dialog("project dialog", page.getByTestId("project-dialog"));
     await press(page, page.getByTestId("project-dialog").getByRole("button", { name: "Cancel" }));
 
-    await press(page, page.getByTestId("home-about"));
+    await press(page, page.getByTestId("home-menu"));
+    await check.dialog("Home menu", page.getByTestId("home-menu-list"));
+    await press(page, page.getByTestId("menu-about"));
     await check.dialog("About", page.getByTestId("about-dialog"));
     await press(page, page.getByTestId("about-close"));
 

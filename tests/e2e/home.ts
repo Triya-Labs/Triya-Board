@@ -13,6 +13,32 @@ import { press } from "./fixtures.ts";
 export async function gotoHome(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("home")).toBeVisible();
+  await showTree(page);
+}
+
+/**
+ * Makes sure the left pane, with the Explorer, is on screen. On an upright iPad it is a drawer
+ * that starts shut (UI-18); elsewhere it is always there and this does nothing.
+ */
+export async function showTree(page: Page): Promise<void> {
+  const toggle = page.getByTestId("home-nav-toggle");
+  if (!(await toggle.isVisible())) return;
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await press(page, toggle);
+  await expect(page.getByTestId("explorer")).toBeVisible();
+}
+
+/** Opens Home's "…" menu in the header and picks one of its items: about, install, feedback. */
+export async function homeMenuAction(page: Page, item: string): Promise<void> {
+  await press(page, page.getByTestId("home-menu"));
+  const menu = page.getByTestId("home-menu-list");
+  await expect(menu).toBeVisible();
+  await press(page, menu.getByTestId(`menu-${item}`));
+  await expect(menu).toHaveCount(0);
+}
+
+/** The boards in Home's main pane, as cards or register rows, by their link. */
+export function boardLinks(page: Page): Locator {
+  return page.getByTestId("home-main").getByTestId("board-link");
 }
 
 /**
@@ -28,6 +54,7 @@ export async function startAtHome(page: Page): Promise<void> {
 export async function leaveBoard(page: Page): Promise<void> {
   await press(page, page.getByTestId("board-home"));
   await expect(page.getByTestId("home")).toBeVisible();
+  await showTree(page);
 }
 
 export type RowKind = "project" | "folder" | "board";

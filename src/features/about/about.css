@@ -12,8 +12,39 @@
 }
 
 .tb-about h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-2);
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--tb-text-md);
+  line-height: var(--tb-leading-md);
+}
+
+.tb-about h3 svg {
+  flex: none;
+  color: var(--tb-accent-text);
+}
+
+.tb-about section {
+  padding: var(--tb-space-3);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-surface-mid);
+}
+
+.tb-about__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-3);
+}
+
+.tb-about__brand p {
+  margin: 0;
+}
+
+.tb-about__mark {
+  flex: none;
+  width: 40px;
+  height: 40px;
 }
 
 .tb-about ul {
@@ -22,7 +53,7 @@
 }
 
 .tb-about__tagline {
-  font-weight: 600;
+  font-weight: var(--tb-weight-strong);
 }
 
 .tb-about section .tb-button {

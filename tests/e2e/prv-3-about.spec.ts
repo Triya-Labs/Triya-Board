@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import packageJson from "../../package.json" with { type: "json" };
 import { openEditor, openMainMenu } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
-import { startAtHome } from "./home.ts";
+import { homeMenuAction, startAtHome } from "./home.ts";
 import { minTarget } from "./touchAudit.ts";
 
 /**
@@ -82,10 +82,11 @@ test.describe("PRV-3: feedback opens the user's own email program", () => {
   test("the home screen and the About panel offer it too", async ({ page }) => {
     await withFeedbackAddress(page, ADDRESS);
     await startAtHome(page);
-    await press(page, page.getByTestId("home-feedback"));
+    // Home keeps them in its header's "…" menu (UI-18).
+    await homeMenuAction(page, "feedback");
     await expect.poll(() => openedLinks(page)).toHaveLength(1);
 
-    await press(page, page.getByTestId("home-about"));
+    await homeMenuAction(page, "about");
     await expect(aboutDialog(page)).toBeVisible();
     await press(page, aboutDialog(page).getByTestId("about-feedback"));
     await expect.poll(() => openedLinks(page)).toHaveLength(2);
@@ -106,8 +107,9 @@ test.describe("PRV-3: feedback opens the user's own email program", () => {
 
     await press(page, page.getByTestId("board-home"));
     await expect(page.getByTestId("home")).toBeVisible();
-    await expect(page.getByTestId("home-about")).toBeVisible();
-    await expect(page.getByTestId("home-feedback")).toHaveCount(0);
+    await press(page, page.getByTestId("home-menu"));
+    await expect(page.getByTestId("menu-about")).toBeVisible();
+    await expect(page.getByTestId("menu-feedback")).toHaveCount(0);
   });
 });
 
@@ -151,7 +153,11 @@ test.describe("Installing the app", () => {
   }) => {
     test.skip(browserName !== "chromium", "Only Chrome and Edge make the offer");
     await startAtHome(page);
-    await expect(page.getByTestId("home-install")).toHaveCount(0);
+    await press(page, page.getByTestId("home-menu"));
+    await expect(page.getByTestId("menu-about")).toBeVisible();
+    await expect(page.getByTestId("menu-install")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("home-menu-list")).toHaveCount(0);
 
     // Chrome makes its offer with this event when the app can be installed.
     const kept = await page.evaluate(() => {
@@ -170,16 +176,18 @@ test.describe("Installing the app", () => {
     });
     expect(kept).toBe(true);
 
-    await press(page, page.getByTestId("home-about"));
+    await homeMenuAction(page, "about");
     await expect(aboutDialog(page).getByTestId("about-install")).toBeVisible();
     await press(page, aboutDialog(page).getByTestId("about-close"));
 
-    await press(page, page.getByTestId("home-install"));
+    await homeMenuAction(page, "install");
     expect(
       await page.evaluate(() => (window as unknown as { __prompted: number }).__prompted),
     ).toBe(1);
     // An offer can be used once.
-    await expect(page.getByTestId("home-install")).toHaveCount(0);
+    await press(page, page.getByTestId("home-menu"));
+    await expect(page.getByTestId("menu-about")).toBeVisible();
+    await expect(page.getByTestId("menu-install")).toHaveCount(0);
   });
 
   test("on an iPad, About explains how to add the app to the Home Screen", async ({

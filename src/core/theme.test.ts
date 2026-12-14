@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTheme, resolveInitialTheme, toggleTheme } from "./theme";
+import { isTheme, isThemeChoice, resolveInitialTheme, resolveTheme, toggleTheme } from "./theme";
 
 describe("theme (CAN-3)", () => {
   it("prefers the remembered choice over the system setting", () => {
@@ -24,5 +24,20 @@ describe("theme (CAN-3)", () => {
     expect(isTheme("dark")).toBe(true);
     expect(isTheme("")).toBe(false);
     expect(isTheme({})).toBe(false);
+  });
+});
+
+describe("theme choice (UI-18)", () => {
+  it("follows the system only when the choice is system", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+    expect(resolveTheme("light", true)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+  });
+
+  it("recognises the two themes and system", () => {
+    expect(isThemeChoice("system")).toBe(true);
+    expect(isThemeChoice("dark")).toBe(true);
+    expect(isThemeChoice("auto")).toBe(false);
   });
 });

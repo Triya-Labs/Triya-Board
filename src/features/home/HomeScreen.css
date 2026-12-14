@@ -1,98 +1,61 @@
+/* Home (UI-18, REDESIGN.md §4.4): one header row, the navigation pane on the left, one
+   collection of boards on the right. Each pane scrolls on its own. */
 .tb-home {
-  box-sizing: border-box;
-  max-width: 960px;
-  min-height: 100%;
-  margin: 0 auto;
-  padding: 24px 20px 64px;
-}
-
-.tb-home__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.tb-home__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.tb-home h1 {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-.tb-home h2 {
-  margin: 0;
-  color: var(--tb-text-muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tb-home > section {
+  --tb-home-header-h: 60px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 28px;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  background: var(--tb-bg);
+  color: var(--tb-text);
 }
 
-.tb-home__section-head {
+/* ---- Header ---- */
+.tb-home__header {
   display: flex;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: var(--tb-space-3);
+  box-sizing: border-box;
+  min-height: var(--tb-home-header-h);
+  padding: var(--tb-space-2) var(--tb-space-4);
+  padding-top: calc(var(--tb-space-2) + var(--tb-safe-top));
+  border-bottom: 1px solid var(--tb-border);
+  background: var(--tb-island-bg);
 }
 
-.tb-home__quick,
-.tb-home__icon-button {
+.tb-home__brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
+  gap: var(--tb-space-2);
+  margin: 0;
+  font-size: var(--tb-text-lg);
+  font-weight: var(--tb-weight-bold);
+  line-height: var(--tb-leading-lg);
+  white-space: nowrap;
 }
 
-.tb-home__count {
-  min-width: 1.25rem;
-  padding: 0 6px;
-  border-radius: var(--tb-radius-round);
-  background: var(--tb-surface);
-  color: var(--tb-text-muted);
-  font-size: 0.8125rem;
-  text-align: center;
-}
-
-.tb-home__shortcut {
-  padding: 1px 6px;
-  border: 1px solid currentcolor;
-  border-radius: var(--tb-radius-xs);
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 400;
-  opacity: 0.85;
-}
-
-/* A keyboard hint is noise on a device without a keyboard. */
-@media (hover: none) and (pointer: coarse) {
-  .tb-home__shortcut {
-    display: none;
-  }
+.tb-home__mark {
+  display: block;
+  width: 28px;
+  height: 28px;
 }
 
 .tb-home__search {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 8px;
-  min-height: var(--tb-target);
-  padding: 0 4px 0 12px;
+  gap: var(--tb-space-2);
+  box-sizing: border-box;
+  min-width: 160px;
+  max-width: 560px;
+  min-height: var(--tb-field-h);
+  margin: 0 auto;
+  padding: 0 var(--tb-space-1) 0 var(--tb-space-3);
   border: 1px solid var(--tb-border);
-  border-radius: var(--tb-radius);
+  border-radius: var(--tb-radius-sm);
   background: var(--tb-bg);
   color: var(--tb-text-muted);
 }
@@ -105,69 +68,300 @@
 .tb-home__search-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: var(--tb-target);
+  min-height: var(--tb-field-h);
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--tb-text);
   font: inherit;
+  font-size: var(--tb-text-sm);
 }
 
-.tb-home__empty {
-  margin: 0;
+.tb-home__search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.tb-home__search-key {
+  margin-right: var(--tb-space-2);
   color: var(--tb-text-muted);
 }
 
-.tb-home__boards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 8px;
+.tb-home__actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tb-space-2);
+}
+
+.tb-home__quick {
+  white-space: nowrap;
+}
+
+.tb-home__shortcut {
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: var(--tb-radius-xs);
+  font: inherit;
+  font-size: var(--tb-text-xs);
+  font-weight: var(--tb-weight-regular);
+  line-height: var(--tb-leading-xs);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+/* A keyboard hint is noise on a device without a keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .tb-home__shortcut {
+    display: none;
+  }
+}
+
+/* The drawer's button shows only where the left pane is a drawer. */
+.tb-home__drawer-toggle {
+  display: none;
+}
+
+/* ---- The two panes ---- */
+.tb-home__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.tb-home__nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--tb-home-pane, 272px);
+  min-height: 0;
+  background: var(--tb-surface-mid);
+}
+
+.tb-home__places {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: var(--tb-space-3) var(--tb-space-2) var(--tb-space-2);
   list-style: none;
 }
 
-.tb-home__board {
+.tb-home__place {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  align-items: center;
+  gap: var(--tb-space-2);
   box-sizing: border-box;
-  min-height: 56px;
-  padding: 8px 14px;
-  border: 1px solid var(--tb-border);
-  border-radius: var(--tb-radius);
-  background: var(--tb-bg);
+  width: 100%;
+  min-height: var(--tb-control-h);
+  padding: 0 var(--tb-space-2);
+  border: 0;
+  border-radius: var(--tb-radius-sm);
+  background: transparent;
   color: var(--tb-text);
+  font: inherit;
+  font-size: var(--tb-text-sm);
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
   touch-action: manipulation;
 }
 
-.tb-home__board:focus-visible {
+.tb-home__place:hover {
+  background: var(--tb-surface-hover);
+}
+
+.tb-home__place[aria-current="page"] {
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-home__place:focus-visible {
   outline: var(--tb-focus-width) solid var(--tb-focus);
-  outline-offset: 2px;
+  outline-offset: calc(-1 * var(--tb-focus-width));
 }
 
-.tb-home__board-title {
+.tb-home__place-name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tb-home__board-meta {
-  overflow: hidden;
+.tb-home__place-count {
+  min-width: 1.25rem;
+  padding: 0 6px;
+  border-radius: var(--tb-radius-round);
+  background: var(--tb-surface);
   color: var(--tb-text-muted);
-  font-size: 0.8125rem;
-  text-overflow: ellipsis;
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+  text-align: center;
+}
+
+.tb-home__tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--tb-space-2);
+  border-top: 1px solid var(--tb-border);
+}
+
+/* The Explorer in a pane 240–320 px wide: names first. "New board" on a project keeps its
+   icon and its name for screen readers; badges and chips give way before names do. */
+.tb-home__tree .tb-explorer__new-board-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
-.tb-home__footer {
+.tb-home__tree .tb-explorer__main {
+  overflow: hidden;
+}
+
+.tb-home__tree .tb-explorer__name {
+  flex: 1 1 auto;
+}
+
+/* The pane is narrow and the cards and register already show each
+   project's number prefix and each board's issue state: the tree keeps
+   room for names instead (D-082). */
+.tb-home__tree .tb-explorer__badge,
+.tb-home__tree .tb-explorer__main .tb-chip {
+  display: none;
+}
+
+.tb-home__nav-foot {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 40px;
-  padding-top: 12px;
+  flex: none;
+  flex-direction: column;
+  gap: var(--tb-space-1);
+  padding: var(--tb-space-2);
+  padding-bottom: calc(var(--tb-space-2) + var(--tb-safe-bottom));
   border-top: 1px solid var(--tb-border);
+}
+
+/* The backup status keeps one shape here whatever it says (the Phase 9 wrap, fixed). */
+.tb-home__nav-foot .tb-backup-status {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tb-space-2);
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--tb-space-2);
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--tb-text-sm);
+  white-space: nowrap;
+}
+
+.tb-home__nav-foot .tb-backup-status:hover {
+  background: var(--tb-surface-hover);
+}
+
+.tb-home__nav-foot .tb-backup-status__backup {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tb-home__nav-foot .tb-backup-status__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-home__nav-foot .tb-backup-status__meter {
+  flex: none;
+}
+
+.tb-home__splitter {
+  position: relative;
+  flex: none;
+  width: 1px;
+  background: var(--tb-border);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* A wider grip than the line it draws. */
+.tb-home__splitter::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+
+.tb-home__splitter:hover,
+.tb-home__splitter:focus-visible {
+  outline: none;
+  background: var(--tb-accent);
+  box-shadow: 0 0 0 1px var(--tb-accent);
+}
+
+/* By touch the pane keeps its width (see PaneSplitter): a line, not a control. */
+@media (pointer: coarse) {
+  .tb-home .tb-home__splitter {
+    display: none;
+  }
+
+  /* 44 px targets need the widest pane for the Explorer's toolbar to fit on one row. */
+  .tb-home .tb-home__nav {
+    width: 320px;
+    border-right: 1px solid var(--tb-border);
+  }
+}
+
+.tb-home__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---- Below 1024 px: shorter header. Below 960 px (an upright iPad): the left pane becomes a
+   drawer that the header opens, and the boards take the full width while it is shut. The same
+   number is HOME_DRAWER_BELOW_PX in src/core/limits.ts. ---- */
+@media (max-width: 1100px) {
+  .tb-home__open-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tb-home__quick .tb-home__shortcut {
+    display: none;
+  }
+}
+
+@media (max-width: 959px) {
+  .tb-home__drawer-toggle {
+    display: inline-flex;
+  }
+
+  .tb-home__brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tb-home .tb-home__splitter {
+    display: none;
+  }
+
+  .tb-home .tb-home__nav {
+    border-right: 1px solid var(--tb-border);
+  }
+
+  .tb-home[data-drawer="closed"] .tb-home__nav {
+    display: none;
+  }
 }

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { andWaitForSave, drawShape, elementTypes, openEditor } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
-import { openTrash, trashEntry, treeOutline, treeRow } from "./home.ts";
+import { gotoHome, openTrash, trashEntry, treeOutline, treeRow } from "./home.ts";
 
 /**
  * STO-7, the upgrade rehearsal: browser storage as the Phase 2 build left it, after a person had
@@ -242,8 +242,7 @@ test.describe("STO-7: data stored by the Phase 2 build opens in this build with 
   test("the home screen shows every project, folder and board, folded as it was left", async ({
     page,
   }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("home")).toBeVisible();
+    await gotoHome(page);
     await expect(treeRow(page, "board", "HW-010 Wall section")).toBeVisible();
     expect(await treeOutline(page)).toEqual([
       "Unfiled",
@@ -294,8 +293,7 @@ test.describe("STO-7: data stored by the Phase 2 build opens in this build with 
   });
 
   test("the board deleted in Phase 2 is still in the Trash and comes back", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("home")).toBeVisible();
+    await gotoHome(page);
     await openTrash(page);
     const entry = trashEntry(page, "PH-002 Scrapped idea");
     await expect(entry).toBeVisible();
