@@ -42,6 +42,20 @@ export class InvalidMoveError extends Error {
   }
 }
 
+/**
+ * A folder of that name is already in the place (REDESIGN.md §6.3): names in one place are kept
+ * apart without regard to case, as a file system does. Folders that were there before this rule
+ * keep their names.
+ */
+export class NameTakenError extends Error {
+  readonly folderName: string;
+  constructor(folderName: string) {
+    super(`There is already a folder called “${folderName}” there.`);
+    this.name = "NameTakenError";
+    this.folderName = folderName;
+  }
+}
+
 /** The built-in Unfiled project cannot be renamed, changed or deleted (ORG-4). */
 export class BuiltInProjectError extends Error {
   constructor() {

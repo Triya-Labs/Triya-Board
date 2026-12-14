@@ -14,6 +14,7 @@ export function InlineEdit({
   label,
   onCommit,
   onCancel,
+  validate,
   testId,
 }: {
   /** The name to start from. */
@@ -22,6 +23,8 @@ export function InlineEdit({
   readonly label: string;
   readonly onCommit: (name: string) => void;
   readonly onCancel: () => void;
+  /** A further check of the caller's, after the name rules: why the name cannot be kept, or null. */
+  readonly validate?: (name: string) => string | null;
   readonly testId?: string;
 }) {
   const [text, setText] = useState(value);
@@ -44,8 +47,13 @@ export function InlineEdit({
 
   const commit = () => {
     const checked = checkName(text);
-    if (checked.ok) onCommit(checked.name);
-    else setProblem(checked.reason);
+    if (!checked.ok) {
+      setProblem(checked.reason);
+      return;
+    }
+    const refused = validate?.(checked.name) ?? null;
+    if (refused !== null) setProblem(refused);
+    else onCommit(checked.name);
   };
 
   return (
@@ -56,6 +64,7 @@ export function InlineEdit({
         aria-label={label}
         aria-invalid={problem !== null}
         aria-describedby={problem ? problemId : undefined}
+        data-testid="inline-edit-input"
         value={text}
         onChange={(event) => {
           setText(event.target.value);
@@ -88,7 +97,12 @@ export function InlineEdit({
         <Icon name="close" />
       </button>
       {problem ? (
-        <span id={problemId} className="tb-inline-edit__problem" role="alert">
+        <span
+          id={problemId}
+          className="tb-inline-edit__problem"
+          role="alert"
+          data-testid="inline-edit-problem"
+        >
           {problem}
         </span>
       ) : null}

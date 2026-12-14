@@ -39,7 +39,7 @@ export function treeRow(page: Page, kind: RowKind, name: string): Locator {
 
 /** The tree as indented text, top to bottom: the way it reads on screen. */
 export async function treeOutline(page: Page): Promise<string[]> {
-  return page.locator('[data-testid="project-tree"] > li').evaluateAll((rows) =>
+  return page.locator('[data-testid="project-tree"] > [data-id]').evaluateAll((rows) =>
     rows.map((row) => {
       const element = row as HTMLElement;
       const depth = Number(element.dataset.depth ?? "0");
@@ -50,17 +50,35 @@ export async function treeOutline(page: Page): Promise<string[]> {
   );
 }
 
-/** Opens the actions of a tree row and picks one. */
+/** Opens the menu of a tree row by its "…" button, and leaves it open. */
+export async function openRowMenu(page: Page, kind: RowKind, name: string): Promise<Locator> {
+  await press(page, treeRow(page, kind, name).getByTestId("tree-actions"));
+  const menu = page.getByTestId("tree-menu");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Opens the menu of a tree row and picks one of its items. */
 export async function rowAction(
   page: Page,
   kind: RowKind,
   name: string,
   action: string,
 ): Promise<void> {
-  await press(page, treeRow(page, kind, name).getByTestId("tree-actions"));
-  await expect(page.getByTestId("action-sheet")).toBeVisible();
-  await press(page, page.getByTestId(`action-${action}`));
-  await expect(page.getByTestId("action-sheet")).toHaveCount(0);
+  const menu = await openRowMenu(page, kind, name);
+  await press(page, menu.getByTestId(`menu-${action}`));
+  await expect(menu).toHaveCount(0);
+}
+
+/** The field of an item being created in the tree. */
+export function newItemField(page: Page): Locator {
+  return page.getByTestId("tree-new").getByTestId("inline-edit-input");
+}
+
+/** Types a name into the open inline field of a new or renamed item, and keeps it with ✓. */
+export async function keepInlineName(page: Page, field: Locator, name: string): Promise<void> {
+  await field.fill(name);
+  await press(page, page.getByTestId("inline-edit-keep"));
 }
 
 export interface ProjectInput {
@@ -92,9 +110,8 @@ export async function createFolder(
   name: string,
 ): Promise<void> {
   await rowAction(page, parentKind, parentName, "new-folder");
-  await page.getByTestId("name-input").fill(name);
-  await press(page, page.getByTestId("name-save"));
-  await expect(page.getByTestId("name-dialog")).toHaveCount(0);
+  await keepInlineName(page, newItemField(page), name);
+  await expect(page.getByTestId("tree-new")).toHaveCount(0);
   await expect(treeRow(page, "folder", name)).toBeVisible();
 }
 
@@ -104,14 +121,17 @@ export interface NewBoardInput {
   readonly number?: string;
 }
 
-/** Opens the "New board" dialog for a project or folder and leaves it open. */
+/**
+ * Starts a new board in a project or folder: its title field opens in place in the tree, with
+ * the project's next free number beside it (DOC-2, TREE-2). Leaves the field open.
+ */
 export async function startNewBoard(
   page: Page,
   parentKind: "project" | "folder",
   parentName: string,
 ): Promise<void> {
   await rowAction(page, parentKind, parentName, "new-board");
-  await expect(page.getByTestId("rename-dialog")).toBeVisible();
+  await expect(newItemField(page)).toBeVisible();
 }
 
 /**
@@ -125,10 +145,18 @@ export async function createBoard(
   board: NewBoardInput,
 ): Promise<string> {
   await startNewBoard(page, parentKind, parentName);
-  await page.getByTestId("rename-input").fill(board.title);
-  if (board.number !== undefined) await page.getByTestId("number-input").fill(board.number);
-  await press(page, page.getByTestId("rename-save"));
+  const suggested = page.getByTestId("new-board-number");
+  const offered = (await suggested.count()) > 0 ? ((await suggested.textContent()) ?? "") : "";
+  await keepInlineName(page, newItemField(page), board.title);
   await waitForCanvas(page);
+  // A new board takes the next free number; another one is set in "Title and number" (DOC-1).
+  if (board.number !== undefined && board.number !== offered) {
+    await press(page, page.getByTestId("board-title"));
+    await expect(page.getByTestId("rename-dialog")).toBeVisible();
+    await page.getByTestId("number-input").fill(board.number);
+    await press(page, page.getByTestId("rename-save"));
+    await expect(page.getByTestId("rename-dialog")).toHaveCount(0);
+  }
   return boardPath(page);
 }
 
