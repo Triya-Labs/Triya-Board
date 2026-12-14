@@ -37,6 +37,8 @@ export interface Storage {
   readonly backup: BackupRepository;
   readonly imports: ImportsRepository;
   readonly library: LibraryRepository;
+  /** Changes to many items of the tree at once (TREE-4). */
+  readonly organise: OrganiseRepository;
   /** Closes the database. For tests. */
   close(): void;
 }
@@ -87,7 +89,10 @@ export interface FoldersRepository {
   listByProject(projectId: string): Promise<FolderRecord[]>;
   /** Every folder that is not in the Trash, in all projects. */
   listAll(): Promise<FolderRecord[]>;
-  /** Sets the name. A blank name becomes "New folder". */
+  /**
+   * Sets the name. A blank name becomes "New folder". Like `create` and `move`, refuses with
+   * `NameTakenError` when another folder in the same place has the name (REDESIGN.md §6.3).
+   */
   rename(id: string, name: string): Promise<FolderRecord>;
   /**
    * Moves a folder, with everything in it, into another folder or to the root of a project
@@ -171,6 +176,12 @@ export interface BoardsRepository {
   importScene(scene: SceneToImport): Promise<BoardRecord>;
   /** Records that the board was opened now. */
   markOpened(id: string): Promise<void>;
+  /**
+   * Copies a board (TREE-13): its current draft and the pictures it uses go into a new board in
+   * the same place, titled "… (copy)", with the project's next free number if the original had a
+   * number, and no revisions. One transaction.
+   */
+  duplicate(id: string): Promise<BoardRecord>;
 }
 
 export interface DraftToSave {
@@ -262,6 +273,8 @@ export interface StoredPdf {
 export interface RevisionsRepository {
   /** A board's revisions that are not in the Trash, oldest first. */
   listByBoard(boardId: string): Promise<RevisionRecord[]>;
+  /** The label of every board's latest revision that is not in the Trash, by board id. */
+  latestLabels(): Promise<ReadonlyMap<string, string>>;
   /** A revision that is not in the Trash. */
   get(id: string): Promise<RevisionRecord | undefined>;
   /**
@@ -350,6 +363,14 @@ export interface TrashRepository {
    * built-in Unfiled project cannot be deleted (`BuiltInProjectError`).
    */
   trashProject(id: string): Promise<TrashRecord>;
+  /**
+   * Moves many projects, folders and boards to the Trash in one transaction (TREE-5): one entry
+   * for each, in the order given. Everything is checked again inside the transaction; if any of
+   * them is gone or already in the Trash, nothing is changed (`ItemNotFoundError`,
+   * `BoardNotFoundError`, `BuiltInProjectError`). The caller passes each item once and nothing
+   * that sits inside another item it passes (`planTrash`).
+   */
+  trashMany(items: readonly TrashItem[]): Promise<TrashRecord[]>;
   /** Moves an item of the personal library to the Trash (LIB-2, DECISIONS D-011). */
   trashLibraryItem(id: string): Promise<TrashRecord>;
   /**
@@ -362,10 +383,56 @@ export interface TrashRepository {
    * `RestoreBlockedError`, which says why, and stays in the Trash.
    */
   restore(entryId: string): Promise<RestoreResult>;
+  /**
+   * Puts many entries back in one transaction, newest first: the Undo of `trashMany`. If any of
+   * them cannot be put back, nothing is.
+   */
+  restoreMany(entryIds: readonly string[]): Promise<RestoreResult[]>;
   /** Removes everything in the Trash for good, and then the binaries nothing refers to. */
   empty(): Promise<PurgeResult>;
   /** Removes the entries whose 30 days are over. Called at start-up and once a day. */
   purgeExpired(): Promise<PurgeResult>;
+}
+
+/** Something of the tree that can go to the Trash. */
+export interface TrashItem {
+  readonly kind: "project" | "folder" | "board";
+  readonly id: string;
+}
+
+/** A folder or board of the tree, and a place it is in (or was in). */
+export interface ItemPlace extends Place {
+  readonly kind: "folder" | "board";
+  readonly id: string;
+}
+
+/** What a move did. */
+export interface MoveResult {
+  /** Where each moved item was before: what Undo puts back. */
+  readonly previous: readonly ItemPlace[];
+  /**
+   * Document numbers of moved boards, the ones inside moved folders included, that another board
+   * of the project they went to already has (ORG-3, DOC-3). They warn; the move is done.
+   */
+  readonly clashingNumbers: readonly string[];
+}
+
+/**
+ * Changes to many items of the tree at once (TREE-4, REDESIGN.md §6.3). Each call is one
+ * transaction that checks everything again against the data as it is then, since another window
+ * may have changed it: everything moves, or nothing does.
+ */
+export interface OrganiseRepository {
+  /**
+   * Moves folders and boards into one place. Refuses with `InvalidMoveError` (a project, or a
+   * folder into itself or below itself), `ItemNotFoundError` or `BoardNotFoundError` (something
+   * gone or in the Trash, the destination too) or `NameTakenError`. Items already there, and
+   * items inside a folder that is moved too, are left alone. Titles, numbers and revisions are
+   * unchanged (ORG-3).
+   */
+  move(items: readonly TrashItem[], to: Place): Promise<MoveResult>;
+  /** Puts items in the places given, each its own: the Undo of `move`. */
+  putBack(places: readonly ItemPlace[]): Promise<void>;
 }
 
 export interface SettingsRepository {

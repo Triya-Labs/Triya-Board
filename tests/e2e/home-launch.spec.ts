@@ -64,7 +64,7 @@ test.describe("HOME-3: the very first launch opens a blank canvas", () => {
 
     await page.goto("/");
     await expect(page.getByTestId("home")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Unfiled" })).toBeVisible();
+    await expect(page.locator('[data-testid="tree-project"][data-name="Unfiled"]')).toBeVisible();
     const links = page.getByTestId("board-link");
     await expect(links).toHaveCount(1);
     await expect(links).toContainText("Untitled sketch");

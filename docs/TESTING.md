@@ -432,6 +432,26 @@ worker, so one test's deployment cannot disturb another. One test draws a moment
   `ui-gallery.spec.ts`: the gallery at `BENCH_URL/dev/gallery/`, its keyboard behaviour, and that
   `dist` has no gallery.
 
+### The Explorer (from Phase 16)
+
+- `src/core/explorer/explorer.test.ts`: order, filter, selection, the keyboard reducer and
+  type-ahead, move and trash plans (two projects, a folder with its own child, into itself, a
+  cycle in stored data, a name taken), and the scale check (5 000 boards in 1 000 folders, 20
+  deep: rows under 200 ms, a key under 16 ms). `src/storage/explorer.test.ts`: many-item moves
+  and deletes are one transaction (a write failing half-way leaves everything; a destination
+  trashed by a second storage on the same database is refused), Undo's inverses, folder names,
+  Duplicate, revision chips.
+- `tests/e2e/explorer.ts` has the keyboard, selection and toast helpers; rows, the row menu
+  (`rowAction(page, kind, name, action)` presses `menu-<action>` in `tree-menu`) and inline name
+  fields (`newItemField`, `keepInlineName`) are in `home.ts`. `createBoard` names the board in
+  place and, when a number other than the suggested one is asked for, sets it in "Title and
+  number" afterwards (D-068).
+- `tree-2-inline`, `tree-3-select-move`, `tree-5-trash`, `tree-6-keyboard` and `tree-11-live`
+  cover the flows by keyboard alone (desktop) and by touch alone (`touchOnly` on the iPad). A
+  long press is sent as touch pointer events on the row, as iPad Safari sends them.
+- The touch audit measures a menu one frame after the window changes size, because a menu is
+  placed by script (kit Popover) and a measurement in between sees the old place.
+
 ### Release (from Phase 12)
 
 - `prv-2-installable.spec.ts` asks Chrome (over CDP, in a persistent profile) for its

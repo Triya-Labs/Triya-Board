@@ -181,18 +181,18 @@ Work Shubham asked for on 2026-12-14 that the PRD does not list. Defined in
 | UI-20 | No blank screen and no theme flash at start-up | 13 | done | `tests/e2e/ui-startup.spec.ts`, `src/ui/themeCopy.test.ts` (D-052) |
 | UI-21 | Light and dark parity, AA contrast, 200 % zoom, reduced motion | 13, 22 | in progress | Phase 13: tokens for both themes, AA checked in `src/ui/tokens.test.ts`, reduced motion zeroes the motion tokens, dark islands in `tests/e2e/ui-tokens.spec.ts`. 200 % zoom: Phase 22 |
 | UI-22 | Keyboard shortcuts panel, including the annotation tools | 22 | planned | |
-| TREE-1 | Explorer rows, chips, counts, highlight, sort switch | 16 | planned | |
-| TREE-2 | Inline create and rename; visible New board per project | 16 | planned | |
-| TREE-3 | Multi-select by mouse, keyboard and touch | 16 | planned | |
-| TREE-4 | Move many in one transaction, clash warning, Undo | 16 | planned | |
-| TREE-5 | Move many to the Trash in one transaction, Undo, the 30-day period stated | 16 | planned | |
-| TREE-6 | Keyboard: ARIA tree pattern, cut and paste | 16 | planned | |
-| TREE-7 | Row menu by right-click, "…" and long-press | 16 | planned | |
-| TREE-8 | Filter and type-ahead | 16 | planned | |
+| TREE-1 | Explorer rows, chips, counts, highlight, sort switch | 16 | done | `src/core/explorer/explorer.test.ts` (sort, filter), `src/core/tree.test.ts`, `tests/e2e/tree-6-keyboard.spec.ts` ("TREE-1"), chips by `revisions.latestLabels()` (`src/storage/explorer.test.ts`), D-065, D-069 |
+| TREE-2 | Inline create and rename; visible New board per project | 16 | done | `tests/e2e/tree-2-inline.spec.ts` (keyboard only, touch only, rename, New board per project), D-068 |
+| TREE-3 | Multi-select by mouse, keyboard and touch | 16 | done | `src/core/explorer/explorer.test.ts` (selection), `tests/e2e/tree-3-select-move.spec.ts` (Ctrl-click; select mode on the iPad) |
+| TREE-4 | Move many in one transaction, clash warning, Undo | 16 | done | `src/storage/explorer.test.ts` (one transaction, failure half-way, stale target, put back), `src/core/explorer/explorer.test.ts` (move plans), `tests/e2e/tree-3-select-move.spec.ts`, D-066 |
+| TREE-5 | Move many to the Trash in one transaction, Undo, the 30-day period stated | 16 | done | `src/storage/explorer.test.ts` (trashMany, restoreMany), `tests/e2e/tree-5-trash.spec.ts`, `tests/e2e/tree-6-keyboard.spec.ts` (Delete, Ctrl+Z), D-066 |
+| TREE-6 | Keyboard: ARIA tree pattern, cut and paste | 16 | done | `src/core/explorer/explorer.test.ts` (keyboard reducer), `tests/e2e/tree-6-keyboard.spec.ts`, `tests/e2e/tree-3-select-move.spec.ts` (Ctrl+X, Ctrl+V) |
+| TREE-7 | Row menu by right-click, "…" and long-press | 16 | done | `tests/e2e/tree-2-inline.spec.ts` ("TREE-7": right-click, long press on the iPad), Shift+F10 in `tree-6-keyboard.spec.ts`, touch audit in `tablet-touch-audit.spec.ts` |
+| TREE-8 | Filter and type-ahead | 16 | done | `src/core/explorer/explorer.test.ts` (filter, type-ahead), `tests/e2e/tree-6-keyboard.spec.ts` |
 | TREE-9 | Drag and drop by mouse, finger and pencil | 17 | planned | |
 | TREE-10 | Drop a `.excalidraw` file on a folder to import it there | 17 | planned | |
-| TREE-11 | Live tree across windows | 16 | planned | |
-| TREE-12 | 5 000 boards stay responsive | 16 | planned | |
-| TREE-13 | Duplicate board (Q4) | 16 | planned | |
+| TREE-11 | Live tree across windows | 16 | done | `tests/e2e/tree-11-live.spec.ts`, D-069 |
+| TREE-12 | 5 000 boards stay responsive | 16 | done | `src/core/explorer/explorer.test.ts` ("scale": 5 000 boards, 1 000 folders, 20 deep), virtual rows from 200 (D-065) |
+| TREE-13 | Duplicate board (Q4) | 16 | done | `src/storage/explorer.test.ts` (duplicate), `tests/e2e/tree-3-select-move.spec.ts` ("TREE-13"), D-068 |
 | TREE-14 | Explorer in the editor, breadcrumb reveal, quick open (Q5) | 21 | planned | |
-| TREE-15 | New project: name first, drawing defaults with a live sample; Move dialog fixed and offers New folder | 16 | planned | |
+| TREE-15 | New project: name first, drawing defaults with a live sample; Move dialog fixed and offers New folder | 16 | done | `tests/e2e/tree-2-inline.spec.ts` (project dialog), `tests/e2e/tree-3-select-move.spec.ts` ("TREE-15"), `tests/e2e/ui-dialogs.spec.ts` (Move dialog regression) |

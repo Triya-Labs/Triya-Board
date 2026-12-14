@@ -9,11 +9,13 @@ import type { Storage } from "./types";
 
 export type { BoardLock, BoardRole } from "./boardLock";
 export { openBoardLock } from "./boardLock";
+export { onStoredChange } from "./changeSignal";
 export {
   BoardNotFoundError,
   BuiltInProjectError,
   InvalidMoveError,
   ItemNotFoundError,
+  NameTakenError,
   StorageUpgradeError,
   UnsupportedTrashKindError,
 } from "./errors";
