@@ -1,1 +1,1 @@
-export { SearchResults } from "./SearchResults";
+export { Highlight } from "./Highlight";

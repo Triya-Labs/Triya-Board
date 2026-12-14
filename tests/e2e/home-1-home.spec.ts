@@ -40,16 +40,17 @@ test.describe("HOME-1: the home shows recent boards, the project tree and Quick 
     await createBoard(page, "project", "Plant", { title: "Overview" });
     await leaveBoard(page);
 
-    await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    // Home opens on Recent, beside the Explorer (UI-18).
+    await expect(page.getByRole("heading", { name: /^Recent/ })).toBeVisible();
+    await expect(page.getByTestId("nav-recent")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("quick-sketch")).toBeVisible();
     await expect(page.getByTestId("project-tree")).toBeVisible();
 
     const recent = page.getByTestId("board-link");
     await expect(recent).toHaveText([
-      /PL-002 Overview.*Plant · Opened/,
-      /PL-001 Layout.*Plant \/ Area 1 · Opened/,
-      /Untitled sketch.*Unfiled · Opened/,
+      /PL-002\s*Overview\s*Plant\s*Opened Today/,
+      /PL-001\s*Layout\s*Plant \/ Area 1\s*Opened Today/,
+      /Untitled sketch\s*Unfiled\s*Opened Today/,
     ]);
 
     // Opening an older board moves it to the top.
@@ -57,7 +58,7 @@ test.describe("HOME-1: the home shows recent boards, the project tree and Quick 
     await waitForCanvas(page);
     await leaveBoard(page);
     await expect(recent.first()).toContainText("Untitled sketch");
-    await expect(recent.nth(1)).toContainText("PL-002 Overview");
+    await expect(recent.nth(1)).toContainText(/PL-002\s*Overview/);
   });
 
   test("the recent list is short; every board is in the tree", async ({ page }) => {
@@ -90,6 +91,12 @@ test.describe("HOME-1: the home shows recent boards, the project tree and Quick 
       "tree-actions",
       "tree-link",
       "board-link",
+      "card-actions",
+      "nav-recent",
+      "nav-all",
+      "home-menu",
+      "quick-filters",
+      "sort-button",
     ]) {
       await expectTouchTarget(page, id);
     }

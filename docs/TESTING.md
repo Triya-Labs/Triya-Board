@@ -466,6 +466,17 @@ worker, so one test's deployment cannot disturb another. One test draws a moment
 - The touch audit measures a menu one frame after the window changes size, because a menu is
   placed by script (kit Popover) and a measurement in between sees the old place.
 
+### Home (from Phase 19)
+
+`tests/e2e/ui-18-home.spec.ts` (UI-18). Helpers in `tests/e2e/home.ts`: `showTree` opens the left
+pane where it is a drawer (an upright iPad) and is called by `gotoHome` and `leaveBoard`, so
+specs that use the Explorer run unchanged on `webkit-ipad`; `homeMenuAction(page, id)` picks
+from the header's "…" menu (`about`, `install`, `feedback`, `theme-light|dark|system`);
+`boardLinks` are the main pane's board links (`board-link` in cards and register rows,
+`search-hit` while searching). `tests/e2e/homeScene.ts` builds a small library with issued,
+changed, never issued and blank boards. A window shorter than 600 px is a phone (the notice
+covers everything): resize to 600 at least.
+
 ### Release (from Phase 12)
 
 - `prv-2-installable.spec.ts` asks Chrome (over CDP, in a persistent profile) for its

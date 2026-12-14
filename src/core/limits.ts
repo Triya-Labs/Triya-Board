@@ -82,6 +82,17 @@ export const TRASH_EXPIRY_CHECK_INTERVAL_MS = DAY_MS;
 /** How many boards the home screen lists under "Recent" (HOME-1). */
 export const RECENT_BOARDS_SHOWN = 8;
 
+/**
+ * Home's left pane (UI-18): its width can be dragged between these, and is remembered. Below
+ * `HOME_DRAWER_BELOW_PX` of window width (an upright iPad) it is a drawer instead; the same
+ * number is in HomeScreen.css's media query.
+ */
+export const HOME_PANE_MIN_PX = 240;
+export const HOME_PANE_MAX_PX = 320;
+export const HOME_PANE_DEFAULT_PX = 272;
+export const HOME_PANE_KEY_STEP_PX = 16;
+export const HOME_DRAWER_BELOW_PX = 960;
+
 /** A suggested document number has at least this many digits: SK-001 (DOC-2). */
 export const NUMBER_MIN_DIGITS = 3;
 

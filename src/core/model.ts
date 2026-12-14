@@ -286,8 +286,14 @@ export interface SettingsMap {
   readonly firstRunDone: boolean;
   /** The drawing style used last, applied to the next new board (CAN-2). */
   readonly lastStyle: "clean" | "hand-drawn";
-  /** The screen theme chosen last (CAN-3). */
-  readonly theme: "light" | "dark";
+  /** The screen theme chosen last (CAN-3); "system" follows the operating system (UI-18). */
+  readonly theme: "light" | "dark" | "system";
+  /** How Home shows its boards (UI-18): cards or the register, their order, the pane width. */
+  readonly homeView: {
+    readonly view: string;
+    readonly sort: { readonly key: string; readonly descending: boolean };
+    readonly paneWidth: number;
+  };
   /** Projects and folders the user has folded shut in the project tree (HOME-1). */
   readonly collapsedTreeNodes: readonly string[];
   /** How the Explorer orders boards and folders (TREE-1): "name", "number" or "changed". */

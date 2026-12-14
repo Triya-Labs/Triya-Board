@@ -948,6 +948,13 @@ Built in Phase 11 (D-040).
   Toasts are bottom-centre with an optional action (D-054). Layout tokens for the editor's zones
   (`--tb-dock-w`, `--tb-bar-h`, `--tb-safe-top`, `--tb-safe-bottom`) are checked by
   `tests/e2e/ui-zones.spec.ts`.
+- **Home** (1.1, UI-18, D-080 to D-083). One header row (brand, search with Ctrl+K, Open file,
+  Quick sketch, "…" with theme, About, Install, Feedback); a left pane with Recent, All boards,
+  the Explorer, the Trash and the backup status (resizable 240–320 px; a push drawer below
+  960 px); and one collection of boards on the right, from `src/core/collection.ts`, as cards
+  with thumbnails or as the drawing register, with quick filters, orders and a breadcrumb. Home
+  talks to the Explorer through `onPick` and the `triya:explorer-command` event. View, order and
+  pane width are in `settings.homeView`; place, filter and scroll are kept in memory.
 - **Style.** New elements default to roughness 0 and the clean font (Nunito). One click switches to
   hand-drawn. The last-used style is stored in `settings` (CAN-2).
 - **Updates.** The service worker precaches every asset, including lazy chunks, fonts and the pdf.js

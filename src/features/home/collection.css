@@ -1,0 +1,389 @@
+/* Home's main pane (UI-18): the collection, as cards or as the drawing register. */
+.tb-collection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-3);
+  box-sizing: border-box;
+  max-width: 1600px;
+  padding: var(--tb-space-4) var(--tb-space-5) var(--tb-space-5);
+}
+
+.tb-collection__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-1);
+}
+
+.tb-collection__crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tb-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tb-collection__crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tb-space-1);
+  color: var(--tb-text-muted);
+}
+
+.tb-collection__crumbs li svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tb-collection__crumb {
+  min-height: var(--tb-control-h);
+  padding: 0 var(--tb-space-2);
+  border: 0;
+  border-radius: var(--tb-radius-sm);
+  background: transparent;
+  color: var(--tb-accent-text);
+  font: inherit;
+  font-size: var(--tb-text-sm);
+  cursor: pointer;
+}
+
+.tb-collection__crumb:hover {
+  background: var(--tb-surface-hover);
+}
+
+.tb-collection__crumb:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-collection__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tb-space-2);
+  margin: 0;
+  font-size: var(--tb-text-xl);
+  font-weight: var(--tb-weight-bold);
+  line-height: var(--tb-leading-xl);
+}
+
+.tb-collection__count,
+.tb-collection__sub {
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-regular);
+  line-height: var(--tb-leading-sm);
+}
+
+.tb-collection__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tb-space-2);
+}
+
+.tb-collection__right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tb-space-2);
+}
+
+.tb-collection__none {
+  margin: var(--tb-space-4) 0;
+  color: var(--tb-text-muted);
+}
+
+/* ---- Cards ---- */
+.tb-collection__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--tb-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One board: its card, and beside it the way back in. */
+.tb-collection__single {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tb-space-5);
+}
+
+.tb-collection__single .tb-collection__grid {
+  flex: 0 1 320px;
+  grid-template-columns: 1fr;
+}
+
+.tb-collection__continue {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tb-space-2);
+}
+
+.tb-collection__continue p {
+  margin: 0;
+  color: var(--tb-text-muted);
+}
+
+.tb-card {
+  position: relative;
+  min-width: 0;
+}
+
+.tb-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-2);
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--tb-space-2);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+  color: var(--tb-text);
+  text-decoration: none;
+  touch-action: manipulation;
+  transition:
+    border-color var(--tb-motion-fast),
+    box-shadow var(--tb-motion-fast);
+}
+
+.tb-card__link:hover {
+  border-color: var(--tb-border-strong);
+  box-shadow: var(--tb-island-shadow);
+}
+
+.tb-card__link:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 var(--tb-space-1) var(--tb-space-1);
+}
+
+.tb-card__name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tb-space-2);
+  min-width: 0;
+}
+
+.tb-card__number {
+  flex: none;
+  color: var(--tb-text-muted);
+  font-family: var(--tb-font-mono);
+  font-size: var(--tb-text-xs);
+}
+
+.tb-card__title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--tb-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-card__place,
+.tb-card__snippet {
+  overflow: hidden;
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-card__snippet-label {
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tb-space-2);
+  margin-top: var(--tb-space-1);
+  min-height: 20px;
+}
+
+.tb-card__date {
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+  white-space: nowrap;
+}
+
+/* The card's menu: always shown, on the picture's corner, never only on hover. */
+.tb-card__actions {
+  position: absolute;
+  top: var(--tb-space-3);
+  right: var(--tb-space-3);
+  display: grid;
+  place-items: center;
+  width: var(--tb-control-h);
+  height: var(--tb-control-h);
+  padding: 0;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  color: var(--tb-text);
+  box-shadow: var(--tb-island-shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-card__actions:hover {
+  background: var(--tb-surface-hover);
+}
+
+.tb-card__actions:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+/* ---- The drawing register ---- */
+.tb-register__scroll {
+  overflow-x: auto;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+}
+
+.tb-register {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tb-text-sm);
+}
+
+.tb-register th {
+  position: sticky;
+  top: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--tb-border);
+  background: var(--tb-surface-mid);
+  color: var(--tb-text-muted);
+  font-weight: var(--tb-weight-strong);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tb-register__sort,
+.tb-register__plain {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tb-space-1);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tb-control-h);
+  padding: 0 var(--tb-space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.tb-register__sort {
+  cursor: pointer;
+}
+
+.tb-register__sort:hover,
+.tb-register__sort[data-active] {
+  color: var(--tb-text);
+}
+
+.tb-register__sort:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: calc(-1 * var(--tb-focus-width));
+}
+
+.tb-register__row {
+  cursor: pointer;
+}
+
+.tb-register__row:hover {
+  background: var(--tb-surface-hover);
+}
+
+.tb-register td {
+  height: var(--tb-control-h);
+  padding: var(--tb-space-1) var(--tb-space-3);
+  border-bottom: 1px solid var(--tb-border);
+  vertical-align: middle;
+}
+
+.tb-register__row:last-child td {
+  border-bottom: 0;
+}
+
+.tb-register__number {
+  font-family: var(--tb-font-mono);
+  font-size: var(--tb-text-xs);
+  white-space: nowrap;
+}
+
+.tb-register__title {
+  min-width: 160px;
+}
+
+.tb-register__title a {
+  display: flex;
+  align-items: center;
+  min-height: var(--tb-control-h);
+  color: var(--tb-text);
+  font-weight: var(--tb-weight-strong);
+  text-decoration: none;
+}
+
+.tb-register__title a:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+.tb-register__snippet {
+  display: block;
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+}
+
+.tb-register__place,
+.tb-register__opened {
+  color: var(--tb-text-muted);
+  white-space: nowrap;
+}
+
+.tb-register__issue {
+  white-space: nowrap;
+}
+
+.tb-register__rev {
+  margin-right: var(--tb-space-2);
+  font-weight: var(--tb-weight-strong);
+}
+
+.tb-register__muted {
+  color: var(--tb-text-muted);
+}
+
+.tb-register__opened .tb-card__date {
+  font-size: inherit;
+}
+
+.tb-register__actions {
+  width: 1%;
+  text-align: right;
+}
+
+.tb-register__arrow {
+  color: var(--tb-accent-text);
+}

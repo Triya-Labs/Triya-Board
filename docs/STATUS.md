@@ -37,7 +37,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 16 | [Explorer core](phases/phase-16-explorer-core.md) | done | [#34](https://github.com/Triya-Labs/Triya-Board/pull/34) | 2026-12-14 |
 | 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | not started | | |
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | done | [#33](https://github.com/Triya-Labs/Triya-Board/pull/33) | 2026-12-14 |
-| 19 | [Home workspace](phases/phase-19-home-workspace.md) | not started | | |
+| 19 | [Home workspace](phases/phase-19-home-workspace.md) | done | [#PR](https://github.com/Triya-Labs/Triya-Board/pull/PR) | 2026-12-14 |
 | 20 | [Output and safety](phases/phase-20-output-and-safety.md) | not started | | |
 | 21 | [Explorer in the editor, quick open](phases/phase-21-explorer-in-editor.md) | not started | | |
 | 22 | [Consistency pass and 1.1 readiness](phases/phase-22-polish.md) | not started | | |

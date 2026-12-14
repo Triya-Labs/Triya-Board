@@ -64,11 +64,13 @@ test.describe("SRCH-1: one search over titles, document numbers and the text on 
     await expect(hits).toHaveCount(0);
     await expect(page.getByTestId("search-empty")).toContainText("tower strainer");
 
-    // The search replaces the lists while it is in use, and gives them back.
-    await expect(page.getByTestId("project-tree")).toHaveCount(0);
+    // The results take the main pane while the search is in use, and give it back. The
+    // Explorer stays on the left (UI-18).
+    await expect(page.getByTestId("search-count")).toHaveText("0 boards found");
+    await expect(page.getByTestId("project-tree")).toBeVisible();
     await press(page, page.getByTestId("search-clear"));
     await expect(search).toHaveValue("");
-    await expect(page.getByTestId("project-tree")).toBeVisible();
+    await expect(page.getByTestId("collection-heading")).toContainText("Recent");
 
     // A result opens its board.
     await search.fill("strainer");

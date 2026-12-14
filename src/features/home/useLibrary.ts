@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BoardRecord, FolderRecord, ProjectRecord } from "@/core/model";
+import type { LatestIssue } from "@/core/collection";
+import type { BoardRecord, FolderRecord, ProjectRecord, SettingsMap } from "@/core/model";
 import type { Storage } from "@/storage";
 import { onStoredChange, openStorage, rememberLaunch } from "@/storage";
 import { startup } from "@/ui/startupSignal";
@@ -17,6 +18,8 @@ export interface Library {
   readonly trashCount: number;
   /** The label of each board's latest revision, by board id (TREE-1). */
   readonly latestLabels: ReadonlyMap<string, string>;
+  /** The label and date of each board's latest revision, by board id (UI-18). */
+  readonly issues: ReadonlyMap<string, LatestIssue>;
 }
 
 export type LibraryState =
@@ -25,14 +28,15 @@ export type LibraryState =
   | { readonly status: "ready"; readonly library: Library };
 
 async function read(storage: Storage): Promise<Library> {
-  const [projects, folders, recent, trashCount, latestLabels] = await Promise.all([
+  const [projects, folders, recent, trashCount, issues] = await Promise.all([
     storage.projects.list(),
     storage.folders.listAll(),
     storage.boards.listRecent(),
     storage.trash.count(),
-    storage.revisions.latestLabels(),
+    storage.revisions.latestIssues(),
   ]);
-  return { storage, projects, folders, boards: recent, recent, trashCount, latestLabels };
+  const latestLabels = new Map([...issues].map(([boardId, issue]) => [boardId, issue.label]));
+  return { storage, projects, folders, boards: recent, recent, trashCount, latestLabels, issues };
 }
 
 export interface UseLibrary {
@@ -44,6 +48,8 @@ export interface UseLibrary {
   readonly toggleCollapsed: (id: string) => void;
   /** Folds exactly these projects and folders shut, and remembers it. */
   readonly setCollapsed: (next: ReadonlySet<string>) => void;
+  /** How Home was last set to show its boards on this device, read before the first listing. */
+  readonly homeView: SettingsMap["homeView"] | undefined;
 }
 
 /**
@@ -54,6 +60,7 @@ export interface UseLibrary {
 export function useLibrary(onFirstBoard: (boardId: string) => void): UseLibrary {
   const [state, setState] = useState<LibraryState>({ status: "loading" });
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [homeView, setHomeView] = useState<SettingsMap["homeView"]>();
   /** Counts reads, so a slow one cannot overwrite the result of a later one. */
   const latest = useRef(0);
   const firstBoard = useRef(onFirstBoard);
@@ -83,9 +90,13 @@ export function useLibrary(onFirstBoard: (boardId: string) => void): UseLibrary 
         firstBoard.current(first.id);
         return;
       }
-      const folded = await storage.settings.get("collapsedTreeNodes");
+      const [folded, view] = await Promise.all([
+        storage.settings.get("collapsedTreeNodes"),
+        storage.settings.get("homeView"),
+      ]);
       if (cancelled) return;
       if (folded) setCollapsed(new Set(folded));
+      setHomeView(view);
       await reload();
       startup.markSettled();
     })().catch((error: unknown) => {
@@ -149,5 +160,5 @@ export function useLibrary(onFirstBoard: (boardId: string) => void): UseLibrary 
     [remember],
   );
 
-  return { state, reload, collapsed, toggleCollapsed, setCollapsed: setFolded };
+  return { state, reload, collapsed, toggleCollapsed, setCollapsed: setFolded, homeView };
 }

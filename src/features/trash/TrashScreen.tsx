@@ -8,6 +8,9 @@ import type { Storage } from "@/storage";
 import { openStorage, RestoreBlockedError } from "@/storage";
 import { isBoardBeingEdited } from "@/storage/boardInUse";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import type { IconName } from "@/ui/icons";
+import { Icon } from "@/ui/icons";
+import { EmptyState } from "@/ui/kit/EmptyState";
 import { showNotice } from "@/ui/noticeStore";
 import { StorageProblem } from "@/ui/StorageProblem";
 import { startup } from "@/ui/startupSignal";
@@ -31,6 +34,27 @@ function contents(entry: TrashRecord): string | null {
   const boards = entry.members.boardIds.length;
   const folders = entry.members.folderIds.length - (entry.kind === "folder" ? 1 : 0);
   return `with ${plural(boards, "board")} and ${plural(folders, "folder")}`;
+}
+
+const KIND_ICONS: Record<string, IconName> = {
+  project: "project",
+  folder: "folder",
+  board: "board",
+  draft: "draft",
+  revision: "revision",
+  libraryItem: "sheets",
+};
+
+/** How many names "Empty Trash" lists before it says how many more there are. */
+const NAMES_LISTED = 5;
+
+/** What "Empty Trash" removes, in words: the first few names, then how many more. */
+function whatGoes(entries: readonly TrashRecord[]): string {
+  const names = entries.slice(0, NAMES_LISTED).map((entry) => `“${entry.label}”`);
+  const more = entries.length - names.length;
+  if (more > 0) return `${names.join(", ")} and ${plural(more, "more item")}`;
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 /**
@@ -119,72 +143,90 @@ export function TrashScreen() {
   return (
     <main className="tb-trash" data-testid="trash">
       <header className="tb-trash__header">
-        <Link href="/" className="tb-button" data-testid="trash-home">
+        <Link href="/" className="tb-button tb-button--quiet" data-testid="trash-home">
+          <Icon name="home" />
           Back to boards
         </Link>
-        <h1>Trash</h1>
-        <button
-          type="button"
-          className="tb-button tb-button--danger"
-          data-testid="empty-trash"
-          disabled={busy || removable.length === 0}
-          onClick={() => setConfirming(true)}
-        >
-          Empty Trash
-        </button>
       </header>
-      <p className="tb-trash__note">
-        Deleted items stay here for {TRASH_RETENTION_DAYS} days and can be restored. After that they
-        are removed for good.
-      </p>
-
-      {entries.length === 0 ? (
-        <p className="tb-trash__empty" data-testid="trash-empty">
-          The Trash is empty.
+      <div className="tb-trash__content">
+        <div className="tb-trash__title">
+          <h1>
+            <Icon name="trash" size={24} />
+            Trash
+          </h1>
+          <button
+            type="button"
+            className="tb-button tb-button--danger"
+            data-testid="empty-trash"
+            disabled={busy || removable.length === 0}
+            onClick={() => setConfirming(true)}
+          >
+            Empty Trash
+          </button>
+        </div>
+        <p className="tb-trash__note">
+          Deleted items stay here for {TRASH_RETENTION_DAYS} days and can be restored. After that
+          they are removed for good.
         </p>
-      ) : (
-        <ul className="tb-trash__list" data-testid="trash-list">
-          {entries.map((entry) => {
-            const left = daysLeft(entry, now);
-            const inside = contents(entry);
-            return (
-              <li
-                key={entry.id}
-                className="tb-trash__entry"
-                data-testid="trash-entry"
-                data-kind={entry.kind}
-                data-label={entry.label}
-              >
-                <div className="tb-trash__text">
-                  <span className="tb-trash__label">{entry.label}</span>
-                  <span className="tb-trash__meta">
-                    {kindName(entry.kind)}
-                    {inside ? ` ${inside}` : ""} · from {entry.origin.path} · deleted{" "}
-                    {formatDate(entry.trashedAt)} ·{" "}
-                    {left === 0 ? "about to be removed" : `${plural(left, "day")} left`}
+
+        {entries.length === 0 ? (
+          <EmptyState icon="trash" title="The Trash is empty" testId="trash-empty">
+            Boards, folders and projects you delete wait here for {TRASH_RETENTION_DAYS} days.
+          </EmptyState>
+        ) : (
+          <ul className="tb-trash__list" data-testid="trash-list">
+            {entries.map((entry) => {
+              const left = daysLeft(entry, now);
+              const inside = contents(entry);
+              return (
+                <li
+                  key={entry.id}
+                  className="tb-trash__entry"
+                  data-testid="trash-entry"
+                  data-kind={entry.kind}
+                  data-label={entry.label}
+                >
+                  <span className="tb-trash__kind" aria-hidden="true">
+                    <Icon name={KIND_ICONS[entry.kind] ?? "warning"} />
                   </span>
-                </div>
-                {isUnderstoodKind(entry.kind) ? (
-                  <button
-                    type="button"
-                    className="tb-button"
-                    data-testid="trash-restore"
-                    disabled={busy}
-                    aria-label={`Restore ${entry.label}`}
-                    onClick={() => void restore(entry)}
+                  <div className="tb-trash__text">
+                    <span className="tb-trash__label">{entry.label}</span>
+                    <span className="tb-trash__meta">
+                      {kindName(entry.kind)}
+                      {inside ? ` ${inside}` : ""} · from {entry.origin.path} · deleted{" "}
+                      {formatDate(entry.trashedAt)}
+                    </span>
+                  </div>
+                  <span
+                    className="tb-trash__left"
+                    data-testid="trash-days-left"
+                    data-soon={left <= 3 || undefined}
                   >
-                    Restore
-                  </button>
-                ) : (
-                  <span className="tb-trash__meta" data-testid="trash-unknown">
-                    Needs a newer version to restore
+                    {left === 0 ? "About to be removed" : `${plural(left, "day")} left`}
                   </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  {isUnderstoodKind(entry.kind) ? (
+                    <button
+                      type="button"
+                      className="tb-button"
+                      data-testid="trash-restore"
+                      disabled={busy}
+                      aria-label={`Restore ${entry.label}`}
+                      onClick={() => void restore(entry)}
+                    >
+                      <Icon name="restore" />
+                      Restore
+                    </button>
+                  ) : (
+                    <span className="tb-trash__meta" data-testid="trash-unknown">
+                      Needs a newer version to restore
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
       {confirming ? (
         <ConfirmDialog
@@ -195,10 +237,9 @@ export function TrashScreen() {
           onConfirm={() => void empty()}
           onCancel={() => setConfirming(false)}
         >
-          <p>
-            {plural(removable.length, "item")} and everything in{" "}
-            {removable.length === 1 ? "it" : "them"} will be removed for good. This cannot be
-            undone.
+          <p data-testid="empty-trash-text">
+            {whatGoes(removable)} will be removed for good, with everything in{" "}
+            {removable.length === 1 ? "it" : "them"}. This cannot be undone.
           </p>
         </ConfirmDialog>
       ) : null}

@@ -1,0 +1,7 @@
+/* What a search found, marked in titles, numbers and drawing text (SRCH-1, UI-18). */
+.tb-mark {
+  border-radius: var(--tb-radius-xs);
+  background: var(--tb-highlight);
+  color: inherit;
+  font-weight: var(--tb-weight-strong);
+}

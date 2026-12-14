@@ -45,6 +45,8 @@ import type { MenuGroup, MenuItem } from "@/ui/kit/Menu";
 import { Menu } from "@/ui/kit/Menu";
 import { Tooltip } from "@/ui/kit/Tooltip";
 import { showNotice, useNoticeStore } from "@/ui/noticeStore";
+import type { ExplorerCommand } from "./commands";
+import { EXPLORER_COMMAND_EVENT } from "./commands";
 import { MoveDialog } from "./MoveDialog";
 import type { ProjectSettings } from "./ProjectDialog";
 import { ProjectDialog } from "./ProjectDialog";
@@ -75,6 +77,11 @@ export interface ExplorerProps {
   readonly onExport: (item: ItemRef, name: string) => void;
   /** The board open in the editor, highlighted. */
   readonly currentBoardId?: string;
+  /**
+   * Called when the person picks one row by click, tap or the arrow keys (Home shows that
+   * project's or folder's boards, Phase 19). Not called for selections the Explorer makes itself.
+   */
+  readonly onPick?: (item: ItemRef) => void;
 }
 
 /** A row as drawn: a tree row, or the field of an item being created. */
@@ -155,6 +162,7 @@ export function Explorer({
   onOpenBoard,
   onExport,
   currentBoardId,
+  onPick,
 }: ExplorerProps) {
   const { storage } = data;
   const [sort, setSort] = useState<TreeSort>("name");
@@ -836,6 +844,44 @@ export function Explorer({
     setMenuKey(key);
   };
 
+  // ---- Commands from the screen around the Explorer (Home's cards and empty states) ----
+  const onCommand = useRef<(command: ExplorerCommand) => void>(undefined);
+  onCommand.current = (command) => {
+    if (command.type === "new") {
+      startNew(command.kind, command.place);
+      return;
+    }
+    if (command.type === "select") {
+      if (command.item === null) {
+        setSelection(NO_SELECTION);
+        return;
+      }
+      const key = itemKey(command.item);
+      if (!exists(key)) return;
+      setSelection(selectOnly(key));
+      setFocusKey(key);
+      const { item } = command;
+      if (item.kind === "folder") {
+        const folder = byId.folders.get(item.id);
+        if (folder) reveal(rowPlaceOfParent(folder));
+      }
+      return;
+    }
+    const key = itemKey(command.item);
+    if (!exists(key)) return;
+    if (!selection.keys.has(key)) setSelection(selectOnly(key));
+    menuAnchor.current = command.anchor;
+    setMenuKey(key);
+  };
+  useEffect(() => {
+    const listen = (event: Event) => {
+      const { detail } = event as CustomEvent<ExplorerCommand>;
+      if (detail) onCommand.current?.(detail);
+    };
+    window.addEventListener(EXPLORER_COMMAND_EVENT, listen);
+    return () => window.removeEventListener(EXPLORER_COMMAND_EVENT, listen);
+  }, []);
+
   // ---- Pointer and keyboard on rows ----
   const onRowClick = (event: MouseEvent, view: ViewRow) => {
     if (view.kind === "new" || !view.row) return;
@@ -859,6 +905,7 @@ export function Explorer({
       return;
     }
     setSelection(selectOnly(key));
+    onPick?.(parseItemKey(key));
     if (row.kind === "board") {
       event.preventDefault();
       onOpenBoard(row.board.id);
@@ -900,7 +947,10 @@ export function Explorer({
     switch (command.type) {
       case "focus":
         focusRow(command.key);
-        if (command.selection) setSelection(command.selection);
+        if (command.selection) {
+          setSelection(command.selection);
+          if (command.selection.keys.size === 1) onPick?.(parseItemKey(command.key));
+        }
         break;
       case "select":
         setSelection(command.selection);
@@ -1413,7 +1463,7 @@ export function Explorer({
       {menuKey !== null ? (
         <Menu
           anchor={menuAnchor}
-          label={`Actions for ${rows[rowIndex.get(menuKey) ?? -1]?.name ?? ""}`}
+          label={`Actions for ${nameOf(parseItemKey(menuKey))}`}
           groups={menuGroups(menuKey)}
           onClose={() => setMenuKey(null)}
           align="end"

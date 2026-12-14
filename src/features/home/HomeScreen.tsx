@@ -1,34 +1,40 @@
 import "./HomeScreen.css";
-import type { ChangeEvent } from "react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Link, useLocation } from "wouter";
+import type { ChangeEvent, CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useLocation } from "wouter";
+import type { CollectionPlace } from "@/core/collection";
+import { RECENT_PLACE } from "@/core/collection";
 import type { ItemRef } from "@/core/explorer/items";
 import { RECENT_BOARDS_SHOWN } from "@/core/limits";
-import { searchBoards } from "@/core/search";
-import { boardDisplayName, locationPath } from "@/core/tree";
+import { searchBoards, searchTerms } from "@/core/search";
+import type { ThemeChoice } from "@/core/theme";
 import { BackupHost, BackupStatus, startExport } from "@/features/backup";
-import { Explorer } from "@/features/explorer";
-import { SearchResults } from "@/features/search";
+import { Explorer, sendExplorerCommand } from "@/features/explorer";
 import { ThumbnailBackfill } from "@/features/thumbnails";
-import { openAbout } from "@/ui/appEvents";
-import { feedbackHref, openFeedback } from "@/ui/feedback";
-import { SearchIcon, TrashIcon } from "@/ui/icons";
-import { INSTALL_OFFER_EVENT, install, installOffer } from "@/ui/install";
+import { INSTALL_OFFER_EVENT, installOffer } from "@/ui/install";
 import { StorageProblem } from "@/ui/StorageProblem";
+import { Collection } from "./Collection";
+import { HomeHeader } from "./HomeHeader";
+import { NavPlaces, PaneSplitter, TrashLink, useDrawer } from "./HomeNav";
+import type { HomeViewState } from "./homeState";
+import { initialHomeView, keepHomeView, keepScroll, keptScrollFor } from "./homeState";
 import { openFilesAndShow } from "./openFiles";
 import { useLibrary } from "./useLibrary";
 
 export interface HomeScreenProps {
   /** Creates a blank board in Unfiled and opens it (HOME-2). */
   readonly onQuickSketch: () => void;
-}
-
-// Made on first use: building a date formatter takes the browser several milliseconds, which a
-// start that goes straight to the canvas should not pay (PERF-1).
-let dateFormat: Intl.DateTimeFormat | undefined;
-function formatDate(time: number): string {
-  dateFormat ??= new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
-  return dateFormat.format(time);
+  /** The theme chosen: light, dark or the system's (UI-18). */
+  readonly themeChoice: ThemeChoice;
+  readonly onChooseTheme: (choice: ThemeChoice) => void;
 }
 
 function subscribeToInstallOffer(onChange: () => void): () => void {
@@ -36,24 +42,26 @@ function subscribeToInstallOffer(onChange: () => void): () => void {
   return () => window.removeEventListener(INSTALL_OFFER_EVENT, onChange);
 }
 
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
-
 /**
- * The home screen (HOME-1): a prominent Quick sketch, the boards opened most recently, the
- * Explorer (REDESIGN.md §6), and one search box over everything. Projects, folders and boards
- * are created, renamed, moved and deleted in the Explorer; everything deleted goes to the Trash.
+ * The home screen (HOME-1, UI-18): a visual index for returning work. One header row with
+ * search, Open file and Quick sketch; on the left Recent, All boards, the Explorer (projects,
+ * folders, boards), the Trash and the backup status; on the right one collection of boards,
+ * as cards with pictures or as a drawing register.
  *
  * On the very first launch there is nothing to list, so the app goes straight to a blank canvas
  * instead (HOME-3).
  */
-export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
+export function HomeScreen({ onQuickSketch, themeChoice, onChooseTheme }: HomeScreenProps) {
   const [, navigate] = useLocation();
-  // Chrome and Edge offer to install the app; the offer is kept for this button (PRV-2).
+  // Chrome and Edge offer to install the app; the offer is kept for the menu (PRV-2).
   const canInstall = useSyncExternalStore(subscribeToInstallOffer, installOffer) !== null;
-  const { state, reload, collapsed, setCollapsed } = useLibrary((boardId) =>
+  const { state, reload, collapsed, setCollapsed, homeView } = useLibrary((boardId) =>
     navigate(`/b/${boardId}`, { replace: true }),
   );
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<HomeViewState | undefined>();
+  const drawer = useDrawer();
+  const main = useRef<HTMLDivElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -61,23 +69,58 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
   }, []);
 
   const library = state.status === "ready" ? state.library : undefined;
+  // The view is set up once the remembered one has been read, before the first listing shows.
+  const current = view ?? (library ? initialHomeView(homeView) : undefined);
 
+  const terms = useMemo(() => searchTerms(query), [query]);
   const hits = useMemo(
-    () => (library && query.trim() !== "" ? searchBoards(library.boards, query) : []),
-    [library, query],
+    () => (library && terms.length > 0 ? searchBoards(library.boards, query) : null),
+    [library, query, terms],
   );
 
-  if (state.status === "loading") {
+  const change = useCallback(
+    (next: HomeViewState) => {
+      setView(next);
+      keepHomeView(next, library?.storage);
+    },
+    [library],
+  );
+
+  // A project or folder that has gone (to the Trash, or in another window) leaves Recent shown.
+  const place = current?.place;
+  useEffect(() => {
+    if (!library || !current || !place) return;
+    const gone =
+      (place.kind === "project" && !library.projects.some((p) => p.id === place.id)) ||
+      (place.kind === "folder" && !library.folders.some((f) => f.id === place.id));
+    if (gone) change({ ...current, place: RECENT_PLACE });
+  }, [library, current, place, change]);
+
+  // Coming back from a board finds the main pane where it was left (UI-18).
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (restored.current || !library || !current || !main.current) return;
+    restored.current = true;
+    const top = keptScrollFor(current.place);
+    if (top !== undefined) main.current.scrollTop = top;
+  }, [library, current]);
+  useEffect(() => {
+    const pane = main.current;
+    if (!pane || !place) return;
+    const remember = () => keepScroll(place, pane.scrollTop);
+    pane.addEventListener("scroll", remember, { passive: true });
+    return () => pane.removeEventListener("scroll", remember);
+  }, [place]);
+
+  if (state.status === "loading" || (library && !current)) {
     // Nothing is drawn while storage is read: on a first launch the canvas replaces this at once.
     return <main className="tb-home" aria-busy="true" />;
   }
-  if (state.status === "failed" || !library) {
+  if (state.status === "failed" || !library || !current) {
     return <StorageProblem error={state.status === "failed" ? state.error : undefined} />;
   }
 
   const { storage } = library;
-  const placeName = (projectId: string, folderId: string | null) =>
-    locationPath(library.projects, library.folders, projectId, folderId);
 
   const exportItem = (item: ItemRef, name: string) => {
     if (item.kind === "board") startExport({ kind: "board", boardId: item.id }, name);
@@ -92,116 +135,57 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
     void openFilesAndShow(files, navigate).then(reload);
   };
 
-  const feedback = feedbackHref();
-  const searching = query.trim() !== "";
+  const showPlace = (next: CollectionPlace) => {
+    setQuery("");
+    change({ ...current, place: next, filter: "all" });
+    if (main.current) main.current.scrollTop = 0;
+  };
 
   return (
-    <main className="tb-home" data-testid="home">
-      <header className="tb-home__header">
-        <h1>Triya Board</h1>
-        <div className="tb-home__actions">
-          <BackupStatus />
-          <Link href="/trash" className="tb-button tb-home__icon-button" data-testid="open-trash">
-            <TrashIcon />
-            Trash
-            {library.trashCount > 0 ? (
-              <span className="tb-home__count" data-testid="trash-count">
-                {library.trashCount}
-              </span>
-            ) : null}
-          </Link>
-          <button
-            type="button"
-            className="tb-button"
-            data-testid="open-file"
-            onClick={() => filePicker.current?.click()}
-          >
-            Open file…
-          </button>
-          <input
-            ref={filePicker}
-            type="file"
-            multiple
-            hidden
-            data-testid="open-file-input"
-            aria-label="Open an Excalidraw file"
-            onChange={pickFiles}
+    <main
+      className="tb-home"
+      data-testid="home"
+      data-drawer={drawer.open ? "open" : "closed"}
+      style={{ "--tb-home-pane": `${current.paneWidth}px` } as CSSProperties}
+    >
+      <HomeHeader
+        query={query}
+        onQuery={setQuery}
+        onOpenFile={() => filePicker.current?.click()}
+        onQuickSketch={onQuickSketch}
+        canInstall={canInstall}
+        themeChoice={themeChoice}
+        onChooseTheme={onChooseTheme}
+        drawerOpen={drawer.open}
+        onToggleDrawer={drawer.toggle}
+      />
+      <input
+        ref={filePicker}
+        type="file"
+        multiple
+        hidden
+        data-testid="open-file-input"
+        aria-label="Open an Excalidraw file"
+        onChange={pickFiles}
+      />
+
+      <div className="tb-home__body">
+        <nav
+          id="tb-home-nav"
+          className="tb-home__nav"
+          aria-label="Boards and projects"
+          data-testid="home-nav"
+        >
+          <NavPlaces
+            place={hits ? null : current.place}
+            recentCount={Math.min(RECENT_BOARDS_SHOWN, library.boards.length)}
+            allCount={library.boards.length}
+            onPlace={(next) => {
+              showPlace(next);
+              sendExplorerCommand({ type: "select", item: null });
+            }}
           />
-          <button
-            type="button"
-            className="tb-button tb-button--primary tb-home__quick"
-            data-testid="quick-sketch"
-            aria-keyshortcuts="Alt+N"
-            onClick={onQuickSketch}
-          >
-            Quick sketch
-            <kbd className="tb-home__shortcut">Alt+N</kbd>
-          </button>
-        </div>
-      </header>
-
-      <search className="tb-home__search">
-        <SearchIcon />
-        <input
-          type="search"
-          className="tb-home__search-input"
-          data-testid="search-input"
-          aria-label="Search boards"
-          placeholder="Search titles, numbers and text on boards"
-          autoComplete="off"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        {searching ? (
-          <button
-            type="button"
-            className="tb-button tb-button--quiet"
-            data-testid="search-clear"
-            onClick={() => setQuery("")}
-          >
-            Clear
-          </button>
-        ) : null}
-      </search>
-
-      {searching ? (
-        <section aria-labelledby="tb-home-results">
-          <h2 id="tb-home-results">{plural(hits.length, "board")} found</h2>
-          <SearchResults
-            query={query}
-            hits={hits}
-            placeOf={({ board }) => placeName(board.projectId, board.folderId)}
-          />
-        </section>
-      ) : (
-        <>
-          <section aria-labelledby="tb-home-recent">
-            <h2 id="tb-home-recent">Recent</h2>
-            {library.recent.length === 0 ? (
-              <p className="tb-home__empty">No boards yet. Start with a quick sketch.</p>
-            ) : (
-              <ul className="tb-home__boards" data-testid="board-list">
-                {library.recent.slice(0, RECENT_BOARDS_SHOWN).map((board) => (
-                  <li key={board.id}>
-                    <Link
-                      href={`/b/${board.id}`}
-                      className="tb-home__board"
-                      data-testid="board-link"
-                    >
-                      <span className="tb-home__board-title">{boardDisplayName(board)}</span>
-                      <span className="tb-home__board-meta">
-                        {placeName(board.projectId, board.folderId)} · Opened{" "}
-                        {formatDate(board.lastOpenedAt)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section aria-labelledby="tb-home-projects">
-            <h2 id="tb-home-projects">Projects</h2>
+          <div className="tb-home__tree">
             <Explorer
               data={library}
               collapsed={collapsed}
@@ -209,41 +193,35 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
               reload={reload}
               onOpenBoard={(boardId) => navigate(`/b/${boardId}`)}
               onExport={exportItem}
+              onPick={(item) => {
+                if (item.kind === "project" || item.kind === "folder") {
+                  showPlace({ kind: item.kind, id: item.id });
+                }
+              }}
             />
-          </section>
-        </>
-      )}
-
-      <footer className="tb-home__footer">
-        <button
-          type="button"
-          className="tb-button tb-button--quiet"
-          data-testid="home-about"
-          onClick={openAbout}
-        >
-          About Triya Board
-        </button>
-        {canInstall ? (
-          <button
-            type="button"
-            className="tb-button tb-button--quiet"
-            data-testid="home-install"
-            onClick={() => void install()}
-          >
-            Install app
-          </button>
-        ) : null}
-        {feedback === null ? null : (
-          <button
-            type="button"
-            className="tb-button tb-button--quiet"
-            data-testid="home-feedback"
-            onClick={() => openFeedback(feedback)}
-          >
-            Send feedback
-          </button>
-        )}
-      </footer>
+          </div>
+          <div className="tb-home__nav-foot">
+            <TrashLink count={library.trashCount} />
+            <BackupStatus />
+          </div>
+        </nav>
+        <PaneSplitter
+          width={current.paneWidth}
+          onResize={(paneWidth) => setView({ ...current, paneWidth })}
+          onResized={(paneWidth) => change({ ...current, paneWidth })}
+        />
+        <div ref={main} className="tb-home__main" data-testid="home-main">
+          <Collection
+            library={library}
+            state={current}
+            onState={change}
+            terms={terms}
+            hits={hits}
+            query={query}
+            onQuickSketch={onQuickSketch}
+          />
+        </div>
+      </div>
 
       <BackupHost storage={storage} refreshKey={library} />
       <ThumbnailBackfill storage={storage} />

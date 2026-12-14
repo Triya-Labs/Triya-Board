@@ -1,4 +1,5 @@
 import type { BackupRecord, BackupStatus } from "@/core/backup";
+import type { LatestIssue } from "@/core/collection";
 import type { ImportedExport } from "@/core/dataFormat";
 import type { LibraryFileImage } from "@/core/library";
 import type {
@@ -278,6 +279,8 @@ export interface RevisionsRepository {
   listByBoard(boardId: string): Promise<RevisionRecord[]>;
   /** The label of every board's latest revision that is not in the Trash, by board id. */
   latestLabels(): Promise<ReadonlyMap<string, string>>;
+  /** The label and date of every board's latest revision that is not in the Trash (UI-18). */
+  latestIssues(): Promise<ReadonlyMap<string, LatestIssue>>;
   /** A revision that is not in the Trash. */
   get(id: string): Promise<RevisionRecord | undefined>;
   /**
