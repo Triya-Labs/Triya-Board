@@ -20,6 +20,7 @@ import { BackupHost, BackupStatus, startExport } from "@/features/backup";
 import type { ProjectSettings } from "@/features/projects";
 import { MoveDialog, NameDialog, ProjectDialog, ProjectTree } from "@/features/projects";
 import { SearchResults } from "@/features/search";
+import { ThumbnailBackfill } from "@/features/thumbnails";
 import type { Place } from "@/storage";
 import type { SheetAction } from "@/ui/ActionSheet";
 import { ActionSheet } from "@/ui/ActionSheet";
@@ -453,6 +454,7 @@ export function HomeScreen({ onQuickSketch }: HomeScreenProps) {
       </footer>
 
       <BackupHost storage={storage} refreshKey={library} />
+      <ThumbnailBackfill storage={storage} />
 
       {open?.kind === "actions" ? (
         <ActionSheet
