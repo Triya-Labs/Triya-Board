@@ -35,6 +35,9 @@ from testing and deploying staging again (the app on staging is already that one
 reads a document by a path built at run time, not written out in a string, is not seen: name the
 file in a string.
 
+The browsers and the Ubuntu packages they need come from a cache (`.github/actions/browsers`,
+DECISIONS D-047): a slow Ubuntu mirror once made the install take half an hour.
+
 To run the end-to-end tests on a machine that has its own Chromium, set
 `PW_CHROMIUM_EXECUTABLE=/path/to/chromium`. WebKit comes from `npx playwright install webkit`.
 CI uses Playwright's own Chromium build: its headless shell for `e2e`, its full browser for

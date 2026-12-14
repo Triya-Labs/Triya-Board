@@ -1,0 +1,56 @@
+# Installs Playwright's Chromium and WebKit with the system packages they need, from a cache when
+# it can (DECISIONS D-047). Run it after `npm ci`.
+#
+# The slow part is not the browsers (about 10 seconds from Playwright's CDN) but the 220 MB of
+# Ubuntu packages WebKit needs: on a slow Ubuntu mirror that took 20 to 34 minutes and pushed jobs
+# past their time limit. So apt keeps the packages it downloads in a folder that is cached with
+# the browsers. On the next run apt still reads the package lists, finds the packages already
+# there (it checks each against the list's checksum) and downloads only what changed since.
+#
+# The cache key holds the runner image and the Playwright version, so a new image or a new
+# Playwright starts a new entry from the nearest older one.
+name: Browsers
+description: Install Playwright's Chromium and WebKit, with their system packages, from a cache.
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: |
+        version=$(node -p "require('playwright-core/package.json').version")
+        echo "playwright=$version" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+        echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/playwright-apt
+        key: playwright-${{ steps.key.outputs.playwright }}-${{ steps.key.outputs.image }}
+        restore-keys: |
+          playwright-${{ steps.key.outputs.playwright }}-${{ steps.key.outputs.os }}-
+          playwright-
+    - name: Keep apt's downloads in the cached folder
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.cache/playwright-apt/partial"
+        printf '%s\n' \
+          "Dir::Cache::Archives \"$HOME/.cache/playwright-apt/\";" \
+          'APT::Keep-Downloaded-Packages "true";' \
+          'Acquire::Retries "5";' \
+          'APT::Sandbox::User "root";' \
+          | sudo tee /etc/apt/apt.conf.d/99-playwright-cache > /dev/null
+    - name: Install the browsers and their system packages
+      shell: bash
+      run: npx playwright install --with-deps chromium webkit
+    - name: Leave the cached folder readable for saving
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: |
+        dir="$HOME/.cache/playwright-apt"
+        # Packages the mirror no longer offers are dropped, so the folder does not grow forever.
+        sudo apt-get autoclean -qq || true
+        sudo rm -rf "$dir/partial" "$dir/lock"
+        sudo chown -R "$(id -u):$(id -g)" "$dir"
+        echo "Cached system packages: $(find "$dir" -name '*.deb' | wc -l) files, $(du -sh "$dir" | cut -f1)"

@@ -122,7 +122,9 @@ jobs:
       needs.changes.outputs.e2e != 'false' &&
       github.event_name == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # check, e2e and the PDF fidelity suite take about 25 minutes; the rest is room for a slow
+    # mirror on a cache miss (D-047).
+    timeout-minutes: 75
     environment:
       name: staging
       url: https://triya-board-staging.openengtools.com
@@ -153,8 +155,9 @@ jobs:
       # `main` is tested again as merged, and the build these tests ran against is the build
       # that ships (DECISIONS D-003). `npm run e2e` builds dist/ and tests that exact output.
       - run: npm run check
+      # From a cache when it can: a slow Ubuntu mirror once made this take half an hour (D-047).
       - name: Install browsers
-        run: npx playwright install --with-deps chromium webkit
+        uses: ./.github/actions/browsers
       - run: npm run e2e
       # The PDF fidelity suite, against the same build (docs/TESTING.md, "PDF fidelity").
       - name: PDF fidelity suite
