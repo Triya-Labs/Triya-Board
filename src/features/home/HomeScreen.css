@@ -220,18 +220,20 @@
   white-space: nowrap;
 }
 
-.tb-home__tree .tb-explorer__name {
-  flex: 1 1 auto;
-  min-width: 6em;
+.tb-home__tree .tb-explorer__main {
+  overflow: hidden;
 }
 
+.tb-home__tree .tb-explorer__name {
+  flex: 1 1 auto;
+}
+
+/* The pane is narrow and the cards and register already show each
+   project's number prefix and each board's issue state: the tree keeps
+   room for names instead (D-082). */
+.tb-home__tree .tb-explorer__badge,
 .tb-home__tree .tb-explorer__main .tb-chip {
-  display: inline-block;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: none;
 }
 
 .tb-home__nav-foot {

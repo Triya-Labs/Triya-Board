@@ -195,14 +195,14 @@ test.describe("UI-18: one collection, as cards or as the drawing register", () =
     ]);
     // By the latest issue's date, newest first; never issued last.
     await press(page, page.getByTestId("column-issued"));
-    await expect(page.locator('th[aria-sort="descending"]')).toContainText("Latest issue");
+    await expect(page.locator('th[aria-sort="descending"]')).toContainText("Issue");
     const byIssue = await names(registerRows(page));
     expect(byIssue.slice(0, 2)).toEqual(["PS-002 Suction header", "PS-001 General arrangement"]);
     await expect(registerRows(page).first().getByTestId("register-issue")).toHaveText(
       "Rev A2 Dec 2026",
     );
     await expect(registerRows(page).nth(1).getByTestId("register-issue")).toHaveText(
-      "Rev A20 Nov 2026",
+      "Draft · since Rev A20 Nov 2026",
     );
 
     // Quick filters.

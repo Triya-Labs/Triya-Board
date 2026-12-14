@@ -1454,7 +1454,9 @@ Phase 19. The rules are pure, in `src/core/collection.ts`; the screen is `src/fe
   folded state before the first listing. A search is not kept: Home comes back to its place.
 - **Dates** are short in cards ("Today", "Yesterday", "11 Dec", "11 Dec 2025"), with the full
   moment in the `title` and in visually hidden text for screen readers. Formatters are made on
-  first use (D-025). The register shows the latest issue's label and date; storage gained
+  first use (D-025). The register's Issue column shows the card's chip ("Rev A", or "Draft · since
+  Rev A") with that issue's date, or "Never issued": one column, so the register fits beside the
+  tree on an iPad in landscape without scrolling sideways. Storage gained
   `revisions.latestIssues()` (label and date per board, one pass over the small rows) and Home
   derives `latestLabels` from it.
 - **Sparse states.** One board in the whole app shows its card and "Continue drawing"; an empty
@@ -1482,7 +1484,9 @@ PR:
   keys, Home and End); remembered in `settings.homeView`. The pane holds Recent, All boards, the
   Explorer (scrolling on its own) and, pinned at the bottom, the Trash with its count and the
   backup status, which keeps one line in every state (the Phase 9 wrap). The Explorer's project
-  "New board" shows its icon only there; names win over badges and chips.
+  "New board" shows its icon only there, and the tree leaves out project prefix badges and board
+  issue chips: the cards and the register show both, and in 272 px they left names cut to a
+  few letters.
 - **By touch** the pane is 320 px and has no splitter: a handle a finger can hit would take more
   room than it gives, and the Explorer's 44 px toolbar needs that width to stay one row.
 - **Below 960 px** (an upright iPad, `HOME_DRAWER_BELOW_PX`) the pane is a drawer opened from the

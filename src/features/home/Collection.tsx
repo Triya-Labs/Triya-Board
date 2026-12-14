@@ -292,8 +292,7 @@ export function Collection({
     { key: "number", name: "Number" },
     { key: "title", name: "Title" },
     { key: "place", name: "Project" },
-    { key: "issued", name: "Latest issue" },
-    { key: null, name: "State" },
+    { key: "issued", name: "Issue" },
     {
       key: sort.key === "changed" ? "changed" : "opened",
       name: sort.key === "changed" ? "Last changed" : "Last opened",
@@ -551,21 +550,14 @@ function RegisterRow({
       <td className="tb-register__place" data-testid="register-place">
         {place}
       </td>
-      <td className="tb-register__issue" data-testid="register-issue">
-        {issue ? (
-          <>
-            <span className="tb-register__rev">Rev {issue.label}</span>
+      <td className="tb-register__issue" data-testid="register-issue" data-state={state}>
+        {issue && state !== "never" ? (
+          <span className="tb-register__issue-line">
+            <IssueChip board={board} issue={issue} testId="register-chip" />
             <span className="tb-register__muted">{issueDateText(issue)}</span>
-          </>
+          </span>
         ) : (
-          <span className="tb-register__muted">—</span>
-        )}
-      </td>
-      <td className="tb-register__state" data-testid="register-state" data-state={state}>
-        {state === "never" ? (
           <span className="tb-register__muted">Never issued</span>
-        ) : (
-          <IssueChip board={board} issue={issue} testId="register-chip" />
         )}
       </td>
       <td className="tb-register__opened">

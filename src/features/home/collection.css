@@ -359,16 +359,20 @@
 .tb-register__place,
 .tb-register__opened {
   color: var(--tb-text-muted);
+}
+
+.tb-register__opened {
   white-space: nowrap;
 }
 
-.tb-register__issue {
+/* The issue state and the date it dates from, side by side while there is
+   room, the date under the chip when the pane is narrow. */
+.tb-register__issue-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--tb-space-2);
   white-space: nowrap;
-}
-
-.tb-register__rev {
-  margin-right: var(--tb-space-2);
-  font-weight: var(--tb-weight-strong);
 }
 
 .tb-register__muted {
