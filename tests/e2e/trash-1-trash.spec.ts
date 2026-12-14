@@ -26,6 +26,7 @@ import {
   treeOutline,
   treeRow,
 } from "./home.ts";
+import { minTarget } from "./touchAudit.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -241,6 +242,8 @@ test.describe("TRASH-1: deleting moves things to the Trash, from where they can 
   test("the Trash screen works by touch: its controls are comfortable targets", async ({
     page,
   }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await startAtHome(page);
     await createBoard(page, "project", "Unfiled", { title: "Scrap" });
     await leaveBoard(page);
@@ -248,8 +251,8 @@ test.describe("TRASH-1: deleting moves things to the Trash, from where they can 
     await openTrash(page);
     for (const id of ["trash-home", "empty-trash", "trash-restore"]) {
       const box = await page.getByTestId(id).first().boundingBox();
-      expect(box?.height, id).toBeGreaterThanOrEqual(44);
-      expect(box?.width, id).toBeGreaterThanOrEqual(44);
+      expect(box?.height, id).toBeGreaterThanOrEqual(target);
+      expect(box?.width, id).toBeGreaterThanOrEqual(target);
     }
   });
 });

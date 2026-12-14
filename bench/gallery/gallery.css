@@ -1,0 +1,133 @@
+/* Layout of the component gallery only (bench/gallery). Every look value is a token. */
+.gallery {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--tb-space-5);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+.gallery__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tb-space-4);
+  margin-bottom: var(--tb-space-4);
+}
+
+.gallery h1 {
+  margin: 0;
+  font-size: var(--tb-text-xl);
+  line-height: var(--tb-leading-xl);
+}
+
+.gallery__section {
+  padding: var(--tb-space-4) 0;
+  border-top: 1px solid var(--tb-border);
+}
+
+.gallery__section h2 {
+  margin: 0 0 var(--tb-space-3);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
+}
+
+.gallery__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--tb-space-4);
+}
+
+.gallery__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-2);
+}
+
+.gallery__doc {
+  padding: 0 var(--tb-space-2);
+}
+
+.gallery__dock {
+  width: 340px;
+  border-radius: var(--tb-radius-md);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+}
+
+.gallery__panel {
+  min-height: 160px;
+  padding: var(--tb-space-4);
+}
+
+.gallery__popover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tb-space-2);
+  width: 260px;
+}
+
+.gallery__popover p {
+  margin: 0;
+}
+
+.gallery__muted {
+  color: var(--tb-text-muted);
+}
+
+.gallery__type-xl {
+  font-size: var(--tb-text-xl);
+  font-weight: var(--tb-weight-bold);
+  line-height: var(--tb-leading-xl);
+}
+
+.gallery__type-lg {
+  font-size: var(--tb-text-lg);
+  font-weight: var(--tb-weight-bold);
+  line-height: var(--tb-leading-lg);
+}
+
+.gallery__type-sm {
+  font-size: var(--tb-text-sm);
+}
+
+.gallery__type-xs {
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+}
+
+.gallery__swatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tb-space-1);
+  width: 112px;
+}
+
+.gallery__swatch-color {
+  height: 40px;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-sm);
+}
+
+.gallery__swatch code {
+  font-size: var(--tb-text-xs);
+}
+
+.gallery__icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: var(--tb-space-2);
+  width: 100%;
+}
+
+.gallery__icon {
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-2);
+  font-size: var(--tb-text-xs);
+}

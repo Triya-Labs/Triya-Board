@@ -18,11 +18,14 @@ import {
   storedRows,
   treeRow,
 } from "./home.ts";
+import { minTarget } from "./touchAudit.ts";
 
 async function expectTouchTarget(page: Page, testId: string): Promise<void> {
+  // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+  const target = await minTarget(page);
   const box = await page.getByTestId(testId).first().boundingBox();
-  expect(box?.height, `${testId} height`).toBeGreaterThanOrEqual(44);
-  expect(box?.width, `${testId} width`).toBeGreaterThanOrEqual(44);
+  expect(box?.height, `${testId} height`).toBeGreaterThanOrEqual(target);
+  expect(box?.width, `${testId} width`).toBeGreaterThanOrEqual(target);
 }
 
 test.describe("HOME-1: the home shows recent boards, the project tree and Quick sketch", () => {

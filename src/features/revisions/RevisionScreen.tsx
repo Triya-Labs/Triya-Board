@@ -7,6 +7,7 @@ import type { CanvasMenuItem, InitialScene } from "@/excalidraw";
 import { BoardCanvas } from "@/excalidraw";
 import type { Storage } from "@/storage";
 import { openStorage } from "@/storage";
+import { Skeleton } from "@/ui/kit/Skeleton";
 import { showNotice } from "@/ui/noticeStore";
 import { StorageProblem } from "@/ui/StorageProblem";
 import { startup } from "@/ui/startupSignal";
@@ -160,7 +161,7 @@ export function RevisionScreen({ boardId, revisionId }: RevisionScreenProps) {
         name={name}
         menuItems={menuItems}
         onReady={() => setShown(true)}
-        loadingFallback={<div className="tb-editor__message">Loading canvas…</div>}
+        loadingFallback={<Skeleton />}
         errorFallback={
           <div className="tb-editor__message" role="alert">
             <p>The canvas could not be loaded. Check your connection, then reload.</p>

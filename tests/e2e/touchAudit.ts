@@ -1,7 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
+import { MIN_POINTER_TARGET_PX, MIN_TOUCH_TARGET_PX } from "../../src/core/limits.ts";
 
 /** The smallest target a finger can hit reliably, in CSS pixels (ARCHITECTURE §11). */
-export const MIN_TARGET_PX = 44;
+export const MIN_TARGET_PX = MIN_TOUCH_TARGET_PX;
+
+/**
+ * The smallest target for the page's main pointer (UI-3, DECISIONS D-050): 44 px where it is a
+ * finger or a pencil (`webkit-ipad`), 36 px with a mouse (`chromium`), like Excalidraw's own
+ * buttons.
+ */
+export async function minTarget(page: Page): Promise<number> {
+  const coarse = await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches);
+  return coarse ? MIN_TOUCH_TARGET_PX : MIN_POINTER_TARGET_PX;
+}
 
 /**
  * Every control inside `root` that is on screen and smaller than 44 × 44 CSS pixels, described
@@ -9,7 +20,7 @@ export const MIN_TARGET_PX = 44;
  * what a finger presses; a control inside a larger target that is itself a control counts by
  * that.
  */
-export async function smallTargets(root: Locator): Promise<string[]> {
+export async function smallTargets(root: Locator, min = MIN_TARGET_PX): Promise<string[]> {
   return root.evaluateAll((roots, min) => {
     const selector = [
       "button",
@@ -53,7 +64,7 @@ export async function smallTargets(root: Locator): Promise<string[]> {
       }
     }
     return found;
-  }, MIN_TARGET_PX);
+  }, min);
 }
 
 /**

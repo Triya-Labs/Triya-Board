@@ -28,7 +28,7 @@
 }
 
 .tb-search__hit:focus-visible {
-  outline: 3px solid var(--tb-accent);
+  outline: var(--tb-focus-width) solid var(--tb-focus);
   outline-offset: 2px;
 }
 

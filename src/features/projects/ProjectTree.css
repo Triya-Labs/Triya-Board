@@ -61,7 +61,7 @@
 
 .tb-tree__main:focus-visible,
 .tb-tree__actions:focus-visible {
-  outline: 3px solid var(--tb-accent);
+  outline: var(--tb-focus-width) solid var(--tb-focus);
   outline-offset: -3px;
 }
 
@@ -126,7 +126,7 @@
   flex: none;
   padding: 1px 8px;
   border: 1px solid var(--tb-border);
-  border-radius: 999px;
+  border-radius: var(--tb-radius-round);
   color: var(--tb-text-muted);
   font-size: 0.75rem;
 }

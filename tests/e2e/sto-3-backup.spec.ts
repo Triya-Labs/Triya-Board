@@ -4,6 +4,7 @@ import { andWaitForSave, drawShape, openEditor, waitForCanvas } from "./canvas.t
 import { expect, press, test } from "./fixtures.ts";
 import { leaveBoard } from "./home.ts";
 import { downloadFrom } from "./revisions.ts";
+import { minTarget } from "./touchAudit.ts";
 
 /**
  * STO-3: the backup status is always on screen, on the home screen and in the editor. A full
@@ -21,6 +22,8 @@ test.describe("STO-3: backup status", () => {
   test("moves from never, to changes after an edit, to backed up after a full export, and back", async ({
     page,
   }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     await expectBackupState(page, "never");
     await expect(backupStatus(page)).toContainText("Never backed up");
@@ -28,8 +31,8 @@ test.describe("STO-3: backup status", () => {
     const box = await backupStatus(page).boundingBox();
     const width = page.viewportSize()?.width ?? 0;
     expect(box && box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(target);
+    expect(box?.height).toBeGreaterThanOrEqual(target);
 
     await andWaitForSave(page, () =>
       drawShape(page, "rectangle", { x: 0.4, y: 0.4 }, { x: 0.5, y: 0.5 }),

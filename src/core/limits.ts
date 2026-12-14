@@ -12,6 +12,23 @@ export const PHONE_MAX_SHORT_SIDE_PX = 600;
 export const MIN_TOUCH_TARGET_PX = 44;
 
 /**
+ * Height of Triya Board's own controls where the main pointer is a mouse or a trackpad, like
+ * Excalidraw's own buttons, and of its text fields (UI-3, DECISIONS D-050). A finger or a pencil
+ * always gets MIN_TOUCH_TARGET_PX. Mirrored by --tb-control-h and --tb-field-h in
+ * src/ui/tokens.css.
+ */
+export const MIN_POINTER_TARGET_PX = 36;
+export const FIELD_HEIGHT_PX = 40;
+
+/** A press held this long without moving more than the slop counts as a long press. */
+export const LONG_PRESS_MS = 500;
+export const LONG_PRESS_SLOP_PX = 8;
+
+/** A tooltip shows after the mouse has rested this long, and after a long press stays this long. */
+export const TOOLTIP_DELAY_MS = 400;
+export const TOOLTIP_TOUCH_SHOW_MS = 1_500;
+
+/**
  * How much slower than plain Excalidraw the editor may be to become interactive, as a ratio
  * (PERF-1, ARCHITECTURE §12). 1.1 means "at most 10 % slower". Checked by tests/e2e/perf.spec.ts.
  */
@@ -82,8 +99,9 @@ export const SEARCH_SNIPPET_CHARS = 80;
 /** The largest `.excalidraw` file the app will try to open (EXP-5). */
 export const MAX_OPEN_FILE_BYTES = 200 * 1024 * 1024;
 
-/** How long a message that reports success stays up before it goes away by itself. */
-export const INFO_NOTICE_MS = 8_000;
+/** How long a toast that reports success stays up before it goes away by itself (UI-9). An error
+ * stays until it is closed. */
+export const INFO_NOTICE_MS = 6_000;
 
 /**
  * How far an element may reach over a sheet's edge, in scene units, and still count as inside

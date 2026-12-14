@@ -3,6 +3,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import { openEditor, openMainMenu } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { startAtHome } from "./home.ts";
+import { minTarget } from "./touchAudit.ts";
 
 /**
  * PRV-3 (feedback through the user's own email), the About panel, and the browser's offer to
@@ -114,6 +115,8 @@ test.describe("About Triya Board", () => {
   test("says which version this is, its licence, what happens to the data and what it does not promise", async ({
     page,
   }) => {
+    // 44 px by touch, 36 px with a mouse (UI-3, DECISIONS D-050).
+    const target = await minTarget(page);
     await openEditor(page);
     await openAboutFromMenu(page);
     const about = aboutDialog(page);
@@ -132,8 +135,8 @@ test.describe("About Triya Board", () => {
     // Every control is a comfortable touch target.
     for (const control of await about.locator("button, a").all()) {
       const box = await control.boundingBox();
-      expect(box?.height, (await control.textContent()) ?? "").toBeGreaterThanOrEqual(44);
-      expect(box?.width, (await control.textContent()) ?? "").toBeGreaterThanOrEqual(44);
+      expect(box?.height, (await control.textContent()) ?? "").toBeGreaterThanOrEqual(target);
+      expect(box?.width, (await control.textContent()) ?? "").toBeGreaterThanOrEqual(target);
     }
 
     await press(page, about.getByTestId("about-close"));

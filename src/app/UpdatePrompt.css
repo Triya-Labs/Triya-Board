@@ -12,7 +12,7 @@
   border: 1px solid var(--tb-border);
   border-radius: var(--tb-radius);
   background: var(--tb-surface);
-  box-shadow: var(--tb-shadow);
+  box-shadow: var(--tb-island-shadow);
   color: var(--tb-text);
 }
 

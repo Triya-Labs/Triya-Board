@@ -18,6 +18,7 @@ import { openAbout } from "@/ui/appEvents";
 import type { BoardDetails, BoardDetailsDialog } from "@/ui/BoardDetailsDialog";
 import { saveBeforeReload } from "@/ui/beforeReload";
 import { feedbackHref, openFeedback } from "@/ui/feedback";
+import { Skeleton } from "@/ui/kit/Skeleton";
 import { StorageProblem } from "@/ui/StorageProblem";
 import { startup } from "@/ui/startupSignal";
 import { useThemeStore } from "@/ui/themeStore";
@@ -539,7 +540,7 @@ function BoardEditor({
         canvasLayer={toolsView?.canvasLayer}
         libraryPanel={toolsView?.libraryPanel}
         onReady={handleReady}
-        loadingFallback={<div className="tb-editor__message">Loading canvas…</div>}
+        loadingFallback={<Skeleton />}
         errorFallback={
           <div className="tb-editor__message" role="alert">
             <p>The canvas could not be loaded. Check your connection, then reload.</p>

@@ -21,7 +21,7 @@
 }
 
 .tb-choice__option:focus-within {
-  outline: 3px solid var(--tb-accent);
+  outline: var(--tb-focus-width) solid var(--tb-focus);
   outline-offset: 2px;
 }
 
@@ -66,8 +66,8 @@
 }
 
 .tb-move__place[data-checked="true"] {
-  background: var(--tb-accent);
-  color: var(--tb-accent-text);
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
 }
 
 .tb-move__place[data-checked="true"] svg {
@@ -75,7 +75,7 @@
 }
 
 .tb-move__place:focus-within {
-  outline: 3px solid var(--tb-accent);
+  outline: var(--tb-focus-width) solid var(--tb-focus);
   outline-offset: -3px;
 }
 
