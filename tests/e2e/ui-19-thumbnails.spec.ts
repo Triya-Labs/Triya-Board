@@ -9,6 +9,7 @@ import {
   interactiveCanvas,
   openEditor,
   selectTool,
+  waitForCanvas,
 } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { deleteRow, gotoHome, leaveBoard, openTrash, startAtHome, storedRows } from "./home.ts";
@@ -153,7 +154,9 @@ test.describe("UI-19: board thumbnails", () => {
 
     // Nor does opening the board again and saving the same drawing.
     await page.reload();
-    await expect(page.getByTestId("save-status")).toBeVisible();
+    // The board must be open and saving before the scroll: since Phase 14 the save status is on
+    // the first frame, before the canvas, so it no longer says that.
+    await waitForCanvas(page);
     await scrollAndWaitForSave(page, id, -120);
     await expect
       .poll(async () => (await jobs(page)).map((job) => job.outcome), { timeout: 15_000 })
