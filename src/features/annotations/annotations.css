@@ -1,16 +1,18 @@
 /*
- * The annotation tool strip (ANN-1, ANN-2): a column of Triya Board's own tools on the right
- * edge of the canvas, under the library button. The sheet and revision panels open over it.
+ * The annotation rail (ANN-1, UI-7): Triya Board's four tools in a column on the right edge of
+ * the canvas, under the sidebar button and 12 px left of the dock (REDESIGN.md §5.3). It has
+ * Excalidraw's island look, and the selected tool is a pale lavender tile with an indigo icon,
+ * like Excalidraw's own.
  */
 .tb-annotations {
   position: absolute;
-  top: 72px;
-  right: 12px;
-  z-index: 9;
+  top: calc(var(--tb-safe-top) + 72px);
+  right: calc(var(--tb-dock-w) + var(--tb-space-3));
+  z-index: var(--tb-z-rail);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 4px;
+  gap: var(--tb-space-1);
+  padding: var(--tb-space-1);
   border-radius: var(--tb-radius-sm);
   background: var(--tb-island-bg);
   box-shadow: var(--tb-island-shadow);
@@ -18,10 +20,9 @@
   font-family: var(--tb-font);
 }
 
-.tb-annotations__rule {
-  height: 1px;
-  margin: 2px 4px;
-  background: var(--tb-border);
+.tb-annotations__slot {
+  position: relative;
+  display: flex;
 }
 
 .tb-annotations button {
@@ -39,14 +40,74 @@
   touch-action: manipulation;
 }
 
+.tb-annotations button:hover {
+  background: var(--tb-surface-hover);
+}
+
+.tb-annotations button:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
 .tb-annotations button[aria-pressed="true"] {
   background: var(--tb-selected-bg);
   color: var(--tb-selected-fg);
 }
 
-.tb-annotations button:disabled {
-  opacity: 0.4;
+/* "Renumber balloons", beside the rail at the balloon tool's height while it is wanted. */
+.tb-annotations .tb-annotations__renumber {
+  position: absolute;
+  top: 0;
+  right: calc(100% + var(--tb-space-3));
+  display: flex;
+  gap: var(--tb-space-2);
+  width: max-content;
+  min-height: var(--tb-target);
+  padding: var(--tb-space-1) var(--tb-space-3) var(--tb-space-1) var(--tb-space-2);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+  text-align: left;
+}
+
+.tb-annotations .tb-annotations__renumber:disabled {
   cursor: default;
+  color: var(--tb-text-muted);
+}
+
+.tb-annotations__count {
+  display: block;
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+}
+
+/* What to do while a tool is active: centred above the bottom row, where toasts go too. */
+.tb-annotation-instruction {
+  position: absolute;
+  bottom: calc(var(--tb-safe-bottom) + var(--tb-bar-h) + var(--tb-space-2));
+  left: 50%;
+  z-index: var(--tb-z-rail);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(640px, calc(100% - 2 * var(--tb-space-3)));
+  padding: var(--tb-space-2) var(--tb-space-3);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-island-bg);
+  box-shadow: var(--tb-island-shadow);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Toasts move up above the instruction while it is there. */
+body:has(.tb-annotation-instruction) .tb-toasts {
+  bottom: calc(var(--tb-safe-bottom) + var(--tb-bar-h) + 64px);
 }
 
 /* The preview of an annotation being drawn: over the canvas, never in the way of the pointer. */

@@ -20,6 +20,7 @@ import {
   leaderElements,
   nextBalloonNumber,
   renumberBalloons,
+  renumberCount,
   revisionCloudElement,
   revisionCloudShape,
   sheetAround,
@@ -368,7 +369,17 @@ describe("balloon numbering", () => {
     );
     // Nothing to do: the very same array.
     expect(renumberBalloons(renumbered, fakeMeasure)).toBe(renumbered);
+    expect(renumberCount(renumbered)).toBe(0);
     expect(reconcile(renumbered, { measure: fakeMeasure }).changed).toBe(false);
+  });
+
+  it("counts the balloons Renumber would change, as the tool says next to it (UI-7)", () => {
+    expect(renumberCount([])).toBe(0);
+    expect(renumberCount(placed(3))).toBe(0);
+    // 1, 3, 4: two of them change.
+    expect(renumberCount(placed(1, without(placed(3), 2)))).toBe(2);
+    // 2, 3: both change.
+    expect(renumberCount(without(placed(3), 1))).toBe(2);
   });
 
   it("leaves a balloon whose text was typed over alone, and marks it as set by hand", () => {

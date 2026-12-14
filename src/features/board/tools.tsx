@@ -1,18 +1,33 @@
 /**
  * The board's tools: sheets, title strips, revisions and PDF export, backup, annotations, the
- * library and PDF page insert. None of it is needed to put a board on screen, so it is a
- * download of its own, asked for once the canvas has painted the drawing (PERF-1). This module
- * wires the tools to the open board and tells the editor what to show in its menu, its bottom
- * bar, over the canvas and in the sidebar.
+ * library and PDF page insert, and the parts of the editor's layout that use them (the PDF menu,
+ * the view group, the status popover, the first-use cue). None of it is needed to put a board on
+ * screen, so it is a download of its own, asked for once the canvas has painted the drawing
+ * (PERF-1). This module wires the tools to the open board and tells the editor what to show in
+ * its menu, its top right, its bottom row, over the canvas and in the sidebar.
  */
 import "./tools.css";
 import type { ReactNode, RefObject } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { BoardRecord } from "@/core/model";
+import { UNFILED_PROJECT_ID } from "@/core/model";
+import type { StyleMode } from "@/core/style";
+import type { Theme } from "@/core/theme";
 import type { CanvasApi, CanvasMenuItem } from "@/excalidraw";
-import type { RevisionsController } from "@/features/revisions";
+import type { AnnotationsController } from "@/features/annotations";
+import type { RevisionsController, RevisionsState } from "@/features/revisions";
 import type { SheetsController, StripStore } from "@/features/sheets";
 import type { BoardRole, Storage } from "@/storage";
+import { openAbout } from "@/ui/appEvents";
+import type { BoardDetails } from "@/ui/BoardDetailsDialog";
+import { feedbackHref, openFeedback } from "@/ui/feedback";
+import { InlineEdit } from "@/ui/kit/InlineEdit";
+import type { SaveStatus } from "./DocumentIsland";
+import { FirstUseCue } from "./FirstUseCue";
+import { PdfMenu } from "./PdfMenu";
+import { StatusPopover } from "./StatusPopover";
+import { TitleDialog } from "./TitleDialog";
+import { ViewGroup } from "./ViewGroup";
 
 type SheetsModule = typeof import("@/features/sheets");
 type RevisionsModule = typeof import("@/features/revisions");
@@ -24,14 +39,32 @@ type InsertModule = typeof import("@/pdf-insert");
 
 /** What the tools add to the editor's own screen. */
 export interface EditorToolsView {
-  /** Menu entries, shown after Quick sketch. */
+  /** Menu entries, each in its group (UI-8). */
   readonly menuItems: readonly CanvasMenuItem[];
-  readonly onAddSheet: (() => void) | undefined;
-  readonly onToggleSheets: (() => void) | undefined;
-  readonly onToggleRevisions: (() => void) | undefined;
-  readonly backupStatus: ReactNode;
+  /** The PDF menu, at the top right (UI-6). */
+  readonly topRight: ReactNode;
+  /** The view group, at the right of the bottom row (UI-6). */
+  readonly footer: ReactNode;
   readonly canvasLayer: ReactNode;
   readonly libraryPanel: ReactNode;
+  /** The label of the latest revision while the draft has changed since it (REV-9), or null. */
+  readonly draftSince: string | null;
+  /** The project's name for the island's breadcrumb, or null for Unfiled (UI-5). */
+  readonly project: string | null;
+  /** The field that edits the title in place, while `titleEdit` is "inline" (UI-5). */
+  readonly titleEditor: ReactNode;
+}
+
+/** How the title is being changed: in "Title and number…", or in place in the island. */
+export type TitleEdit = "dialog" | "inline" | null;
+
+/** The document island's status popover, open while `open` is set (UI-5). */
+export interface StatusView {
+  readonly open: boolean;
+  readonly anchor: RefObject<HTMLElement | null>;
+  readonly saveStatus: SaveStatus;
+  readonly onRetry: () => void;
+  readonly onClose: () => void;
 }
 
 export interface EditorToolsProps {
@@ -46,6 +79,18 @@ export interface EditorToolsProps {
   /** The hash of the draft as the editor last stored it. */
   readonly savedHash: string | undefined;
   readonly saveCount: number;
+  readonly styleMode: StyleMode;
+  readonly onStyle: (mode: StyleMode) => void;
+  readonly theme: Theme;
+  readonly onToggleTheme: () => void;
+  /** What the canvas menu's Board group does (UI-8). */
+  readonly onHome: () => void;
+  readonly onQuickSketch: () => void;
+  readonly onRenameInPlace: () => void;
+  readonly onTitleAndNumber: () => void;
+  readonly titleEdit: TitleEdit;
+  readonly onTitleEditDone: () => void;
+  readonly status: StatusView;
   readonly flush: () => Promise<void>;
   readonly onBoardChange: (board: BoardRecord) => void;
   /** The stored draft was replaced (REV-8): stop saving this canvas and load the new one. */
@@ -73,6 +118,9 @@ function useModule<T>(load: () => Promise<T>, what: string): T | undefined {
   return module;
 }
 
+const noSubscribe = (): (() => void) => () => undefined;
+const noRevisions = (): RevisionsState | undefined => undefined;
+
 export function EditorTools({
   boardId,
   canvas,
@@ -83,6 +131,17 @@ export function EditorTools({
   title,
   savedHash,
   saveCount,
+  styleMode,
+  onStyle,
+  theme,
+  onToggleTheme,
+  onHome,
+  onQuickSketch,
+  onRenameInPlace,
+  onTitleAndNumber,
+  titleEdit,
+  onTitleEditDone,
+  status,
   flush,
   onBoardChange,
   onDraftReplaced,
@@ -112,7 +171,98 @@ export function EditorTools({
   const [revisions, setRevisions] = useState<RevisionsController>();
   /** The PDF insert dialog, while it is open. */
   const [insertDialog, setInsertDialog] = useState<InsertModule>();
+  /** The annotation tools of this canvas (ANN-1, ANN-2). */
+  const [annotationTools, setAnnotationTools] = useState<AnnotationsController>();
+  /** Whether the first-use cue was dismissed on this device (UI-10); undefined until read. */
+  const [cueDismissed, setCueDismissed] = useState<boolean>();
   const number = board?.number ?? null;
+
+  useEffect(() => {
+    if (!annotations) return;
+    const controller = annotations.openAnnotations({
+      canvas,
+      // A window that only looks on draws nothing. Before the lock has answered, the canvas is
+      // editable, as everywhere else.
+      canWrite: () => role.current !== "viewer",
+      settings: storage?.settings,
+    });
+    setAnnotationTools(controller);
+    return () => {
+      controller.dispose();
+      setAnnotationTools(undefined);
+    };
+  }, [annotations, canvas, role, storage]);
+
+  useEffect(() => {
+    if (!storage) return;
+    let cancelled = false;
+    storage.settings.get("firstUseCueDismissed").then(
+      (value) => {
+        if (!cancelled) setCueDismissed(value === true);
+      },
+      (error: unknown) => {
+        console.error("The first-use cue setting could not be read", error);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [storage]);
+  const dismissCue = useCallback(() => {
+    setCueDismissed(true);
+    void storage?.settings.set("firstUseCueDismissed", true);
+  }, [storage]);
+
+  // The project's name, for the island's breadcrumb (UI-5).
+  const [project, setProject] = useState<string | null>(null);
+  const projectId = board?.projectId;
+  useEffect(() => {
+    if (!storage || !projectId || projectId === UNFILED_PROJECT_ID) {
+      setProject(null);
+      return;
+    }
+    let cancelled = false;
+    storage.projects.get(projectId).then(
+      (record) => {
+        if (!cancelled) setProject(record?.name ?? null);
+      },
+      (error: unknown) => console.error("The board's project could not be read", error),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [storage, projectId]);
+
+  // "Title and number…" and the title edited in place (DOC-1, UI-5).
+  const saveTitle = useCallback(
+    (details: Partial<BoardDetails>) => {
+      onTitleEditDone();
+      if (!storage || !board) return;
+      if (details.title === board.title && (details.number ?? board.number) === board.number) {
+        return;
+      }
+      storage.boards.update(boardId, details).then(onBoardChange, (error: unknown) => {
+        console.error("The board could not be renamed", error);
+      });
+    },
+    [storage, board, boardId, onBoardChange, onTitleEditDone],
+  );
+  const titleEditor =
+    titleEdit === "inline" && board ? (
+      <InlineEdit
+        value={board.title}
+        label="Board title"
+        testId="title-inline-edit"
+        onCommit={(name) => saveTitle({ title: name })}
+        onCancel={onTitleEditDone}
+      />
+    ) : null;
+
+  const openInsertPdf = useCallback(() => {
+    void import("@/pdf-insert").then(setInsertDialog, (error: unknown) =>
+      console.error("The PDF insert could not be loaded", error),
+    );
+  }, []);
 
   useEffect(() => {
     if (!sheetsModule) return;
@@ -200,54 +350,210 @@ export function EditorTools({
     revisions?.togglePanel();
   }, [sheets, revisions]);
 
+  // Whether the draft has changed since the latest revision (REV-9): the island says so.
+  const revisionsState = useSyncExternalStore(
+    revisions?.subscribe ?? noSubscribe,
+    revisions ? revisions.getState : noRevisions,
+  );
+  const latest = revisionsState?.revisions?.at(-1);
+  const draftHash = savedHash ?? board?.draftHash;
+  const issuedHash = board?.issuedHash;
+  const draftSince =
+    latest !== undefined &&
+    draftHash !== undefined &&
+    issuedHash != null &&
+    draftHash !== issuedHash
+      ? latest.label
+      : null;
+
+  const downloadDraft = useMemo(
+    () => (revisions ? () => void revisions.exportCurrent() : undefined),
+    [revisions],
+  );
+  const issue = useMemo(
+    () => (revisions ? () => void revisions.startIssue() : undefined),
+    [revisions],
+  );
+
+  // The canvas menu (UI-8). Excalidraw's own items join their groups (src/excalidraw).
   const menuItems = useMemo<CanvasMenuItem[]>(() => {
-    const items: CanvasMenuItem[] = [];
-    if (sheets) {
-      if (!readOnly) {
-        items.push(
-          { id: "add-sheet", label: "Add a sheet…", onSelect: sheets.startPlacing },
-          { id: "fit-sheet", label: "Fit a sheet around my content", onSelect: fitSheet },
-          {
-            id: "insert-pdf",
-            label: "Insert PDF pages…",
-            onSelect: () =>
-              void import("@/pdf-insert").then(setInsertDialog, (error: unknown) =>
-                console.error("The PDF insert could not be loaded", error),
-              ),
-          },
-        );
-      }
-      items.push({ id: "sheets", label: "Sheets", onSelect: toggleSheets });
+    const items: CanvasMenuItem[] = [
+      { id: "home", label: "Home", group: "board", icon: "home", onSelect: onHome },
+      {
+        id: "quick-sketch",
+        label: "Quick sketch",
+        group: "board",
+        icon: "new-board",
+        onSelect: onQuickSketch,
+      },
+    ];
+    if (!readOnly) {
+      items.push(
+        {
+          id: "rename-inline",
+          label: "Rename",
+          group: "board",
+          icon: "rename",
+          onSelect: onRenameInPlace,
+        },
+        {
+          id: "rename-board",
+          label: "Title and number…",
+          group: "board",
+          icon: "board",
+          onSelect: onTitleAndNumber,
+        },
+      );
     }
-    if (revisions) {
-      if (!readOnly) {
+    if (sheets && !readOnly) {
+      items.push(
+        {
+          id: "add-sheet",
+          label: "Add a sheet…",
+          group: "insert",
+          icon: "sheet",
+          onSelect: sheets.startPlacing,
+        },
+        {
+          id: "fit-sheet",
+          label: "Fit a sheet around my content",
+          group: "insert",
+          icon: "sheets",
+          onSelect: fitSheet,
+        },
+        {
+          id: "insert-pdf",
+          label: "Insert PDF pages…",
+          group: "insert",
+          icon: "insert-pdf",
+          onSelect: openInsertPdf,
+        },
+      );
+    }
+    if (revisions && downloadDraft) {
+      items.push({
+        id: "export-pdf",
+        label: "Download draft PDF",
+        group: "output",
+        icon: "download",
+        onSelect: downloadDraft,
+      });
+      if (!readOnly && issue) {
         items.push({
           id: "issue-revision",
           label: "Issue revision…",
-          onSelect: () => void revisions.startIssue(),
+          group: "output",
+          icon: "issue",
+          onSelect: issue,
         });
       }
-      items.push(
-        { id: "revisions", label: "Revisions", onSelect: toggleRevisions },
-        { id: "export-pdf", label: "Export PDF", onSelect: () => void revisions.exportCurrent() },
-      );
+    }
+    if (sheets) {
+      items.push({
+        id: "sheets",
+        label: "Sheets",
+        group: "output",
+        icon: "sheets",
+        onSelect: toggleSheets,
+      });
+    }
+    if (revisions) {
+      items.push({
+        id: "revisions",
+        label: "Revisions",
+        group: "output",
+        icon: "revision",
+        onSelect: toggleRevisions,
+      });
+    }
+    if (!readOnly) {
+      const handDrawn = styleMode === "hand-drawn";
+      items.push({
+        id: "toggle-style",
+        label: handDrawn ? "Clean style" : "Hand-drawn style",
+        group: "view",
+        icon: handDrawn ? "style-clean" : "style-hand-drawn",
+        onSelect: () => onStyle(handDrawn ? "clean" : "hand-drawn"),
+      });
+    }
+    items.push(
+      {
+        id: "toggle-theme",
+        label: theme === "dark" ? "Light mode" : "Dark mode",
+        group: "view",
+        icon: theme === "dark" ? "theme-light" : "theme-dark",
+        onSelect: onToggleTheme,
+      },
+      {
+        id: "about",
+        label: "About Triya Board",
+        group: "help",
+        icon: "about",
+        onSelect: openAbout,
+      },
+    );
+    const feedback = feedbackHref();
+    if (feedback !== null) {
+      items.push({
+        id: "feedback",
+        label: "Send feedback",
+        group: "help",
+        icon: "feedback",
+        onSelect: () => openFeedback(feedback),
+      });
     }
     return items;
-  }, [readOnly, sheets, fitSheet, revisions, toggleSheets, toggleRevisions]);
+  }, [
+    onHome,
+    onQuickSketch,
+    onRenameInPlace,
+    onTitleAndNumber,
+    styleMode,
+    onStyle,
+    theme,
+    onToggleTheme,
+    readOnly,
+    sheets,
+    fitSheet,
+    openInsertPdf,
+    revisions,
+    downloadDraft,
+    issue,
+    toggleSheets,
+    toggleRevisions,
+  ]);
 
   useEffect(() => {
     onView({
       menuItems,
-      onAddSheet: sheets?.startPlacing,
-      onToggleSheets: sheets && toggleSheets,
-      onToggleRevisions: revisions && toggleRevisions,
-      backupStatus: backupModule ? <backupModule.BackupStatus compact /> : undefined,
+      topRight: (
+        <PdfMenu
+          readOnly={readOnly}
+          onDownloadDraft={downloadDraft}
+          onIssue={issue}
+          onSheets={sheets && toggleSheets}
+          onRevisions={revisions && toggleRevisions}
+        />
+      ),
+      // The bottom row: the backup status on the left, always on screen (STO-3), and the view
+      // group on the right, before Excalidraw's help.
+      footer: (
+        <div className="tb-footer-row" data-testid="board-bar">
+          {backupModule ? <backupModule.BackupStatus compact /> : <span />}
+          <ViewGroup
+            styleMode={styleMode}
+            onStyle={onStyle}
+            readOnly={readOnly}
+            annotations={annotationTools}
+          />
+        </div>
+      ),
       canvasLayer:
         sheets && sheetsModule ? (
           <sheetsModule.SheetOverlay controller={sheets} canvas={canvas} />
         ) : undefined,
-      // On a tablet the open library covers the bottom bar, so the backup status, which is always
-      // on screen (STO-3), is repeated under the library.
+      // On a tablet the open library covers the status, so the backup status (STO-3) is
+      // repeated under the library.
       libraryPanel:
         library && storage ? (
           <div className="tb-library-with-status">
@@ -255,29 +561,70 @@ export function EditorTools({
             {backupModule ? <backupModule.BackupStatus testId="library-backup-status" /> : null}
           </div>
         ) : undefined,
+      draftSince,
+      project,
+      titleEditor,
     });
   }, [
+    project,
+    titleEditor,
     onView,
     menuItems,
+    readOnly,
+    downloadDraft,
+    issue,
     sheets,
     revisions,
     toggleSheets,
     toggleRevisions,
+    styleMode,
+    onStyle,
+    annotationTools,
     backupModule,
     sheetsModule,
     library,
     canvas,
     storage,
-    readOnly,
+    draftSince,
   ]);
 
   return (
     <>
-      {annotations ? (
+      {annotations && annotationTools ? (
         <annotations.AnnotationsUi
+          controller={annotationTools}
           canvas={canvas}
           readOnly={readOnly}
-          settings={storage?.settings}
+        />
+      ) : null}
+      {readOnly ? null : (
+        <FirstUseCue
+          canvas={canvas}
+          dismissed={cueDismissed}
+          onDismiss={dismissCue}
+          onAddSheet={sheets?.startPlacing}
+          onInsertPdf={sheets && storage ? openInsertPdf : undefined}
+        />
+      )}
+      {titleEdit === "dialog" && board && storage ? (
+        <TitleDialog
+          storage={storage}
+          board={board}
+          onSave={saveTitle}
+          onCancel={onTitleEditDone}
+        />
+      ) : null}
+      {status.open ? (
+        <StatusPopover
+          anchor={status.anchor}
+          readOnly={readOnly}
+          saveStatus={status.saveStatus}
+          draftSince={draftSince}
+          onRetry={status.onRetry}
+          onClose={status.onClose}
+          backup={
+            backupModule ? <backupModule.BackupStatus testId="popover-backup-status" /> : null
+          }
         />
       ) : null}
       {sheets && sheetsModule ? (

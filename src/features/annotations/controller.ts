@@ -6,10 +6,10 @@ import {
   balloonElements,
   dimensionElements,
   findBalloons,
-  isAutomatic,
   leaderElements,
   nextBalloonNumber,
   renumberBalloons,
+  renumberCount,
   revisionCloudElement,
   sheetAround,
 } from "@/smart/annotations";
@@ -51,6 +51,10 @@ export interface AnnotationsState {
   readonly aids: DrawingAids;
   /** Whether "Renumber balloons" would change anything. */
   readonly canRenumber: boolean;
+  /** How many balloons "Renumber balloons" would give a new number (UI-7). */
+  readonly renumberChanges: number;
+  /** Whether a balloon is selected: "Renumber balloons" is then offered beside the rail. */
+  readonly balloonSelected: boolean;
   /** Whether Excalidraw's sidebar is open, which the strip would be in the way of. */
   readonly sidebarOpen: boolean;
 }
@@ -150,6 +154,8 @@ export function createAnnotationsController(
     tool: kindOfTool(canvas.getActiveTool().type),
     aids: readAids(),
     canRenumber: false,
+    renumberChanges: 0,
+    balloonSelected: false,
     sidebarOpen: canvas.getAppState().openSidebar !== null,
   };
   const update = (changes: Partial<AnnotationsState>) => {
@@ -175,12 +181,16 @@ export function createAnnotationsController(
     balloonCheck = undefined;
     if (disposed) return;
     const elements = canvas.getElements();
-    const automatic = findBalloons(elements)
-      .filter(isAutomatic)
-      .map((balloon) => balloon.tag.n ?? 0)
-      .sort((a, b) => a - b);
-    const canRenumber = automatic.some((n, index) => n !== index + 1);
-    if (canRenumber !== state.canRenumber) update({ canRenumber });
+    const renumberChanges = renumberCount(elements);
+    const selected = canvas.getAppState().selectedElementIds;
+    const balloonSelected = findBalloons(elements).some(
+      (balloon) =>
+        selected[balloon.circle.id] === true ||
+        (balloon.label !== undefined && selected[balloon.label.id] === true),
+    );
+    if (renumberChanges !== state.renumberChanges || balloonSelected !== state.balloonSelected) {
+      update({ renumberChanges, canRenumber: renumberChanges > 0, balloonSelected });
+    }
   };
 
   // Runs on every change the canvas reports, also while the pointer moves: a few reads, and the

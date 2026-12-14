@@ -25,7 +25,13 @@ import type { StoredElement } from "@/core/model";
 import type { SceneElement } from "@/core/sheets";
 import { FONT_FAMILY_CLEAN } from "@/core/style";
 import type { SheetSvgRequest } from "@/pdf";
-import type { BoardCanvasProps, InitialScene } from "./BoardCanvas";
+import { Icon } from "@/ui/icons";
+import type {
+  BoardCanvasProps,
+  CanvasMenuGroup,
+  CanvasMenuItem,
+  InitialScene,
+} from "./BoardCanvas";
 import type { CanvasApi, CanvasTools, SheetPicture } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
 import { storedFileToCanvasFile } from "./files";
@@ -35,6 +41,7 @@ import type { PrintRuntime } from "./printTools";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
 import type { MeasuredText } from "./textMeasurer";
 import { createTextMeasurer } from "./textMeasurer";
+import { nameMenuButton } from "./topRow";
 import type { BinaryFiles } from "./types";
 
 /** Turns a stored draft into what Excalidraw's `initialData` expects. */
@@ -245,6 +252,73 @@ const LIBRARY_ICON = (
  */
 const generateIdForFile = (file: File) => sha256Hex(file);
 
+/** The groups of the canvas menu, in order. */
+const CANVAS_MENU_GROUPS: readonly CanvasMenuGroup[] = [
+  "board",
+  "insert",
+  "output",
+  "view",
+  "help",
+];
+
+const GROUP_TITLES: Readonly<Record<CanvasMenuGroup, string>> = {
+  board: "Board",
+  insert: "Insert",
+  output: "Output",
+  view: "View",
+  help: "Help",
+};
+
+/** Excalidraw's own menu items that stay (PRV-1, UI-8), in the group each belongs to. */
+function builtInItems(group: CanvasMenuGroup) {
+  switch (group) {
+    case "output":
+      return <MainMenu.DefaultItems.SaveAsImage />;
+    case "view":
+      return (
+        <>
+          <MainMenu.DefaultItems.SearchMenu />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
+        </>
+      );
+    case "help":
+      return <MainMenu.DefaultItems.Help />;
+    default:
+      // "Reset the canvas" is not offered: it wipes a draft outside the Trash (REDESIGN Q7).
+      return null;
+  }
+}
+
+/** One group of the canvas menu: a heading, Triya Board's items, then Excalidraw's own. */
+function CanvasMenuGroupItems({
+  group,
+  items,
+}: {
+  readonly group: CanvasMenuGroup;
+  readonly items: readonly CanvasMenuItem[];
+}) {
+  const own = items.filter((item) => item.group === group);
+  const builtIn = builtInItems(group);
+  if (own.length === 0 && builtIn === null) return null;
+  return (
+    <MainMenu.Group title={GROUP_TITLES[group]} className="triya-menu-group">
+      {own.map((item) => (
+        <MainMenu.Item
+          key={item.id}
+          className="triya-menu-item"
+          data-testid={`menu-${item.id}`}
+          icon={<Icon name={item.icon} />}
+          shortcut={item.shortcut}
+          onSelect={item.onSelect}
+        >
+          {item.label}
+        </MainMenu.Item>
+      ))}
+      {builtIn}
+    </MainMenu.Group>
+  );
+}
+
 /**
  * The configured Excalidraw editor. This module, and only this module, pulls in the Excalidraw
  * runtime; it is loaded lazily through `BoardCanvas`.
@@ -255,6 +329,7 @@ export default function ExcalidrawCanvas({
   readOnly = false,
   name,
   menuItems,
+  topRight,
   footer,
   canvasLayer,
   libraryPanel,
@@ -273,6 +348,9 @@ export default function ExcalidrawCanvas({
     () => createLibraryHub(() => setTimeout(() => announcedCanvas.current?.openLibrary(), 0)),
     [],
   );
+
+  // Excalidraw renders its menu button without a name; it gets one after every render (UI-8).
+  useLayoutEffect(() => nameMenuButton());
 
   // A layout effect is cleaned up before Excalidraw, further down the tree, unmounts and
   // destroys its scene. From then on the canvas API reports that it is gone.
@@ -316,6 +394,7 @@ export default function ExcalidrawCanvas({
         announced = true;
         stop();
         announcedCanvas.current = canvas;
+        nameMenuButton();
         exposeCanvasToTests(canvas);
         onReadyRef.current?.(canvas);
       };
@@ -340,26 +419,13 @@ export default function ExcalidrawCanvas({
         generateIdForFile={generateIdForFile}
         excalidrawAPI={handleApi}
         onLibraryChange={library.changed}
+        renderTopRightUI={topRight ? () => <>{topRight}</> : undefined}
         handleKeyboardGlobally
       >
         <MainMenu>
-          {menuItems?.map((item) => (
-            <MainMenu.Item
-              key={item.id}
-              className="triya-menu-item"
-              data-testid={`menu-${item.id}`}
-              onSelect={item.onSelect}
-            >
-              {item.label}
-            </MainMenu.Item>
+          {CANVAS_MENU_GROUPS.map((group) => (
+            <CanvasMenuGroupItems key={group} group={group} items={menuItems ?? []} />
           ))}
-          {menuItems && menuItems.length > 0 ? <MainMenu.Separator /> : null}
-          <MainMenu.DefaultItems.SaveAsImage />
-          <MainMenu.DefaultItems.SearchMenu />
-          <MainMenu.DefaultItems.Help />
-          <MainMenu.DefaultItems.ClearCanvas />
-          <MainMenu.Separator />
-          <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
         {footer ? <Footer>{footer}</Footer> : null}
         {canvasLayer}

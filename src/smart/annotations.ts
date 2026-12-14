@@ -499,6 +499,17 @@ export function renumbered<T extends SceneElement>(
  * has set are left alone. Returns the same array when nothing changes or the text cannot be
  * measured yet.
  */
+/**
+ * How many balloons "Renumber balloons" would give a new number: those numbered automatically
+ * whose number is not their place in the run 1, 2, 3… (UI-7 says it next to the tool).
+ */
+export function renumberCount(elements: readonly SceneElement[]): number {
+  return findBalloons(elements)
+    .filter(isAutomatic)
+    .sort((a, b) => (a.tag.n ?? 0) - (b.tag.n ?? 0) || a.index - b.index)
+    .filter((balloon, position) => balloon.tag.n !== position + 1).length;
+}
+
 export function renumberBalloons<T extends SceneElement>(
   elements: readonly T[],
   measure: MeasureText,

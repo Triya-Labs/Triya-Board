@@ -6,24 +6,19 @@ import { createAutosaver } from "@/core/autosave";
 import { AUTOSAVE_DEBOUNCE_MS } from "@/core/limits";
 import type { BoardRecord } from "@/core/model";
 import { DEFAULT_BOARD_TITLE } from "@/core/model";
-import type { UsedNumber } from "@/core/numbering";
-import { suggestNextNumber } from "@/core/numbering";
 import type { StyleMode } from "@/core/style";
-import { DEFAULT_STYLE_MODE, styleAppState, styleModeOf, toggleStyleMode } from "@/core/style";
-import type { CanvasApi, CanvasMenuItem, InitialScene } from "@/excalidraw";
+import { DEFAULT_STYLE_MODE, styleAppState, styleModeOf } from "@/core/style";
+import type { CanvasApi, InitialScene } from "@/excalidraw";
 import { BoardCanvas } from "@/excalidraw";
 import type { BoardLock, BoardRole, Storage } from "@/storage";
 import { openBoardLock, openStorage, rememberLaunch } from "@/storage";
-import { openAbout } from "@/ui/appEvents";
-import type { BoardDetails, BoardDetailsDialog } from "@/ui/BoardDetailsDialog";
 import { saveBeforeReload } from "@/ui/beforeReload";
-import { feedbackHref, openFeedback } from "@/ui/feedback";
 import { Skeleton } from "@/ui/kit/Skeleton";
 import { StorageProblem } from "@/ui/StorageProblem";
 import { startup } from "@/ui/startupSignal";
 import { useThemeStore } from "@/ui/themeStore";
-import type { SaveStatus } from "./BoardBar";
-import { BoardBar } from "./BoardBar";
+import type { SaveStatus } from "./DocumentIsland";
+import { DocumentIsland } from "./DocumentIsland";
 import type { DraftBaseline } from "./draftSaver";
 import { createDraftSaver, loadScene, takeDraftBaseline } from "./draftSaver";
 import { isFirstLaunchBoard } from "./firstBoard";
@@ -42,15 +37,9 @@ interface OpenBoard {
   readonly board: BoardRecord;
 }
 
-/** What the title dialog knows about the numbers of the board's project. */
-interface Numbering {
-  readonly used: readonly UsedNumber[];
-  readonly suggestion: string | null;
-}
-const NO_NUMBERING: Numbering = { used: [], suggestion: null };
-
 /** The board's tools, downloaded once the canvas has painted the drawing (PERF-1). */
 type ToolsModule = typeof import("./tools");
+type TitleEdit = import("./tools").TitleEdit;
 type EditorToolsView = import("./tools").EditorToolsView;
 
 type Flush = () => Promise<void>;
@@ -262,13 +251,14 @@ function BoardEditor({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [saveCount, setSaveCount] = useState(0);
   const [styleMode, setStyleMode] = useState<StyleMode>(DEFAULT_STYLE_MODE);
-  const [renaming, setRenaming] = useState(false);
-  // The dialog is fetched when it is first asked for: it is not part of the editor's start.
-  const [DetailsDialog, setDetailsDialog] = useState<typeof BoardDetailsDialog>();
-  /** The document numbers of the board's project, read when the title dialog opens (DOC-2). */
-  const [numbering, setNumbering] = useState<Numbering>(NO_NUMBERING);
+  /** The title being changed: in "Title and number…", or in place in the island (UI-5). */
+  const [titleEdit, setTitleEdit] = useState<TitleEdit>(null);
   const number = board?.number ?? null;
   const [takingOver, setTakingOver] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const statusRef = useRef<HTMLButtonElement>(null);
+  /** Tries a failed save again. Set while the autosaver runs. */
+  const retrySave = useRef<() => void>(() => undefined);
   const [tools, setTools] = useState<ToolsModule>();
   /** What the tools add to the menu, the bottom bar, the canvas and the sidebar. */
   const [toolsView, setToolsView] = useState<EditorToolsView>();
@@ -385,6 +375,11 @@ function BoardEditor({
     });
 
     const stopListening = canvas.onChange(autosaver.touch);
+    retrySave.current = () => {
+      setSaveStatus("saving");
+      autosaver.touch();
+      void autosaver.flush();
+    };
     const flushNow = () => void autosaver.flush();
     const flushWhenHidden = () => {
       if (document.visibilityState === "hidden") flushNow();
@@ -404,61 +399,31 @@ function BoardEditor({
       const lastSave = autosaver.flush();
       autosaver.dispose();
       flush.current = () => lastSave;
+      retrySave.current = () => undefined;
     };
   }, [canvas, canSave, storage, boardId, flush]);
 
-  const toggleStyle = useCallback(() => {
-    if (!canvas || readOnly) return;
-    const next = toggleStyleMode(styleMode);
-    canvas.setStyle(next);
-    setStyleMode(next);
-    // Without storage yet, the next autosave remembers the style instead.
-    if (!storage) return;
-    rememberedStyle.current = next;
-    void storage.settings.set("lastStyle", next);
-  }, [canvas, readOnly, styleMode, storage]);
+  const chooseStyle = useCallback(
+    (next: StyleMode) => {
+      if (!canvas || readOnly || next === styleMode) return;
+      canvas.setStyle(next);
+      setStyleMode(next);
+      // Without storage yet, the next autosave remembers the style instead.
+      if (!storage) return;
+      rememberedStyle.current = next;
+      void storage.settings.set("lastStyle", next);
+    },
+    [canvas, readOnly, styleMode, storage],
+  );
 
   const canRename = !readOnly && storage !== undefined && board !== undefined;
-  const startRenaming = useCallback(() => {
-    if (!canRename || !storage || !board) return;
-    setNumbering(NO_NUMBERING);
-    setRenaming(true);
-    import("@/ui/BoardDetailsDialog").then(
-      // A component is a function, so it must be wrapped or React would call it.
-      (module) => setDetailsDialog(() => module.BoardDetailsDialog),
-      (error: unknown) => {
-        console.error("The title dialog could not be loaded", error);
-        setRenaming(false);
-      },
-    );
-    // The dialog is up at once; what it needs to suggest a number and to warn about a duplicate
-    // arrives a moment later.
-    Promise.all([
-      storage.projects.get(board.projectId),
-      storage.boards.numbersInProject(board.projectId),
-    ]).then(
-      ([project, used]) =>
-        setNumbering({
-          used,
-          suggestion: suggestNextNumber(
-            project?.numberPrefix ?? "",
-            used.map((entry) => entry.number),
-          ),
-        }),
-      (error: unknown) => console.error("The project's numbers could not be read", error),
-    );
-  }, [canRename, storage, board]);
-
-  const rename = useCallback(
-    (details: BoardDetails) => {
-      setRenaming(false);
-      if (!storage) return;
-      storage.boards.update(boardId, details).then(onBoardChange, (error: unknown) => {
-        console.error("The board could not be renamed", error);
-      });
-    },
-    [storage, boardId, onBoardChange],
-  );
+  const openDetails = useCallback(() => {
+    if (canRename) setTitleEdit("dialog");
+  }, [canRename]);
+  const editInPlace = useCallback(() => {
+    if (canRename) setTitleEdit("inline");
+  }, [canRename]);
+  const endTitleEdit = useCallback(() => setTitleEdit(null), []);
 
   const takeOver = useCallback(() => {
     if (!lock) return;
@@ -466,50 +431,20 @@ function BoardEditor({
     void lock.takeOver().finally(() => setTakingOver(false));
   }, [lock]);
 
-  const menuItems = useMemo<CanvasMenuItem[]>(() => {
-    const items: CanvasMenuItem[] = [
-      { id: "home", label: "Home", onSelect: () => navigate("/") },
-      { id: "quick-sketch", label: "Quick sketch", onSelect: onQuickSketch },
-      ...(toolsView?.menuItems ?? []),
-    ];
-    if (!readOnly) {
-      items.push(
-        { id: "rename-board", label: "Rename board…", onSelect: startRenaming },
-        {
-          id: "toggle-style",
-          label: styleMode === "hand-drawn" ? "Clean style" : "Hand-drawn style",
-          onSelect: toggleStyle,
-        },
-      );
-    }
-    items.push(
-      {
-        id: "toggle-theme",
-        label: theme === "dark" ? "Light mode" : "Dark mode",
-        onSelect: toggleTheme,
-      },
-      { id: "about", label: "About Triya Board", onSelect: openAbout },
-    );
-    const feedback = feedbackHref();
-    if (feedback !== null) {
-      items.push({
-        id: "feedback",
-        label: "Send feedback",
-        onSelect: () => openFeedback(feedback),
-      });
-    }
-    return items;
-  }, [
-    navigate,
-    onQuickSketch,
-    readOnly,
-    startRenaming,
-    styleMode,
-    toggleStyle,
-    theme,
-    toggleTheme,
-    toolsView,
-  ]);
+  const goHome = useCallback(() => navigate("/"), [navigate]);
+
+  const closeStatus = useCallback(() => setStatusOpen(false), []);
+  const retry = useCallback(() => retrySave.current(), []);
+  const statusView = useMemo(
+    () => ({
+      open: statusOpen,
+      anchor: statusRef,
+      saveStatus,
+      onRetry: retry,
+      onClose: closeStatus,
+    }),
+    [statusOpen, saveStatus, retry, closeStatus],
+  );
 
   return (
     <main className="tb-editor" data-testid="editor" data-role={role}>
@@ -518,25 +453,9 @@ function BoardEditor({
         initialScene={scene}
         readOnly={readOnly}
         name={title}
-        menuItems={menuItems}
-        footer={
-          title === undefined ? undefined : (
-            <BoardBar
-              title={title}
-              number={number}
-              readOnly={readOnly}
-              saveStatus={saveStatus}
-              saveCount={saveCount}
-              styleMode={styleMode}
-              onRename={startRenaming}
-              onToggleStyle={toggleStyle}
-              onAddSheet={toolsView?.onAddSheet}
-              onToggleSheets={toolsView?.onToggleSheets}
-              onToggleRevisions={toolsView?.onToggleRevisions}
-              backupStatus={toolsView?.backupStatus}
-            />
-          )
-        }
+        menuItems={toolsView?.menuItems}
+        topRight={toolsView?.topRight}
+        footer={toolsView?.footer}
         canvasLayer={toolsView?.canvasLayer}
         libraryPanel={toolsView?.libraryPanel}
         onReady={handleReady}
@@ -554,20 +473,28 @@ function BoardEditor({
           </div>
         }
       />
-      {readOnly ? (
-        <div className="tb-read-only" role="status" data-testid="read-only-banner">
-          <span>Read-only. This board is being edited in another window.</span>
-          <button
-            type="button"
-            className="tb-button tb-button--primary"
-            data-testid="take-over"
-            disabled={takingOver}
-            onClick={takeOver}
-          >
-            {takingOver ? "Taking over…" : "Take over editing here"}
-          </button>
-        </div>
-      ) : null}
+      {title === undefined ? null : (
+        <DocumentIsland
+          title={title}
+          number={number}
+          project={toolsView?.project ?? null}
+          readOnly={readOnly}
+          saveStatus={saveStatus}
+          saveCount={saveCount}
+          draftSince={toolsView?.draftSince ?? null}
+          canvasReady={canvas !== undefined}
+          canRename={canRename}
+          editor={titleEdit === "inline" ? (toolsView?.titleEditor ?? null) : null}
+          onOpenDetails={openDetails}
+          onEditInPlace={editInPlace}
+          statusRef={statusRef}
+          statusOpen={statusOpen}
+          onStatus={() => setStatusOpen((open) => !open)}
+          onRetry={retry}
+          takingOver={takingOver}
+          onTakeOver={takeOver}
+        />
+      )}
       {tools && canvas ? (
         <tools.EditorTools
           boardId={boardId}
@@ -579,24 +506,22 @@ function BoardEditor({
           title={title}
           savedHash={savedHash}
           saveCount={saveCount}
+          styleMode={styleMode}
+          onStyle={chooseStyle}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onHome={goHome}
+          onQuickSketch={onQuickSketch}
+          onRenameInPlace={editInPlace}
+          onTitleAndNumber={openDetails}
+          titleEdit={titleEdit}
+          onTitleEditDone={endTitleEdit}
+          status={statusView}
           flush={flushNow}
           onBoardChange={onBoardChange}
           onDraftReplaced={draftReplaced}
           openBoard={openBoard}
           onView={setToolsView}
-        />
-      ) : null}
-      {renaming && board !== undefined && DetailsDialog ? (
-        <DetailsDialog
-          heading="Title and number"
-          saveLabel="Save"
-          title={board.title}
-          number={board.number}
-          boardId={board.id}
-          suggestedNumber={numbering.suggestion}
-          usedNumbers={numbering.used}
-          onSave={rename}
-          onCancel={() => setRenaming(false)}
         />
       ) : null}
     </main>

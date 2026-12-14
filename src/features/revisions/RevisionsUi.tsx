@@ -21,8 +21,8 @@ export interface RevisionsUiProps {
 }
 
 /**
- * Triya Board's revision screens on the editor: the draft banner (REV-9), the revision list and
- * the dialogs of the issue flow. Which of them is open is the controller's state, so the canvas
+ * Triya Board's revision screens on the editor: the revision list and the dialogs of the issue
+ * flow. The draft state (REV-9) is shown by the editor's document island. Which of them is open is the controller's state, so the canvas
  * menu and the board bar can open them too.
  */
 export function RevisionsUi({
@@ -49,11 +49,6 @@ export function RevisionsUi({
       {/* Says that the board's revisions have been read. For the end-to-end tests. */}
       {revisions ? (
         <span hidden data-testid="revisions-ready" data-count={revisions.length} />
-      ) : null}
-      {changed ? (
-        <div className="tb-draft-banner" role="status" data-testid="draft-banner">
-          Draft – changes since Rev {latest.label}
-        </div>
       ) : null}
       {busy && !dialog ? (
         <div className="tb-revisions-busy" role="status" data-testid="revisions-busy">

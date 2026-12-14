@@ -108,17 +108,27 @@ export function RevisionScreen({ boardId, revisionId }: RevisionScreenProps) {
       {
         id: "back-to-board",
         label: "Back to the board",
+        group: "board",
+        icon: "board",
         onSelect: () => navigate(`/b/${boardId}`),
       },
     ];
     if (exportPdf) {
-      items.push({ id: "export-issued-pdf", label: "Export the issued PDF", onSelect: exportPdf });
+      items.push({
+        id: "export-issued-pdf",
+        label: "Export the issued PDF",
+        group: "output",
+        icon: "download",
+        onSelect: exportPdf,
+      });
     }
     items.push(
-      { id: "home", label: "Home", onSelect: () => navigate("/") },
+      { id: "home", label: "Home", group: "board", icon: "home", onSelect: () => navigate("/") },
       {
         id: "toggle-theme",
         label: theme === "dark" ? "Light mode" : "Dark mode",
+        group: "view",
+        icon: theme === "dark" ? "theme-light" : "theme-dark",
         onSelect: toggleTheme,
       },
     );
