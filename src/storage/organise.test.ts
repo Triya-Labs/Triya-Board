@@ -492,6 +492,32 @@ describe("opening a drawing as a new board (EXP-5)", () => {
     expect(saved.missingFileIds).toEqual([]);
   });
 
+  it("puts the board in the folder it was dropped on, and refuses a folder that is gone (TREE-10)", async () => {
+    const { storage, db } = await open();
+    const project = await storage.projects.create({ name: "Plant", numberPrefix: "PL-" });
+    const folder = await storage.folders.create({ projectId: project.id, name: "Incoming" });
+    const scene = { title: "Pump room", elements: [rectangle("r")], appState: {}, files: [] };
+    const board = await storage.boards.importScene({
+      ...scene,
+      projectId: project.id,
+      folderId: folder.id,
+    });
+    // Still no number or revisions: only the place differs from a drop anywhere else (EXP-5).
+    expect(board).toMatchObject({
+      projectId: project.id,
+      folderId: folder.id,
+      number: null,
+      issuedHash: null,
+    });
+
+    await storage.trash.trashMany([{ kind: "folder", id: folder.id }]);
+    const before = await snapshot(db);
+    await expect(
+      storage.boards.importScene({ ...scene, projectId: project.id, folderId: folder.id }),
+    ).rejects.toBeInstanceOf(ItemNotFoundError);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   it("does not store an image twice when two drawings share it", async () => {
     const { storage, db } = await open();
     const scene = {

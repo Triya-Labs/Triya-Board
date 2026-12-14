@@ -468,6 +468,12 @@ worker, so one test's deployment cannot disturb another. One test draws a moment
   long press is sent as touch pointer events on the row, as iPad Safari sends them.
 - The touch audit measures a menu one frame after the window changes size, because a menu is
   placed by script (kit Popover) and a measurement in between sees the old place.
+- Drag and drop (Phase 17): `tests/e2e/drag.ts` drags with the mouse (`mouseDragStart`,
+  `mouseDragTo`) or with a finger in steps (`touchDragStart` holds for 400 ms or more,
+  `touchDragTo` sends a `touchmove` before each pointer move, `touchDragEnd`); `dragHand(page,
+  touch)` gives the same three steps for either, so one spec runs the mouse on `chromium` and a
+  finger on `webkit-ipad`. The window may not be shorter than 600 px (the phone notice): a tall
+  tree is made with more folders, not a smaller window.
 
 ### Release (from Phase 12)
 

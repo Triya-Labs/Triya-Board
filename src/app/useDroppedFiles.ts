@@ -10,7 +10,7 @@ function carriesFiles(event: DragEvent): boolean {
 
 /**
  * Opens `.excalidraw` files that are dropped anywhere on the app as new boards in Unfiled
- * (EXP-5).
+ * (EXP-5), or in the folder or project they were dropped on in the Explorer (TREE-10).
  *
  * On a board the canvas has a drop handler of its own, which would load such a file *into* the
  * open board, replacing its drawing. So the drop is taken here first, in the capture phase on
@@ -36,8 +36,10 @@ export function useDroppedFiles(): void {
       if (drawings.length === 0) return;
       event.preventDefault();
       event.stopPropagation();
+      // Where they were dropped: an Explorer row puts them in its folder (TREE-10).
+      const where = event.target instanceof Element ? event.target : null;
       loadHome()
-        .then((home) => home.openFilesAndShow(drawings, navigate))
+        .then((home) => home.openFilesAndShow(drawings, navigate, home.dropPlaceOf(where)))
         .catch((error: unknown) => {
           console.error("The dropped files could not be opened", error);
           showNotice("error", "The dropped files could not be opened.");

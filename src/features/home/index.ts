@@ -1,2 +1,2 @@
 export { HomeScreen } from "./HomeScreen";
-export { openExcalidrawFiles, openFilesAndShow } from "./openFiles";
+export { dropPlaceOf, openExcalidrawFiles, openFilesAndShow } from "./openFiles";
