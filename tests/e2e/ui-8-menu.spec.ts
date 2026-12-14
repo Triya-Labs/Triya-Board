@@ -37,7 +37,10 @@ test.describe("UI-8: the canvas menu", () => {
       const own = await group
         .locator(".triya-menu-item")
         .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")));
-      expect(own, title).toEqual(ids.map((id) => `menu-${id}`));
+      // "Send feedback" is there only when the build has an address for it (PRV-3).
+      const hasFeedback = (await menu.getByTestId("menu-feedback").count()) > 0;
+      const expected = title === "Help" && hasFeedback ? [...ids, "feedback"] : ids;
+      expect(own, title).toEqual(expected.map((id) => `menu-${id}`));
       for (const id of ids) {
         await expect(menu.getByTestId(`menu-${id}`).locator("svg").first(), id).toBeVisible();
       }
