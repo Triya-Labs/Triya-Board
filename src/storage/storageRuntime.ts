@@ -39,6 +39,7 @@ import { createLibraryRepository } from "./libraryRuntime";
 import type { Migration } from "./migrate";
 import { deleteObsoleteGenerations, MIGRATIONS, resolveGeneration } from "./migrate";
 import { createRevisionsRepository } from "./revisionsRuntime";
+import { createThumbnailsRepository } from "./thumbnailsRuntime";
 import { createTrashEntryWriter, createTrashRepository } from "./trashRuntime";
 import type {
   BoardChanges,
@@ -631,6 +632,7 @@ export async function openStorageRuntime(options: OpenOptions = {}): Promise<Ope
 
     library: createLibraryRepository({ db, now, newId }),
 
+    thumbnails: createThumbnailsRepository({ db, now }),
     organise: {
       async move(items, to) {
         return db.transaction(

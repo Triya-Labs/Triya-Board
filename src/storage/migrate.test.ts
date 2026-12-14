@@ -14,7 +14,11 @@ import { deleteObsoleteGenerations, resolveGeneration, summariseDatabase } from 
 const TEST_GENERATION_2: GenerationSpec = {
   generation: 2,
   versions: [
-    { ...GENERATION_1.versions[0], boards: "id, projectId, folderId, lastOpenedAt, name" },
+    {
+      // Every table generation 1 has by its last version step.
+      ...Object.assign({}, ...GENERATION_1.versions),
+      boards: "id, projectId, folderId, lastOpenedAt, name",
+    },
   ],
 };
 const generations = [GENERATION_1, TEST_GENERATION_2];

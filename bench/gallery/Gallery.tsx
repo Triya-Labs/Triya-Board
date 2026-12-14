@@ -22,6 +22,7 @@ import {
   tabPanelProps,
 } from "@/ui/kit";
 import { Notices } from "@/ui/Notices";
+import { BoardPictures } from "./BoardPictures";
 
 type Theme = "light" | "dark";
 
@@ -419,6 +420,10 @@ export function Gallery() {
         >
           Start drawing anywhere. Add a sheet when you want a PDF.
         </EmptyState>
+      </Section>
+
+      <Section title="Board pictures" id="pictures">
+        <BoardPictures />
       </Section>
 
       <Section title="Type scale" id="type">

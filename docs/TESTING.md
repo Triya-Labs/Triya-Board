@@ -429,6 +429,23 @@ worker, so one test's deployment cannot disturb another. One test draws a moment
   `ui-gallery.spec.ts`: the gallery at `BENCH_URL/dev/gallery/`, its keyboard behaviour, and that
   `dist` has no gallery.
 
+### Board thumbnails (from Phase 18)
+
+- `src/storage/thumbnailsRuntime.test.ts`: the table comes from a version step; records captured
+  from a version-1 database open unchanged; a build that does not know the table still opens,
+  reads and writes; no backup note and no mirror signal; the Trash keeps a trashed board's
+  picture and empties it with the board. `src/format/thumbnailsExcluded.test.ts`: export, mirror
+  targets and search are identical before and after every board has a picture.
+  `src/features/thumbnails/*.test.ts`: the maker (hash, 10 s rule, pointer, blank, too large,
+  storage full), the backfill (ten a visit, order, stop on leaving Home) and the pointer watch.
+- `ui-19-thumbnails.spec.ts`: the picture is stored for the saved draft hash and decoded to check
+  it is drawn; not remade for a save of the view; no work while the pointer is held (the app
+  records every job in `window.__triyaThumbnails` when `__TRIYA_E2E__` is set: start, end, whether
+  a pointer was down or went down); Empty Trash removes it; Home makes ten a visit and a direct
+  board start none; a board from a file gets its picture on Home; the gallery shows a picture
+  from `blob:`, through the dark filter, and the missing and blank states.
+- The drawing check of PERF-1 runs with thumbnails on: the picture of the measured stroke is due
+  during the pan, while the pointer is down, and waits until after the measurement.
 ### The Explorer (from Phase 16)
 
 - `src/core/explorer/explorer.test.ts`: order, filter, selection, the keyboard reducer and

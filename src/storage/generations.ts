@@ -9,6 +9,7 @@ import type {
   ProjectRecord,
   RevisionRecord,
   SettingRecord,
+  ThumbnailRecord,
   TrashRecord,
 } from "@/core/model";
 
@@ -39,6 +40,10 @@ export const GENERATION_1: GenerationSpec = {
       library: "id",
       settings: "key",
     },
+    // Phase 18: board thumbnails, a cache (UI-19, D-075). An additive table: data from version 1
+    // is untouched, and a build that does not know the table opens the database all the same.
+    // The compound index lets Home read which picture is of which draft without its bytes.
+    { thumbnails: "boardId, [boardId+draftHash]" },
   ],
 };
 
@@ -72,6 +77,8 @@ export interface TriyaDatabase extends Dexie {
   revisions: Table<RevisionRecord, string>;
   /** The personal library (Phase 11). */
   library: Table<LibraryItemRecord, string>;
+  /** Board thumbnails, a cache (Phase 18). */
+  thumbnails: Table<ThumbnailRecord, string>;
 }
 
 export function openCurrentDatabase(prefix: string): TriyaDatabase {

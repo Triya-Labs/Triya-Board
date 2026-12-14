@@ -13,19 +13,21 @@ See [REDESIGN.md](../REDESIGN.md) §4.4.
 helpers.
 
 **Owns.** New `src/features/thumbnails/`, a `thumbnails` table in `src/storage/`, one call in
-`src/features/board/draftSaver.ts` (coordinate with Phase 14, which owns the folder: a one-line
-hook only).
+`src/features/board/tools.tsx` (coordinate with Phase 14, which owns the folder: a one-line
+hook only). Planned in `draftSaver.ts`, which is in the app shell; moved to the tools chunk to
+keep the shell's budget (D-075).
 
 ## In scope
 
-1. **Storage**: table `thumbnails` keyed by `boardId`: SVG text (or WebP if smaller), the
-   `draftHash` it was made from, width, height, `madeAt`. Added with a Dexie version step inside
+1. **Storage**: table `thumbnails` keyed by `boardId`: a WebP picture (PNG where the browser
+   cannot write WebP; chosen over SVG in D-075), the `draftHash` it was made from, width, height,
+   `madeAt`. Added with a Dexie version step inside
    the current generation (an additive table, like `library` in Phase 11); old code ignores it.
    Not in `planExport`, the mirror, `changeTracking`, search or the backup status. Removed with its
    board when the Trash is emptied or expires; a board restored from the Trash keeps its picture.
 2. **Making them**: after a save whose `draftHash` differs from the thumbnail's, on idle and never
    while a pointer is down, the editor renders the scene with Excalidraw's public export
-   (`exportToSvg` through the adapter), light theme, sheets and scratch both, fit to 480 × 270,
+   (`exportToCanvas` through the adapter, D-075), light theme, sheets and scratch both, fit to 480 × 270,
    images downscaled. At most one per 10 s per board; skipped on boards over a size limit
    (`limits.ts`).
 3. **Missing pictures** (boards never opened since): Home shows a placeholder with the board's

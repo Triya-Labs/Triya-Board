@@ -177,7 +177,7 @@ Work Shubham asked for on 2026-12-14 that the PRD does not list. Defined in
 | UI-16 | Revisions tab: history rows, Working draft, Download issued PDF | 20 | planned | |
 | UI-17 | Save and backup popover; backup dialog; Import menu; Reconnect | 20 | planned | |
 | UI-18 | Home: header, two panes, one collection with views, cards and register, search detail, filters, theme switch | 19 | planned | |
-| UI-19 | Board thumbnails stored on the device only (Q6) | 18 | planned | |
+| UI-19 | Board thumbnails stored on the device only (Q6) | 18 | done | Phase 18 makes and stores them: `tests/e2e/ui-19-thumbnails.spec.ts`, `src/storage/thumbnailsRuntime.test.ts`, `src/format/thumbnailsExcluded.test.ts`, `src/features/thumbnails/*.test.ts`, `src/core/thumbnails.test.ts` (D-075). Home shows them from Phase 19 |
 | UI-20 | No blank screen and no theme flash at start-up | 13 | done | `tests/e2e/ui-startup.spec.ts`, `src/ui/themeCopy.test.ts` (D-052) |
 | UI-21 | Light and dark parity, AA contrast, 200 % zoom, reduced motion | 13, 22 | in progress | Phase 13: tokens for both themes, AA checked in `src/ui/tokens.test.ts`, reduced motion zeroes the motion tokens, dark islands in `tests/e2e/ui-tokens.spec.ts`. 200 % zoom: Phase 22 |
 | UI-22 | Keyboard shortcuts panel, including the annotation tools | 22 | planned | |
