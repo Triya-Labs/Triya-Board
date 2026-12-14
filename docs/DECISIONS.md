@@ -1180,3 +1180,31 @@ audit and what was not.
   mouse, 40 px fields, 44 px by touch (Q1); autodrive pauses at U1 until he approves the look
   (Q2); automatic tree order (Q3); Duplicate board (Q4); Explorer in the editor and Ctrl+P (Q5);
   thumbnails kept on the device only (Q6); "Reset the canvas" removed from the menu (Q7).
+
+### D-045 · 2026-12-14 · Documentation-only changes skip the test suites
+
+Shubham saw the full end-to-end suite run on pull requests that changed only documents and asked
+for an optimal test flow. The `main` ruleset requires `verify` and `e2e`, so the checks must still
+report; a workflow-level `paths` filter would leave them waiting forever.
+
+- A `changes` job (`.github/actions/changes`, `scripts/ci-changes.ts`) lists the changed files: a
+  pull request's test merge commit against its base, a push against the commit before it. `verify`
+  and `e2e` depend on it and are skipped by a job-level `if` when they are not needed. GitHub
+  reports a job skipped by its condition as a passed required check.
+- **Documentation** is Markdown outside `src/`, `tests/`, `scripts/`, `config/`, `bench/` and
+  `public/`, plus `LICENSE` and the issue templates. Everything else is code, workflows and
+  configuration included.
+- **A document that code reads still runs `verify`**: any document whose file name appears in a
+  string in the code folders (`docs/DATA-FORMAT.md`, `THIRD-PARTY-NOTICES.md`). This is found by
+  searching the code on every run, not from a list someone must keep.
+- **Fail safe.** When the files cannot be listed (a first push, an unknown commit) or `changes`
+  fails, `verify`, `e2e`, the preview and staging run in full (`!cancelled()` and a `!= 'false'`
+  test, so a missing answer means "run").
+- The preview and the staging deploy follow `e2e`: a documentation-only change builds no preview
+  and does not deploy staging again, since the app there is already the same. If a staging run
+  failed and only documentation landed after it, re-run the failed run (Actions → Deploy → the
+  failed run → Re-run jobs).
+- The Release workflow is unchanged: it always runs the whole suite.
+- Superseded pull request runs were already cancelled (`concurrency` in ci.yml and the preview
+  job). Caching Playwright's browsers was not added: Playwright advises against it, as restoring
+  takes about as long as downloading, and the system packages are installed either way.

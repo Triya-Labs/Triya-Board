@@ -25,6 +25,8 @@ npm run dev                              the app at http://localhost:5173
 | `npx playwright test tests/e2e/<file> --project=chromium --trace off` | One spec against the existing build. Use `--project=webkit-ipad` for the iPad. |
 
 Every pull request runs `verify` (the check) and `e2e` (the suites) on GitHub, and both must pass.
+A pull request that changes documentation only skips both, which GitHub counts as passed
+([docs/TESTING.md](docs/TESTING.md), "Commands").
 [docs/TESTING.md](docs/TESTING.md) describes every suite and the test helpers.
 
 ## Rules every change keeps

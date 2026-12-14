@@ -9,6 +9,10 @@
 # Staging runs the whole test suite first and then uploads the very build it tested.
 # When the Cloudflare secrets are not configured, the deploy steps report
 # "skipped: secrets not configured" and the job still succeeds.
+#
+# A change to documentation only (DECISIONS D-045, the `changes` job) builds no preview and does
+# not test or deploy staging again: the app it would ship is the one already there. Any other
+# change, and any run where `changes` fails, tests and deploys as before.
 name: Deploy
 
 on:
@@ -28,11 +32,27 @@ env:
   VITE_FEEDBACK_EMAIL: ${{ vars.VITE_FEEDBACK_EMAIL }}
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      e2e: ${{ steps.changes.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+
   preview:
     name: preview
+    needs: changes
     # Secrets are not available to pull requests from forks, and strangers' builds are not
     # published under the project's name.
     if: >-
+      !cancelled() &&
+      needs.changes.outputs.e2e != 'false' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -95,7 +115,12 @@ jobs:
 
   staging:
     name: staging
-    if: github.event_name == 'push'
+    needs: changes
+    # `!cancelled()` runs it in full when `changes` failed.
+    if: >-
+      !cancelled() &&
+      needs.changes.outputs.e2e != 'false' &&
+      github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment:

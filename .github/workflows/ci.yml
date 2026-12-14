@@ -1,5 +1,12 @@
 # Required checks for every pull request. The job names `verify` and `e2e` are what the branch
 # ruleset on `main` waits for (docs/REPO-SETUP.md), so do not rename them.
+#
+# The `changes` job looks at the files the pull request changes (DECISIONS D-045). When only
+# documentation changed, `verify` and `e2e` are skipped, and GitHub counts a skipped job as a
+# passed check, so the pull request can still merge. A document that tests read
+# (docs/DATA-FORMAT.md, for example) still runs `verify`. Any other change runs everything. If
+# `changes` itself fails, both checks run in full: a broken filter never lets code through
+# untested.
 name: CI
 
 on:
@@ -19,8 +26,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      verify: ${{ steps.changes.outputs.verify }}
+      e2e: ${{ steps.changes.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+
   verify:
     name: verify
+    needs: changes
+    # Runs unless `changes` said "documentation only". `!cancelled()` makes it run in full when
+    # `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.verify != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -35,6 +60,8 @@ jobs:
 
   e2e:
     name: e2e
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.e2e != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
