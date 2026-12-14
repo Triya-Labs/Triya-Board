@@ -34,7 +34,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 13 | [Design foundation](phases/phase-13-design-foundation.md) | done | [#31](https://github.com/Triya-Labs/Triya-Board/pull/31) | 2026-12-14 |
 | 14 | [Editor layout](phases/phase-14-editor-layout.md) | not started | | |
 | 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | not started | | |
-| 16 | [Explorer core](phases/phase-16-explorer-core.md) | not started | | |
+| 16 | [Explorer core](phases/phase-16-explorer-core.md) | in progress | | |
 | 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | not started | | |
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | not started | | |
 | 19 | [Home workspace](phases/phase-19-home-workspace.md) | not started | | |
@@ -90,8 +90,9 @@ Defects found but not yet fixed. One line each, with the phase that found it.
 - A board opened in a second window shows Excalidraw's editing tools for a moment, until the lock
   has answered and the window turns read-only. The drawing is not on screen yet in that moment
   and nothing can be saved from it. (Phase 1)
-- A list on the home screen or in the Trash that is open in a second window is brought up to
-  date when that window is next shown, not while it is in view. (Phase 2)
+- The Trash list (not the home screen's tree, which follows other windows while in view since
+  Phase 16) that is open in a second window is brought up to date when that window is next
+  shown, not while it is in view. (Phase 2)
 - The Trash screen removes an expired item at the next start of the app or the next daily check,
   so an item can be listed as "about to be removed" for up to a day. (Phase 2)
 - Changes made since the canvas was last quiet for half a second can be lost when the page is

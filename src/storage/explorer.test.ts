@@ -250,7 +250,7 @@ describe("moving many to the Trash (TREE-5)", () => {
       { kind: "folder", id: t.valves.id },
     ]);
     expect(entries.map((entry) => entry.label)).toEqual(["Piping", "Valves"]);
-    expect(entries[0]?.members.boardIds.sort()).toEqual([t.b2.id, t.inside.id].sort());
+    expect([...(entries[0]?.members.boardIds ?? [])].sort()).toEqual([t.b2.id, t.inside.id].sort());
     expect((await test.storage.trash.list()).length).toBe(2);
     expect((await test.storage.folders.listAll()).map((f) => f.name).sort()).toEqual(["Incoming"]);
 

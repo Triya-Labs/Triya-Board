@@ -64,6 +64,11 @@ function audit(page: Page): Audit {
       for (const window of WINDOWS) {
         await page.setViewportSize(window);
         await expect(dialog).toBeVisible();
+        // A menu is placed by script when the window changes size (kit Popover): measure once
+        // the page has drawn the new size, as a person would see it, not in between.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
         const where = `${screen} at ${window.width} × ${window.height}`;
         for (const problem of await dialogFitProblems(page, dialog)) {
           problems.push(`${where}: ${problem}`);
@@ -107,8 +112,8 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
     await check.targets("home", page.getByTestId("home"));
 
     await press(page, treeRow(page, "board", "BR-001 Pier 3 detail").getByTestId("tree-actions"));
-    await check.dialog("board actions", page.getByTestId("action-sheet"));
-    await press(page, page.getByTestId("action-move"));
+    await check.dialog("row menu", page.getByTestId("tree-menu"));
+    await press(page, page.getByTestId("menu-move"));
     await check.dialog("move dialog", page.getByTestId("move-dialog"));
     await press(page, page.getByTestId("move-dialog").getByRole("button", { name: "Cancel" }));
 

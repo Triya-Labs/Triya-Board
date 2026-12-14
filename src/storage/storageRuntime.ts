@@ -4,6 +4,7 @@ import {
   legacyDraftContent,
   referencedFileIds,
 } from "@/core/draftContent";
+import { planMove } from "@/core/explorer/plan";
 import { sha256Hex } from "@/core/hash";
 import { NAME_MAX_LENGTH } from "@/core/limits";
 import type {
@@ -16,7 +17,6 @@ import type {
   StoredFile,
 } from "@/core/model";
 import { DEFAULT_BOARD_TITLE, UNFILED_PROJECT_ID } from "@/core/model";
-import { planMove } from "@/core/explorer/plan";
 import { normaliseNumber, numberClashes, suggestNextNumber } from "@/core/numbering";
 import { DEFAULT_REVISION_SCHEME, isRevisionScheme, parseCustomLabels } from "@/core/revisions";
 import { DEFAULT_STRIP_VARIANT, isStripVariant } from "@/core/strip";

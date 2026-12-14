@@ -9,6 +9,7 @@ import type { Storage } from "./types";
 
 export type { BoardLock, BoardRole } from "./boardLock";
 export { openBoardLock } from "./boardLock";
+export { onStoredChange } from "./changeSignal";
 export {
   BoardNotFoundError,
   BuiltInProjectError,
@@ -18,7 +19,6 @@ export {
   StorageUpgradeError,
   UnsupportedTrashKindError,
 } from "./errors";
-export { onStoredChange } from "./changeSignal";
 export { hasLaunchedBefore, rememberLaunch } from "./launchHint";
 export { requestPersistentStorage } from "./persist";
 export {

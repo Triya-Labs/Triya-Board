@@ -5,7 +5,9 @@ import {
   createFolder,
   createProject,
   gotoHome,
+  keepInlineName,
   leaveBoard,
+  openRowMenu,
   rowAction,
   startAtHome,
   treeOutline,
@@ -81,8 +83,11 @@ test.describe("ORG-1: projects contain folders nested to any depth, which contai
     await leaveBoard(page);
 
     await rowAction(page, "folder", "Draft", "rename");
-    await page.getByTestId("name-input").fill("Issued");
-    await press(page, page.getByTestId("name-save"));
+    await keepInlineName(
+      page,
+      page.getByTestId("tree-rename-field").getByTestId("inline-edit-input"),
+      "Issued",
+    );
     await expect(treeRow(page, "folder", "Issued")).toBeVisible();
     await expect(treeRow(page, "folder", "Draft")).toHaveCount(0);
 
@@ -112,17 +117,19 @@ test.describe("ORG-4: Unfiled is a built-in project", () => {
     await startAtHome(page);
     await createProject(page, { name: "Plant" });
 
-    await press(page, treeRow(page, "project", "Unfiled").getByTestId("tree-actions"));
-    const sheet = page.getByTestId("action-sheet");
-    await expect(sheet.getByTestId("action-new-board")).toBeVisible();
-    await expect(sheet.getByTestId("action-new-folder")).toBeVisible();
-    await expect(sheet.getByTestId("action-settings")).toHaveCount(0);
-    await expect(sheet.getByTestId("action-delete")).toHaveCount(0);
-    await press(page, sheet.getByTestId("action-close"));
+    const menu = await openRowMenu(page, "project", "Unfiled");
+    await expect(menu.getByTestId("menu-new-board")).toBeVisible();
+    await expect(menu.getByTestId("menu-new-folder")).toBeVisible();
+    await expect(menu.getByTestId("menu-settings")).toHaveCount(0);
+    await expect(menu.getByTestId("menu-rename")).toHaveCount(0);
+    await expect(menu.getByTestId("menu-delete")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
 
-    await press(page, treeRow(page, "project", "Plant").getByTestId("tree-actions"));
-    await expect(sheet.getByTestId("action-settings")).toBeVisible();
-    await expect(sheet.getByTestId("action-delete")).toBeVisible();
+    await openRowMenu(page, "project", "Plant");
+    await expect(menu.getByTestId("menu-settings")).toBeVisible();
+    await expect(menu.getByTestId("menu-rename")).toBeVisible();
+    await expect(menu.getByTestId("menu-delete")).toBeVisible();
   });
 
   test("a project's settings: name, number prefix and revision scheme", async ({ page }) => {

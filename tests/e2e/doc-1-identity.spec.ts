@@ -4,7 +4,9 @@ import {
   createBoard,
   createProject,
   deleteRow,
+  keepInlineName,
   leaveBoard,
+  newItemField,
   rowAction,
   startAtHome,
   startNewBoard,
@@ -19,23 +21,30 @@ test.describe("DOC-2: a new board in a project with a prefix is offered the next
     await startAtHome(page);
     await createProject(page, { name: "Sketches", prefix: "SK-" });
 
+    // The new board's title is typed in place; its number is shown beside it (TREE-2).
     await startNewBoard(page, "project", "Sketches");
-    await expect(page.getByTestId("number-input")).toHaveValue("SK-001");
-    await expect(page.getByTestId("number-hint")).toContainText("SK-001 is the next free number");
-    await page.getByTestId("rename-input").fill("First");
-    await press(page, page.getByTestId("rename-save"));
+    await expect(page.getByTestId("new-board-number")).toHaveText("SK-001");
+    await expect(page.getByTestId("new-board-hint")).toContainText(
+      "SK-001 is the next free number",
+    );
+    await expect(page.getByTestId("new-board-hint")).toContainText("in Sketches");
+    await keepInlineName(page, newItemField(page), "First");
     await waitForCanvas(page);
     await expect(page.getByTestId("board-number")).toHaveText("SK-001");
     await leaveBoard(page);
 
-    // The next one is SK-002. It is only a suggestion: this board takes SK-010 instead.
+    // The next one is SK-002. It is only a suggestion: this board takes SK-010 instead, in
+    // "Title and number".
     await startNewBoard(page, "project", "Sketches");
+    await expect(page.getByTestId("new-board-number")).toHaveText("SK-002");
+    await keepInlineName(page, newItemField(page), "Second");
+    await waitForCanvas(page);
+    await press(page, page.getByTestId("board-title"));
     await expect(page.getByTestId("number-input")).toHaveValue("SK-002");
-    await page.getByTestId("rename-input").fill("Second");
     await page.getByTestId("number-input").fill("SK-010");
     await expect(page.getByTestId("number-hint")).toHaveCount(0);
     await press(page, page.getByTestId("rename-save"));
-    await waitForCanvas(page);
+    await expect(page.getByTestId("rename-dialog")).toHaveCount(0);
     await leaveBoard(page);
     await expect(treeRow(page, "board", "SK-010 Second")).toBeVisible();
 
@@ -43,23 +52,26 @@ test.describe("DOC-2: a new board in a project with a prefix is offered the next
     // restoring it cannot create a clash nobody was told about.
     await deleteRow(page, "board", "SK-010 Second");
     await startNewBoard(page, "project", "Sketches");
-    await expect(page.getByTestId("number-input")).toHaveValue("SK-011");
+    await expect(page.getByTestId("new-board-number")).toHaveText("SK-011");
   });
 
   test("without a prefix nothing is suggested, and a board needs no number", async ({ page }) => {
     await startAtHome(page);
     await createProject(page, { name: "Plain" });
     await startNewBoard(page, "project", "Plain");
-    await expect(page.getByTestId("number-input")).toHaveValue("");
-    await expect(page.getByTestId("number-hint")).toHaveCount(0);
-    await expect(page.getByTestId("number-suggest")).toHaveCount(0);
-    await page.getByTestId("rename-input").fill("No number");
-    await press(page, page.getByTestId("rename-save"));
+    await expect(page.getByTestId("new-board-number")).toHaveCount(0);
+    await expect(page.getByTestId("new-board-hint")).not.toContainText("next free number");
+    await keepInlineName(page, newItemField(page), "No number");
     await waitForCanvas(page);
     await expect(page.getByTestId("board-number")).toHaveCount(0);
     await expect(page.getByTestId("board-title")).toHaveText("No number");
     const [board] = (await storedRows(page, "boards")).filter((row) => row.title === "No number");
     expect(board?.number).toBeNull();
+    // Nor is one offered later.
+    await press(page, page.getByTestId("board-title"));
+    await expect(page.getByTestId("number-input")).toHaveValue("");
+    await expect(page.getByTestId("number-hint")).toHaveCount(0);
+    await expect(page.getByTestId("number-suggest")).toHaveCount(0);
   });
 });
 
@@ -70,15 +82,15 @@ test.describe("DOC-3: a duplicate number within a project warns and does not blo
     await createBoard(page, "project", "Sketches", { title: "First" });
     await leaveBoard(page);
 
-    await startNewBoard(page, "project", "Sketches");
-    await page.getByTestId("rename-input").fill("Twin");
+    await createBoard(page, "project", "Sketches", { title: "Twin" });
+    await press(page, page.getByTestId("board-title"));
     await expect(page.getByTestId("number-warning")).toHaveCount(0);
     await page.getByTestId("number-input").fill("sk-001");
     await expect(page.getByTestId("number-warning")).toContainText(
       "is already the number of “First”",
     );
     await press(page, page.getByTestId("rename-save"));
-    await waitForCanvas(page);
+    await expect(page.getByTestId("rename-dialog")).toHaveCount(0);
     await leaveBoard(page);
 
     await expect(treeRow(page, "board", "SK-001 First")).toBeVisible();
@@ -86,7 +98,8 @@ test.describe("DOC-3: a duplicate number within a project warns and does not blo
 
     // The same number in another project is no duplicate.
     await createProject(page, { name: "Other" });
-    await startNewBoard(page, "project", "Other");
+    await createBoard(page, "project", "Other", { title: "Elsewhere" });
+    await press(page, page.getByTestId("board-title"));
     await page.getByTestId("number-input").fill("SK-001");
     await expect(page.getByTestId("number-warning")).toHaveCount(0);
   });

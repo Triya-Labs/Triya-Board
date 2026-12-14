@@ -96,40 +96,47 @@ test.describe("UI-14: every dialog has one layout and closes the same ways", () 
     }
   });
 
-  test("on the home screen: New project, New folder, the item actions, Delete", async ({
+  test("on the home screen: New project, Move to…, Title and number, Delete; the row menu", async ({
     page,
   }) => {
     await openEditor(page);
     await leaveBoard(page);
-    const open =
-      (openerLocator: () => Locator, dialogId: string, after?: () => Promise<void>) => async () => {
-        const opener = openerLocator();
-        await press(page, opener);
-        if (after) await after();
-        const dialog = page.getByTestId(dialogId);
-        await expect(dialog).toBeVisible();
-        return { dialog, opener };
-      };
     const boardActions = () =>
       treeRow(page, "board", "Untitled sketch").getByTestId("tree-actions");
-    const unfiledActions = () => treeRow(page, "project", "Unfiled").getByTestId("tree-actions");
+    /** Opens a dialog from an item of the board's row menu. */
+    const fromMenu = (item: string, dialogId: string) => async () => {
+      const opener = boardActions();
+      await press(page, opener);
+      await press(page, page.getByTestId("tree-menu").getByTestId(`menu-${item}`));
+      const dialog = page.getByTestId(dialogId);
+      await expect(dialog).toBeVisible();
+      return { dialog, opener };
+    };
 
-    await checkDialog(
-      page,
-      open(() => page.getByTestId("new-project"), "project-dialog"),
-    );
-    await checkDialog(page, open(boardActions, "action-sheet"));
-    // A dialog that replaces the item actions gives the keyboard back to the row's button.
-    await checkDialog(
-      page,
-      open(unfiledActions, "name-dialog", () => press(page, page.getByTestId("action-new-folder"))),
-    );
-    await checkDialog(
-      page,
-      open(boardActions, "delete-dialog", () => press(page, page.getByTestId("action-delete"))),
-    );
-    const { dialog } = await open(() => page.getByTestId("new-project"), "project-dialog")();
+    await checkDialog(page, async () => {
+      const opener = page.getByTestId("new-project");
+      await press(page, opener);
+      const dialog = page.getByTestId("project-dialog");
+      await expect(dialog).toBeVisible();
+      return { dialog, opener };
+    });
+    // A dialog that replaces the row menu gives the keyboard back to the row's button.
+    await checkDialog(page, fromMenu("move", "move-dialog"));
+    await checkDialog(page, fromMenu("details", "rename-dialog"));
+    await checkDialog(page, fromMenu("delete", "delete-dialog"));
+
+    // The row menu itself closes with Escape and gives the keyboard back to its button.
+    await press(page, boardActions());
+    await expect(page.getByTestId("tree-menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("tree-menu")).toHaveCount(0);
+    await expect(boardActions()).toBeFocused();
+
+    const { dialog } = await fromMenu("delete", "delete-dialog")();
     await expectOneRowFooter(page, dialog);
+    await page.keyboard.press("Escape");
+    await press(page, page.getByTestId("new-project"));
+    await expectOneRowFooter(page, page.getByTestId("project-dialog"));
   });
 
   test("regression (audit B): the Move dialog with nowhere to go closes with Escape and the ×", async ({
@@ -140,7 +147,7 @@ test.describe("UI-14: every dialog has one layout and closes the same ways", () 
     const opener = treeRow(page, "board", "Untitled sketch").getByTestId("tree-actions");
     const openMove = async () => {
       await press(page, opener);
-      await press(page, page.getByTestId("action-move"));
+      await press(page, page.getByTestId("menu-move"));
       const dialog = page.getByTestId("move-dialog");
       await expect(dialog).toBeVisible();
       return { dialog, opener };
@@ -150,6 +157,9 @@ test.describe("UI-14: every dialog has one layout and closes the same ways", () 
     const { dialog } = await openMove();
     await expect(dialog.getByTestId("move-confirm")).toBeDisabled();
     await expect(dialog.locator("input[type=radio]:not([disabled])")).toHaveCount(0);
+    // It says so, and the keyboard lands on an enabled way out of it (TREE-15).
+    await expect(dialog.getByTestId("move-nowhere")).toBeVisible();
+    await expect(dialog.getByTestId("move-new-folder")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
