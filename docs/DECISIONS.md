@@ -1126,3 +1126,26 @@ D-003 (Pages) and D-018 (push to `main` deploys production). Guide: `docs/DEPLOY
 - **Wrangler is not a dependency.** The workflows pin it (`WRANGLER_VERSION`), and
   `wrangler-action` installs it. `config/wrangler.test.ts` checks the configuration's
   invariants: assets only, the production host, staging on another Worker and host, logs off.
+
+### D-043 · 2026-12-13 · The drawing check measures the app once its offline copy is saved
+
+The drawing half of PERF-1 (D-041) failed on GitHub after Phase 12 at a freehand ratio of 1.11
+to 1.12 against the 1.10 limit (PR 24, then `main`). Shubham asked for the cause to be found and
+fixed with the limit kept.
+
+- **The cause was not the drawing code.** Each measurement opens a fresh browser context, which is
+  the app's first visit: the service worker registers once start-up is over and downloads
+  everything for offline use (671 files, 27 MB, with Chrome compiling every script it caches).
+  That download ran through the measured strokes. A browser trace of the stroke showed the
+  service worker busy for about 0.75 s of the 2 s, and the page's own work per frame higher
+  because of it. Locally, with the same build: 4.96 ms per frame with the download running,
+  4.05 ms with service workers blocked, 3.65 ms once the download had finished, against 4.50 ms
+  for plain Excalidraw. The bench page has no service worker and downloads nothing.
+- **The fix: the app is measured as on every later visit.** In each fresh context the app page
+  first waits until its offline copy is saved (`navigator.serviceWorker.ready`), then reloads,
+  and only then is the drawing put in view and measured. Both pages are therefore measured right
+  after a fresh page load, and the 10 % limit is unchanged. excalidraw.com, which the PRD
+  compares against, is also a PWA that downloads its own offline copy on a first visit.
+- **What stays true.** On the very first visit, drawing in the first seconds competes with that
+  download. It is listed under known issues in STATUS.md. The start-up checks still measure cold
+  first visits, where registering waits until the canvas is up (ARCHITECTURE §11).

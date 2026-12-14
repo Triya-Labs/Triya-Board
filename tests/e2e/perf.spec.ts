@@ -590,6 +590,15 @@ async function measureDrawing(browser: Browser, testInfo: TestInfo): Promise<voi
       const guard = await watchEgress(context, new URL(url).origin);
       const page = await context.newPage();
       await page.goto(url);
+      if (new URL(url).origin === new URL(APP_URL).origin) {
+        // A fresh context is the app's first visit, which downloads everything for offline use
+        // in the background (27 MB, ARCHITECTURE §11). That one-time download would otherwise
+        // run through the measured strokes, and the bench page has no offline copy to fetch.
+        // So the app is measured as on every later visit: the offline copy saved, then a fresh
+        // page load, which is what the bench page gets too.
+        await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+        await page.reload();
+      }
       await page.waitForFunction(
         (count) =>
           (window.__triyaCanvas?.getElements().length ??
