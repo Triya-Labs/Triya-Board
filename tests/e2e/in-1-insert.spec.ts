@@ -142,14 +142,14 @@ test.describe("IN-1, IN-2: inserting PDF pages as reference images", () => {
     await openInsertDialog(page);
     await openPdfInDialog(page, samplePdf([PAGE.A4]), 1);
     // Reference images are the first answer.
-    await expect(page.getByTestId("insert-mode-reference")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("insert-mode-reference")).toHaveAttribute("aria-checked", "true");
     await chooseMode(page, "background");
     await confirmInsert(page);
 
     await openInsertDialog(page);
     await openPdfInDialog(page, samplePdf([PAGE.A4]), 1);
     await expect(page.getByTestId("insert-mode-background")).toHaveAttribute(
-      "aria-pressed",
+      "aria-checked",
       "true",
     );
     await press(page, page.getByTestId("insert-cancel"));
@@ -160,7 +160,7 @@ test.describe("IN-1, IN-2: inserting PDF pages as reference images", () => {
     await openInsertDialog(page);
     await openPdfInDialog(page, samplePdf([PAGE.A4]), 1);
     await expect(page.getByTestId("insert-mode-background")).toHaveAttribute(
-      "aria-pressed",
+      "aria-checked",
       "true",
     );
   });

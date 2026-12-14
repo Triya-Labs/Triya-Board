@@ -25,24 +25,11 @@ export interface RevisionsUiProps {
  * flow. The draft state (REV-9) is shown by the editor's document island. Which of them is open is the controller's state, so the canvas
  * menu and the board bar can open them too.
  */
-export function RevisionsUi({
-  controller,
-  boardId,
-  draftHash,
-  issuedHash,
-  readOnly,
-}: RevisionsUiProps) {
+export function RevisionsUi({ controller, readOnly }: RevisionsUiProps) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  const [, navigate] = useLocation();
   const { revisions, busy } = state;
   // A read-only window can look at the list and take PDFs, and nothing else.
   const dialog = readOnly && state.dialog?.kind !== "casual-export" ? undefined : state.dialog;
-  const latest = revisions?.at(-1);
-  const changed =
-    latest !== undefined &&
-    draftHash !== undefined &&
-    issuedHash != null &&
-    draftHash !== issuedHash;
 
   return (
     <>
@@ -54,16 +41,6 @@ export function RevisionsUi({
         <div className="tb-revisions-busy" role="status" data-testid="revisions-busy">
           {busy}
         </div>
-      ) : null}
-      {state.panelOpen ? (
-        <RevisionPanel
-          controller={controller}
-          revisions={revisions}
-          readOnly={readOnly}
-          busy={busy !== undefined}
-          state={latest ? (changed ? "changed" : "issued") : "never"}
-          onOpen={(revisionId) => navigate(`/b/${boardId}/r/${revisionId}`)}
-        />
       ) : null}
       {dialog?.kind === "no-sheet" ? (
         <ConfirmDialog
@@ -232,6 +209,38 @@ interface RevisionPanelProps {
   /** Whether the board was ever issued, and whether it has changed since. */
   readonly state: "never" | "issued" | "changed";
   readonly onOpen: (revisionId: string) => void;
+}
+
+/**
+ * The dock's Revisions tab (UI-11): today's revision list, as it was in its own panel. Phase 20
+ * gives the tab its new content.
+ */
+export function RevisionsDockPanel({
+  controller,
+  boardId,
+  draftHash,
+  issuedHash,
+  readOnly,
+}: RevisionsUiProps) {
+  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const [, navigate] = useLocation();
+  const { revisions, busy } = state;
+  const latest = revisions?.at(-1);
+  const changed =
+    latest !== undefined &&
+    draftHash !== undefined &&
+    issuedHash != null &&
+    draftHash !== issuedHash;
+  return (
+    <RevisionPanel
+      controller={controller}
+      revisions={revisions}
+      readOnly={readOnly}
+      busy={busy !== undefined}
+      state={latest ? (changed ? "changed" : "issued") : "never"}
+      onOpen={(revisionId) => navigate(`/b/${boardId}/r/${revisionId}`)}
+    />
+  );
 }
 
 /**

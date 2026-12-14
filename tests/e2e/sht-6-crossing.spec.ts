@@ -130,6 +130,8 @@ test.describe("SHT-6: what crosses a sheet's edge", () => {
     // Back on the sheet, it is neither reported nor dimmed.
     await undo(page);
     await expect(overlay(page)).toHaveAttribute("data-dimmed", "0");
+    // The canvas's Undo is outside the dock, which closes over the canvas on a tap outside it.
+    await openSheetList(page);
     await expect(sheetRow(page, 1)).toHaveAttribute("data-crossing", "0");
     await expect(sheetRow(page, 1).getByTestId("sheet-crossing")).toHaveCount(0);
     expect(await overlayAlphaAt(page, parts.outside)).toBe(0);

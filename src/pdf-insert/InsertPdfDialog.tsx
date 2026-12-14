@@ -1,6 +1,6 @@
 import "./insert.css";
 import type { CSSProperties, DragEvent, PointerEvent as ReactPointerEvent } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { INSERT_THUMBNAIL_WIDTH_PX, PDF_PREVIEW_MAX_PIXELS } from "@/core/limits";
 import type { InsertMode, PageRegion } from "@/core/pdfInsert";
 import { formatBytes, isLargePage, parseInsertMode } from "@/core/pdfInsert";
@@ -11,10 +11,12 @@ import type { OpenedPdf } from "@/pdf";
 import { loadPdfReader } from "@/pdf";
 import { storageGate } from "@/storage";
 import { Dialog } from "@/ui/Dialog";
+import { RadioGroup } from "@/ui/kit/RadioGroup";
 import { showNotice } from "@/ui/noticeStore";
 import { showStorageFull } from "@/ui/storageFullStore";
 import type { InsertResult } from "./insertPages";
 import { insertPages } from "./insertPages";
+import { chosenCount, placementSummary } from "./summary";
 
 /** Where the last insert mode is remembered (IN-4). */
 export interface InsertModeStore {
@@ -216,6 +218,11 @@ export function InsertPdfDialog({ canvas, sheets, modes, onClose }: InsertPdfDia
       })
     : [];
 
+  const sheetsOnBoard = useSyncExternalStore(
+    sheets.subscribe,
+    () => sheets.getState().sheets.length,
+  );
+  const summary = placementSummary(selected.size, mode, sheetsOnBoard);
   const busy = step.kind === "inserting" || step.kind === "opening";
   const cropping = step.kind === "crop" ? step.pageNumber : undefined;
 
@@ -316,24 +323,27 @@ export function InsertPdfDialog({ canvas, sheets, modes, onClose }: InsertPdfDia
       )}
 
       {document !== undefined && cropping === undefined ? (
-        <fieldset className="tb-insert__modes" disabled={busy || mode === undefined}>
-          <legend>Put the pages on the board as</legend>
-          <div className="tb-insert__mode-row">
-            {MODES.map((option) => (
-              <button
-                key={option.mode}
-                type="button"
-                className="tb-button tb-insert__mode"
-                aria-pressed={option.mode === mode}
-                data-testid={`insert-mode-${option.mode}`}
-                onClick={() => chooseMode(option.mode)}
-              >
-                <span className="tb-insert__mode-label">{option.label}</span>
-                <span className="tb-insert__mode-hint">{option.hint}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <div className="tb-insert__modes">
+          <RadioGroup<InsertMode>
+            label="Put the pages on the board as"
+            look="list"
+            value={mode ?? null}
+            options={MODES.map((option) => ({
+              value: option.mode,
+              label: option.label,
+              detail: option.hint,
+              testId: `insert-mode-${option.mode}`,
+              disabled: busy || mode === undefined,
+            }))}
+            onChange={chooseMode}
+          />
+        </div>
+      ) : null}
+
+      {document !== undefined && cropping === undefined && summary ? (
+        <p className="tb-insert__summary" data-testid="insert-summary">
+          {summary}
+        </p>
       ) : null}
 
       {cropping === undefined && largeSelected.length > 0 ? (
@@ -438,7 +448,10 @@ function PageGrid({ document, selected, disabled, onToggle, onCrop, onSelectAll 
       <div className="tb-insert__pages-header">
         <p>
           <strong>{document.name}</strong>, {plural(count, "page")}. Tap pages to choose them, or
-          crop a region of one.
+          crop a region of one. It is read on this device and never sent.
+          <span className="tb-insert__count" role="status" data-testid="insert-count">
+            {chosenCount(selected.size, count)}
+          </span>
         </p>
         {count > 1 ? (
           <button

@@ -47,13 +47,11 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       "Rename",
       "Title and number…",
       // Insert
-      "Add a sheet…",
-      "Fit a sheet around my content",
+      "Sheets (0)",
       "Insert PDF pages…",
       // Output
       "Download draft PDF",
       "Issue revision…",
-      "Sheets",
       "Revisions",
       "Export image...",
       // View

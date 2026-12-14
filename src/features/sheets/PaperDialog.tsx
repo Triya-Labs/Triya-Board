@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SheetChoice } from "@/core/sheets";
-import { Dialog } from "@/ui/Dialog";
+import { Button } from "@/ui/kit/Button";
+import { Dialog } from "@/ui/kit/Dialog";
 import { PaperFields } from "@/ui/PaperFields";
 
 export interface PaperDialogProps {
@@ -12,7 +13,7 @@ export interface PaperDialogProps {
   readonly onCancel: () => void;
 }
 
-/** Chooses a paper size and an orientation (SHT-1), for a new sheet or an existing one. */
+/** Chooses a paper size and an orientation (SHT-1, UI-12), for a new sheet or an existing one. */
 export function PaperDialog({
   heading,
   confirmLabel,
@@ -31,12 +32,12 @@ export function PaperDialog({
     >
       <PaperFields choice={choice} onChange={setChoice} />
       <div className="tb-dialog__actions">
-        <button type="button" className="tb-button" data-testid="paper-cancel" onClick={onCancel}>
+        <Button data-testid="paper-cancel" onClick={onCancel}>
           Cancel
-        </button>
-        <button type="submit" className="tb-button tb-button--primary" data-testid="paper-confirm">
+        </Button>
+        <Button type="submit" variant="primary" data-testid="paper-confirm">
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { andWaitForSave, boardPath, chooseFromPdfMenu, drawShape } from "./canvas.ts";
+import { closeDock } from "./dock.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 import type { SheetOnCanvas } from "./sheets.ts";
@@ -35,18 +36,18 @@ export async function waitForRevisions(page: Page): Promise<void> {
   await expect(page.getByTestId("revisions-ready")).toBeAttached();
 }
 
-/** Opens the revision list from the PDF menu. */
+/** Opens the revision list, the dock's Revisions tab, from the PDF menu. */
 export async function openRevisionList(page: Page): Promise<Locator> {
   await waitForRevisions(page);
   const panel = page.getByTestId("revision-panel");
-  if ((await panel.count()) === 0) await chooseFromPdfMenu(page, "revisions");
+  if (!(await panel.isVisible())) await chooseFromPdfMenu(page, "revisions");
   await expect(panel).toBeVisible();
   return panel;
 }
 
+/** Closes the dock the revision list is in. */
 export async function closeRevisionList(page: Page): Promise<void> {
-  if ((await page.getByTestId("revision-panel").count()) === 0) return;
-  await press(page, page.getByTestId("revision-panel-close"));
+  await closeDock(page);
   await expect(page.getByTestId("revision-panel")).toHaveCount(0);
 }
 

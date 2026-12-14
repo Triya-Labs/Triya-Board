@@ -147,7 +147,8 @@ export interface SheetsState {
   readonly dim: DimModel;
   /** True while something is dragged or resized. The overlay shows nothing meanwhile. */
   readonly moving: boolean;
-  readonly panelOpen: boolean;
+  /** True while the board has nothing on it but sheets and their strips: nothing to fit. */
+  readonly blank: boolean;
   readonly dialog: SheetsDialog | undefined;
   /** The paper offered for the next sheet (SHT-2). */
   readonly choice: SheetChoice;
@@ -199,8 +200,6 @@ export interface SheetsController {
    */
   sceneForIssue(revisions: readonly StripRevision[]): Promise<readonly SceneElement[] | undefined>;
 
-  togglePanel(): void;
-  closePanel(): void;
   /** Opens the paper chooser for a new sheet. */
   startPlacing(): void;
   /** Opens the paper chooser for an existing sheet. */
@@ -210,7 +209,8 @@ export interface SheetsController {
   /** Places a sheet of this paper in the middle of the view and remembers the choice. */
   place(choice: SheetChoice): void;
   changePaper(sheetId: string, choice: SheetChoice): void;
-  move(sheetId: string, by: -1 | 1): void;
+  /** Moves a sheet this many places up (negative) or down the list, as one undo step. */
+  move(sheetId: string, by: number): void;
   remove(sheetId: string): void;
   /** Brings a sheet into view. */
   jumpTo(sheetId: string): void;
@@ -292,7 +292,7 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
     sheets: NO_SHEETS,
     dim: NO_DIM,
     moving: false,
-    panelOpen: false,
+    blank: true,
     dialog: undefined,
     choice: DEFAULT_SHEET_CHOICE,
     strip: STRIP_NOT_READY,
@@ -362,6 +362,7 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
       sheets: same ? state.sheets : sheets,
       dim: dimModel(elements, sheets),
       moving: false,
+      blank: !elements.some(isContent),
     });
     askAuthorOnce();
   };
@@ -549,8 +550,6 @@ export function createSheetsController(options: SheetsControllerOptions): Sheets
       }
     },
 
-    togglePanel: () => update({ panelOpen: !state.panelOpen }),
-    closePanel: () => update({ panelOpen: false }),
     startPlacing: () => update({ dialog: { kind: "place" } }),
     startChanging: (sheetId) => update({ dialog: { kind: "change", sheetId } }),
     closeDialog: () => update({ dialog: undefined }),

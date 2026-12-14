@@ -126,6 +126,7 @@
   --tb-on-danger: #ffffff;
   /* Paper is white in both themes: a PDF page, a sheet preview (CAN-3). */
   --tb-paper: #ffffff;
+  --tb-on-paper: #1e1e1e;
   --tb-paper-shadow: 0 1px 4px rgb(0 0 0 / 25%);
   --tb-highlight: rgb(105 101 219 / 15%);
   --tb-crossing: #d93025;
@@ -135,8 +136,11 @@
   --tb-picture-filter: none;
 
   /* ---- Layout (REDESIGN.md §5.3) ---- */
-  /* Width the right-hand dock takes from the canvas when it is docked (Phase 15). */
+  /* Width the right-hand dock takes from the canvas when it is docked (Phase 15): set by the
+     canvas to the dock's real width while it is docked, 0 otherwise. */
   --tb-dock-w: 0px;
+  /* The dock's own width, docked or over the canvas (UI-11: 320 to 360 px). */
+  --tb-dock-panel-w: 340px;
   /* Height of the bottom row of controls, from the bottom of the screen to its top edge. */
   --tb-bar-h: 72px;
   --tb-safe-top: env(safe-area-inset-top, 0px);

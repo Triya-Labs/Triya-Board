@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
-import { chooseFromMainMenu, openEditor } from "./canvas.ts";
+import { openEditor } from "./canvas.ts";
+import { openDockTab } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { leaveBoard, treeRow } from "./home.ts";
 import { dialogFitProblems } from "./touchAudit.ts";
@@ -83,17 +84,18 @@ test.describe("UI-14: every dialog has one layout and closes the same ways", () 
       await expect(dialog).toBeVisible();
       return { dialog, opener };
     };
-    // Add a sheet is in the main menu (UI-8): the keyboard goes back to the menu's button.
-    const fromMenu = (itemId: string, dialogId: string) => async () => {
-      const opener = page.getByTestId("main-menu-trigger");
-      await chooseFromMainMenu(page, itemId);
+    // Add sheet is in the dock's Sheets tab (UI-12): the keyboard goes back to it.
+    const fromDock = (itemId: string, dialogId: string) => async () => {
+      await openDockTab(page, "sheets");
+      const opener = page.getByTestId(itemId);
+      await press(page, opener);
       const dialog = page.getByTestId(dialogId);
       await expect(dialog).toBeVisible();
       return { dialog, opener };
     };
     for (const opens of [
       fromBar("board-title", "rename-dialog"),
-      fromMenu("add-sheet", "paper-dialog"),
+      fromDock("sheet-add", "paper-dialog"),
       fromBar("backup-status", "backup-dialog"),
     ]) {
       await checkDialog(page, opens);

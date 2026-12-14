@@ -16,9 +16,6 @@ export interface CanvasLibraryItem {
   readonly elements: readonly StoredElement[];
 }
 
-/** The sidebar tab the library panel is in. Excalidraw's own library tab is never shown. */
-export const LIBRARY_TAB = "triya-library";
-
 /** What Excalidraw hands `onLibraryChange`: its whole library, as plain objects. */
 interface ChangedItem {
   readonly id: string;

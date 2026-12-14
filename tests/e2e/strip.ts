@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { boardPath, chooseFromPdfMenu } from "./canvas.ts";
+import { closeDock } from "./dock.ts";
 import { press } from "./fixtures.ts";
 import { storedRows } from "./home.ts";
 
@@ -125,14 +126,14 @@ export async function answerAuthorPrompt(page: Page, name: string): Promise<void
 
 export type StripVariantName = "none" | "minimal" | "minimal-with-revisions";
 
-/** Chooses the board's title strip in the sheet list, and closes the list again. */
+/** Chooses the board's title strip in the dock's Sheets tab, and closes the dock again. */
 export async function chooseStripVariant(page: Page, variant: StripVariantName): Promise<void> {
   const panel = page.getByTestId("sheet-panel");
-  if ((await panel.count()) === 0) await chooseFromPdfMenu(page, "sheets");
+  if (!(await panel.isVisible())) await chooseFromPdfMenu(page, "sheets");
   await expect(panel).toBeVisible();
   await press(page, page.getByTestId(`strip-${variant}`));
   await expect(page.getByTestId("strip-variant")).toHaveAttribute("data-variant", variant);
-  await press(page, page.getByTestId("sheet-panel-close"));
+  await closeDock(page);
   await expect(page.getByTestId("sheet-panel")).toHaveCount(0);
 }
 

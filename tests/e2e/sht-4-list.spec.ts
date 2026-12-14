@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { boardPath, drawShape, openEditor, openMainMenu } from "./canvas.ts";
+import { closeDock } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
   drawnTypes,
@@ -50,7 +51,7 @@ test.describe("SHT-4: the sheet list", () => {
     expect(await sheetListRows(page)).toEqual(["1 A3 landscape"]);
     await expect(page.getByTestId("sheet-list-empty")).toHaveCount(0);
 
-    await press(page, page.getByTestId("sheet-panel-close"));
+    await closeDock(page);
     await expect(panel).toHaveCount(0);
   });
 
@@ -141,6 +142,8 @@ test.describe("SHT-4: the sheet list", () => {
       .toEqual(["1 A4 portrait", "2 A3 landscape", "3 Letter landscape"]);
 
     await undo(page);
+    // The canvas's Undo is outside the dock, which closes over the canvas on a tap outside it.
+    await openSheetList(page);
     await expect
       .poll(() => sheetListRows(page))
       .toEqual(["1 A3 landscape", "2 A4 portrait", "3 Letter landscape"]);
@@ -192,6 +195,8 @@ test.describe("SHT-4: the sheet list", () => {
 
     // One undo puts the sheet back where it was in the list, with the rectangle on it.
     await undo(page);
+    // The canvas's Undo is outside the dock, which closes over the canvas on a tap outside it.
+    await openSheetList(page);
     await expect
       .poll(() => sheetListRows(page))
       .toEqual(["1 A3 landscape", "2 A4 portrait", "3 Letter landscape"]);
@@ -239,6 +244,8 @@ test.describe("SHT-4: the sheet list", () => {
 
     // One undo brings the old paper back.
     await undo(page);
+    // The canvas's Undo is outside the dock, which closes over the canvas on a tap outside it.
+    await openSheetList(page);
     await expect.poll(() => sheetListRows(page)).toEqual(["1 A3 landscape"]);
     expect((await sheetsOnCanvas(page))[0]?.width).toBeCloseTo(sheet.width, 3);
   });
@@ -254,7 +261,7 @@ test.describe("SHT-4: the sheet list", () => {
     await openEditor(second, boardPath(page));
     await expect(second.getByTestId("editor")).toHaveAttribute("data-role", "viewer");
     await openMainMenu(second);
-    await expect(second.getByTestId("menu-add-sheet")).toHaveCount(0);
+    await expect(second.getByTestId("menu-insert-pdf")).toHaveCount(0);
     await second.keyboard.press("Escape");
     await openSheetList(second);
     await expect.poll(() => sheetListRows(second)).toEqual(["1 A3 landscape", "2 A4 portrait"]);

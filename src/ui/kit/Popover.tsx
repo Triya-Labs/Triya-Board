@@ -103,6 +103,7 @@ export function Popover({
     // biome-ignore lint/a11y/noStaticElementInteractions: the role is dialog or menu (a prop); it only keeps keys from the canvas.
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: same: the role comes from a prop, and both roles take a label.
     <div
+      data-prevent-outside-click
       ref={panel}
       role={role}
       aria-label={label}

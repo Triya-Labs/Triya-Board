@@ -986,7 +986,7 @@ Built in Phase 11 (D-040).
   "Take over editing here"). The status opens a popover ("Saved in this browser" and the backup
   status). The island measures Excalidraw's menu button and toolbar (`src/excalidraw/topRow.ts`)
   so the title shortens before it reaches the toolbar; the number never shortens. *Top-right*:
-  the PDF menu (Download draft PDF, Issue revision…, Sheets, Revisions) through Excalidraw's
+  the PDF menu (Download draft PDF, Issue revision…, Sheets (n), Revisions) through Excalidraw's
   `renderTopRightUI`, beside the sidebar trigger. *Bottom row* (Excalidraw's footer): the
   compact backup status on the left (STO-3), the view group on the right (style as a Clean |
   Hand-drawn segmented control, Grid and Snap switches), then Excalidraw's help. *Right*: the
@@ -997,7 +997,21 @@ Built in Phase 11 (D-040).
   first element or until dismissed (remembered per device in `settings`).
 - **Upright iPad.** Below 900 px wide in portrait, the document island and the PDF button sit in a
   row of their own under the canvas; Excalidraw's bottom row keeps the backup status and the
-  view group. The library sidebar carries its own copy of the backup status.
+  view group. The dock carries its own copy of the backup status under every tab.
+- **The dock** (1.1, Phase 15, UI-11 … UI-13, D-060 … D-064). Excalidraw's `DefaultSidebar` on
+  the right, with the tabs Library, Sheets (n), Revisions and Excalidraw's own Find
+  (`src/excalidraw/Dock.tsx`; rules in `dock.ts`). One body shows at a time; our tabs stay
+  mounted, so each keeps its scroll and state. Pinned and with a canvas wider than
+  `DOCK_MIN_CANVAS_WIDTH_PX`, it sits beside the canvas (`--tb-dock-w`, the rail 12 px to its
+  left); otherwise it lies over the canvas, the rail goes under it, and Escape or a tap outside
+  closes it. The last tab and the pin are in `settings.dock`. The canvas API has
+  `openDock(tab)`, `closeDock()`, `dockTab()` and `dockMode()`; `tools.tsx` hands the tab bodies
+  in as `dock` (`DockContent`). *Sheets*: Add sheet and Fit to drawing (disabled with a reason on
+  a blank board), the list with a drag handle, up/down and a paper chip ("A3 · L") that opens
+  the paper chooser (radio groups, a picture of the paper, live sizes), Insert PDF…, and the
+  title strip as a radio group with its source and "Reset to project default", and the author
+  line as it prints. *Library*: the starter grid leads while My library is empty; Add selection
+  needs a selection. *Revisions*: the revision list (its content is Phase 20's).
 
 ## 12. Performance (PERF-1)
 

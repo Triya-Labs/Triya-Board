@@ -158,17 +158,17 @@ export function reorderSheets(
   return reconcile(next, context).elements;
 }
 
-/** Moves a sheet one place up (-1) or down (+1) the sheet list. */
+/** Moves a sheet `by` places up (negative) or down (positive) the sheet list; past either end, nothing. */
 export function moveSheet(
   elements: readonly SceneElement[],
   sheetId: string,
-  by: -1 | 1,
+  by: number,
   context: ReconcileContext = {},
 ): readonly SceneElement[] {
   const ids = findSheets(elements).map((sheet) => sheet.element.id);
   const from = ids.indexOf(sheetId);
-  const to = from + by;
-  if (from < 0 || to < 0 || to >= ids.length) return elements;
+  const to = from + Math.trunc(by);
+  if (from < 0 || to === from || to < 0 || to >= ids.length) return elements;
   ids.splice(to, 0, ...ids.splice(from, 1));
   return reorderSheets(elements, ids, context);
 }

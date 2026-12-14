@@ -10,8 +10,9 @@ import { expect, test } from "./fixtures.ts";
 /** Triya Board's own items, by group, in order. */
 const GROUPS = {
   Board: ["home", "quick-sketch", "rename-inline", "rename-board"],
-  Insert: ["add-sheet", "fit-sheet", "insert-pdf"],
-  Output: ["export-pdf", "issue-revision", "sheets", "revisions"],
+  // "Sheets (n)" opens the dock's Sheets tab, where Add sheet and Fit to drawing are (UI-12).
+  Insert: ["sheets", "insert-pdf"],
+  Output: ["export-pdf", "issue-revision", "revisions"],
   View: ["toggle-style", "toggle-theme"],
   Help: ["about"],
 };

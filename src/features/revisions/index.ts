@@ -19,7 +19,7 @@ export type {
   RevisionsState,
 } from "./controller";
 export { RevisionScreen } from "./RevisionScreen";
-export { RevisionsUi } from "./RevisionsUi";
+export { RevisionsDockPanel, RevisionsUi } from "./RevisionsUi";
 
 /** What the editor supplies; the rest is the same for every board. */
 export type RevisionsHost = Omit<RevisionsControllerOptions, "saveFile" | "notify">;

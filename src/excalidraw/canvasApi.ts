@@ -1,7 +1,7 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { pickPersistedAppState } from "@/core/appState";
 import { copyForPlacing } from "@/core/library";
-import { EDIT_TEXT_RETRIES, EDIT_TEXT_RETRY_MS } from "@/core/limits";
+import { DOCK_MIN_CANVAS_WIDTH_PX, EDIT_TEXT_RETRIES, EDIT_TEXT_RETRY_MS } from "@/core/limits";
 import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model";
 import type { SceneElement } from "@/core/sheets";
 import type { StyleMode } from "@/core/style";
@@ -9,10 +9,13 @@ import { styleAppState } from "@/core/style";
 import type { PrintTools } from "@/pdf";
 import type { SceneTools } from "./applyElements";
 import { mergeScene } from "./applyElements";
+import type { DockMode, DockTab } from "./dock";
+import { DOCK_SIDEBAR, dockMode, dockTabOf, sidebarTab } from "./dock";
 import type { CanvasFile } from "./files";
 import { canvasFileToStoredFile } from "./files";
 import type { CanvasLibraryItem, LibraryHub } from "./library";
-import { createLibraryHub, LIBRARY_TAB } from "./library";
+import { createLibraryHub } from "./library";
+import { afterPointerRelease, primaryPointerHeld, install as watchPointer } from "./pointerHeld";
 import type { PrintRuntime } from "./printTools";
 import { createPrintTools } from "./printTools";
 import type { MeasuredText, TextMeasurer } from "./textMeasurer";
@@ -171,9 +174,28 @@ export interface CanvasApi {
   placeElements(elements: readonly StoredElement[]): string[];
   /** A picture of shapes for the library panel, as SVG markup, in the screen's theme. */
   previewElements(elements: readonly StoredElement[]): Promise<string>;
-  /** Opens the library in the sidebar. */
+  /** Opens the library in the dock. */
   openLibrary(): void;
+  /**
+   * Opens the dock on a tab (UI-11), or shows that tab if the dock is open. While a pointer is
+   * down on the canvas it waits for it to go up, so the drawing never moves under the pointer.
+   */
+  openDock(tab: DockTab): void;
+  /** Closes the dock. */
+  closeDock(): void;
+  /** The tab the dock shows, or null while it is closed. */
+  dockTab(): DockTab | null;
+  /** How the dock is shown now: closed, over the canvas, or beside it. */
+  dockMode(): DockMode;
 }
+
+/** What the canvas API knows of the dock beyond Excalidraw's own state. */
+export interface DockFacts {
+  /** Whether the dock is pinned open (Excalidraw's `docked`). */
+  readonly pinned: () => boolean;
+}
+
+const UNPINNED: DockFacts = { pinned: () => false };
 
 /** A pointer that went down on the canvas. */
 export interface CanvasPointerDown {
@@ -313,7 +335,9 @@ export function createCanvasApi(
   isGone: () => boolean = () => false,
   tools: CanvasTools = NO_TOOLS,
   library: LibraryHub = createLibraryHub(),
+  dock: DockFacts = UNPINNED,
 ): CanvasApi {
+  watchPointer();
   let print: PrintTools | undefined;
   const canvas: CanvasApi = {
     getElements: () => api.getSceneElements(),
@@ -573,13 +597,47 @@ export function createCanvasApi(
     },
 
     openLibrary() {
+      canvas.openDock("library");
+    },
+
+    openDock(tab) {
       if (isGone()) return;
-      api.updateScene({
-        appState: { openSidebar: { name: "default", tab: LIBRARY_TAB } } as unknown as Pick<
-          AppState,
-          never
-        >,
-      });
+      const open = () => {
+        if (isGone()) return;
+        api.updateScene({
+          appState: {
+            openSidebar: { name: DOCK_SIDEBAR, tab: sidebarTab(tab) },
+          } as unknown as Pick<AppState, never>,
+        });
+      };
+      // Docking narrows the canvas: never while a pointer is down on it. Excalidraw leaves
+      // `cursorButton` at "down" after a right click (its context menu takes the pointer up), so
+      // the button actually held decides, as the window saw it.
+      if (api.getAppState().cursorButton !== "down" || !primaryPointerHeld()) {
+        open();
+        return;
+      }
+      afterPointerRelease(open);
+    },
+
+    closeDock() {
+      if (isGone() || api.getAppState().openSidebar?.name !== DOCK_SIDEBAR) return;
+      api.updateScene({ appState: { openSidebar: null } as unknown as Pick<AppState, never> });
+    },
+
+    dockTab() {
+      const open = api.getAppState().openSidebar;
+      return open?.name === DOCK_SIDEBAR ? (dockTabOf(open.tab) ?? null) : null;
+    },
+
+    dockMode() {
+      const appState = api.getAppState();
+      return dockMode(
+        appState.openSidebar,
+        dock.pinned(),
+        appState.width,
+        DOCK_MIN_CANVAS_WIDTH_PX,
+      );
     },
 
     showElements(ids, fill) {

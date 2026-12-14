@@ -426,14 +426,30 @@ worker, so one test's deployment cannot disturb another. One test draws a moment
   island background, shadow, corners and font, light and dark; control heights per input.
   `ui-zones.spec.ts`: Triya Board's surfaces (document island, PDF menu, view group, rail,
   first-use cue, instruction line, toasts) overlap nothing of Excalidraw's or each other at the
-  seven viewports, with a 70-character title, an annotation tool active and the library sidebar
-  open or docked (later phases add their surfaces). `ui-dialogs.spec.ts`: dialogs on a board and on Home are
+  seven viewports, with a 70-character title, an annotation tool active and the dock open on
+  every tab or pinned (Phase 21 adds the Explorer). `ui-dialogs.spec.ts`: dialogs on a board and on Home are
   named, have a ×, close with ×, with Escape inside and with Escape from the page, give focus
   back, and keep the footer on one row at 1024 × 768 and on an upright iPad; the Move dialog with
   nowhere to go is the regression case. `ui-startup.spec.ts`: the first frame (a
   `requestAnimationFrame` hook from `addInitScript`) has the remembered theme and the skeleton.
   `ui-gallery.spec.ts`: the gallery at `BENCH_URL/dev/gallery/`, its keyboard behaviour, and that
   `dist` has no gallery.
+
+### The dock (from Phase 15)
+
+- `src/excalidraw/dock.test.ts`: when the dock is closed, over the canvas or docked; tab names
+  and labels; the remembered tab and pin. `src/features/sheets/labels.test.ts`: paper chips, the
+  strip's source line, the author line, where a dragged row lands. `src/pdf-insert/summary.test.ts`.
+- Helpers in `tests/e2e/dock.ts`: `openDockTab(page, tab)`, `closeDock`, `pinDock`, `dockMode`
+  (from the canvas test hook). `openLibrary`, `openSheetList`, `openRevisionList` open their tab;
+  `placeSheet` and `fitToDrawing` close the dock again when they opened it. Tests set the
+  viewport to choose overlay or docked, never a class (Excalidraw docks above 1229 px of canvas).
+- `ui-11-dock.spec.ts`: Sheets → Library → Revisions → Find, one body shown and only it in the
+  tab order, over the canvas and pinned; Escape order and focus back to the launcher; scroll and
+  the board's selection kept across tabs; the Library tab (UI-13). `ui-12-sheets-tab.spec.ts`:
+  Fit to drawing, paper and strip radio groups by role, paper chips, reordering by buttons and by
+  the handle (mouse and touch), and no label cut off in the dock or its dialogs at the seven
+  viewports. `ui-zones.spec.ts` checks every tab over the canvas and the rail beside a pinned dock.
 
 ### Board thumbnails (from Phase 18)
 

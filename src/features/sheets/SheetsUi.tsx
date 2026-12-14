@@ -1,5 +1,5 @@
 import "./sheets.css";
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { MIN_PRINTED_TEXT_PT } from "@/core/limits";
 import { sheetLabel } from "@/core/sheets";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
@@ -7,7 +7,6 @@ import { showNotice } from "@/ui/noticeStore";
 import { AuthorDialog } from "./AuthorDialog";
 import type { FitProposal, SheetsController } from "./controller";
 import { PaperDialog } from "./PaperDialog";
-import { SheetPanel } from "./SheetPanel";
 
 export interface SheetsUiProps {
   readonly controller: SheetsController;
@@ -38,29 +37,20 @@ export function fitSheetAroundContent(controller: SheetsController): void {
 }
 
 /**
- * Triya Board's sheet screens on the editor: the sheet list and the dialogs. Which of them is
- * open is the controller's state, so the canvas menu and the board bar can open them too.
+ * Triya Board's sheet dialogs on the editor: paper, author, and text that would print too small.
+ * Which of them is open is the controller's state, so the dock's Sheets tab, the canvas menu and
+ * the first-use cue can open them. The sheet list itself is the dock's Sheets tab (SheetsTab).
  */
 export function SheetsUi({ controller, readOnly }: SheetsUiProps) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  const { sheets, panelOpen, choice, strip } = state;
+  const { sheets, choice, strip } = state;
   // A read-only window can look at the list and nothing else.
   const dialog = readOnly ? undefined : state.dialog;
-  const fit = useCallback(() => fitSheetAroundContent(controller), [controller]);
   const changing =
     dialog?.kind === "change" ? sheets.find((sheet) => sheet.id === dialog.sheetId) : undefined;
 
   return (
     <>
-      {panelOpen ? (
-        <SheetPanel
-          controller={controller}
-          sheets={sheets}
-          readOnly={readOnly}
-          strip={strip}
-          onFit={fit}
-        />
-      ) : null}
       {/* Says that the board's title strip data has been read. For the end-to-end tests. */}
       {strip.ready ? <span hidden data-testid="strip-ready" data-variant={strip.variant} /> : null}
       {dialog?.kind === "author" ? (

@@ -1,15 +1,17 @@
 import type { Page } from "@playwright/test";
-import {
-  drawShape,
-  elementTypes,
-  interactiveCanvas,
-  openEditor,
-  openMainMenu,
-  typeText,
-} from "./canvas.ts";
+import { drawShape, elementTypes, interactiveCanvas, openEditor, typeText } from "./canvas.ts";
+import { closeDock, openDockTab } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 import type { SheetOnCanvas } from "./sheets.ts";
-import { openSheetList, sheetInView, sheetRow, sheetsOnCanvas, undo, zoomOutTo } from "./sheets.ts";
+import {
+  fitToDrawing,
+  openSheetList,
+  sheetInView,
+  sheetRow,
+  sheetsOnCanvas,
+  undo,
+  zoomOutTo,
+} from "./sheets.ts";
 import { skipAuthorPrompt } from "./strip.ts";
 
 const mm = (value: number) => (value * 96) / 25.4;
@@ -56,11 +58,8 @@ async function shapes(page: Page): Promise<Shape[]> {
   });
 }
 
-/** Runs "Fit a sheet around my content" from the canvas menu. */
-async function fitFromMenu(page: Page): Promise<void> {
-  await openMainMenu(page);
-  await press(page, page.getByTestId("menu-fit-sheet"));
-}
+/** Runs "Fit to drawing" from the dock's Sheets tab. */
+const fitFromMenu = fitToDrawing;
 
 /**
  * Takes the selection away, so that a fit looks at the whole canvas: a click on a bare place,
@@ -79,6 +78,8 @@ async function waitForSheets(page: Page, count: number): Promise<SheetOnCanvas[]
   // The first sheet on a device asks for the author's name (TTL-3); not what this is about.
   await skipAuthorPrompt(page);
   await expect.poll(async () => (await sheetsOnCanvas(page)).length).toBe(count);
+  // Fit to drawing is in the dock, which lies over the canvas: out of the way of the checks.
+  await closeDock(page);
   const sheets = await sheetsOnCanvas(page);
   // The newest sheet is the last one drawn, and it is brought into view.
   const newest = sheets.at(-1);
@@ -199,11 +200,14 @@ test.describe("SHT-5: fit a sheet around my content", () => {
 
   test("with nothing to fit around, the app says so and places nothing", async ({ page }) => {
     await openEditor(page);
-    await fitFromMenu(page);
-    await expect(notices(page)).toContainText("There is nothing to fit a sheet around yet");
+    // On a blank board "Fit to drawing" cannot be pressed, and says why (UI-12).
+    await openDockTab(page, "sheets");
+    await expect(page.getByTestId("sheet-fit")).toBeDisabled();
+    await expect(page.getByTestId("sheet-fit-reason")).toHaveText(
+      "Draw something first: Fit to drawing puts a sheet around it.",
+    );
     expect(await elementTypes(page)).toEqual([]);
-    await press(page, page.getByTestId("notice-dismiss"));
-    await expect(notices(page)).toHaveCount(0);
+    await closeDock(page);
 
     // Once everything is on a sheet, there is nothing left over either.
     await drawShape(page, "rectangle", { x: 0.5, y: 0.4 }, { x: 0.6, y: 0.5 });

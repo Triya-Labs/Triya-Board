@@ -7,8 +7,10 @@ export interface PdfMenuProps {
   /** Undefined until the revision tools are loaded. */
   readonly onDownloadDraft: (() => void) | undefined;
   readonly onIssue: (() => void) | undefined;
-  /** The sheet list and the revision list, which move to the dock in Phase 15. */
+  /** Open the dock's Sheets and Revisions tabs (UI-11). */
   readonly onSheets: (() => void) | undefined;
+  /** "Sheets (2)": the Sheets tab's name with the board's count (UI-12). */
+  readonly sheetsLabel?: string;
   readonly onRevisions: (() => void) | undefined;
 }
 
@@ -22,6 +24,7 @@ export function PdfMenu({
   onDownloadDraft,
   onIssue,
   onSheets,
+  sheetsLabel = "Sheets",
   onRevisions,
 }: PdfMenuProps) {
   const button = useRef<HTMLButtonElement>(null);
@@ -73,7 +76,7 @@ export function PdfMenu({
               items: [
                 {
                   id: "pdf-sheets",
-                  label: "Sheets",
+                  label: sheetsLabel,
                   icon: "sheets",
                   disabled: !onSheets,
                   onSelect: () => onSheets?.(),

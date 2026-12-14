@@ -89,10 +89,10 @@ test.describe("OUT-4: casual export of a board without sheets", () => {
     const high =
       Math.max(...before.map((element) => element.y + element.height)) -
       Math.min(...before.map((element) => element.y));
-    await expect(dialog.getByTestId("paper-size-A4")).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByTestId("paper-size-A4")).toHaveAttribute("aria-checked", "true");
     await expect(
       dialog.getByTestId(`paper-orientation-${high > wide ? "portrait" : "landscape"}`),
-    ).toHaveAttribute("aria-pressed", "true");
+    ).toHaveAttribute("aria-checked", "true");
     // Every choice is large enough for a finger.
     for (const id of ["casual-scope-everything", "paper-size-A3", "casual-export", "casual-fit"]) {
       const box = await dialog.getByTestId(id).boundingBox();
@@ -209,7 +209,7 @@ test.describe("OUT-4: casual export of a board without sheets", () => {
     const dialog = casualExportDialog(page);
     await press(page, dialog.getByTestId("casual-scope-everything"));
     // The largest paper is offered for a drawing no paper holds at its drawn size.
-    await expect(dialog.getByTestId("paper-size-A2")).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByTestId("paper-size-A2")).toHaveAttribute("aria-checked", "true");
     await press(page, dialog.getByTestId("paper-size-A4"));
     const file = await downloadFrom(page, () => press(page, dialog.getByTestId("casual-export")));
 
