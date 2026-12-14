@@ -363,7 +363,9 @@ M4.
   the spec that made it by using the Phase 2 build like a person. The test writes it into a fresh
   browser on the app's origin from a blank page the test serves itself, then opens the app and
   checks every record is unchanged, the tree and its folds, a board with its picture, editing,
-  and the Trash. The Trash dates are moved forward to the age they had when captured.
+  and the Trash. The Trash dates are moved forward to the age they had when captured. The
+  browser's clock is set to an hour after the capture, so the captured work never looks a week
+  old and the backup reminder (a dialog on an iPad) stays away whatever day the check runs.
 
 ### New versions (ARCHITECTURE §11)
 
