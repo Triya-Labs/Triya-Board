@@ -185,7 +185,7 @@ export function HomeScreen({ onQuickSketch, themeChoice, onChooseTheme }: HomeSc
               sendExplorerCommand({ type: "select", item: null });
             }}
           />
-          <div className="tb-home__tree">
+          <div className="tb-home__tree" data-testid="home-tree">
             <Explorer
               data={library}
               collapsed={collapsed}

@@ -262,7 +262,10 @@ test.describe("TREE-9: a tree taller than the window", () => {
 
     // Zeta, at the bottom of the tree, is below the window.
     const zeta = treeRow(page, "folder", "Zeta");
+    // Home's tree scrolls in its own pane, under the places and above the Trash (UI-18).
+    const pane = page.getByTestId("home-tree");
     await page.evaluate(() => window.scrollTo(0, 0));
+    await pane.evaluate((element) => element.scrollTo(0, 0));
     const zetaTop = (await zeta.boundingBox())?.y ?? 0;
     expect(zetaTop).toBeGreaterThan(height);
 
@@ -278,7 +281,7 @@ test.describe("TREE-9: a tree taller than the window", () => {
         { message: "Zeta scrolled into view" },
       )
       .toBe(true);
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     // Onto Zeta. The tree ends there, so the page stays still under the pointer.
     await hand.to(await pointOn(zeta));
     await expect(zeta).toHaveAttribute("data-drop", "into");
