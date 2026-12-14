@@ -40,6 +40,34 @@ const CAPTURED = JSON.parse(
   ),
 ) as Captured;
 
+/**
+ * The newest time any captured record holds, other than when the Trash will empty an entry:
+ * about when the Phase 2 build was last used.
+ */
+function newestCapturedTime(value: unknown): number {
+  if (Array.isArray(value)) return Math.max(0, ...value.map(newestCapturedTime));
+  if (value && typeof value === "object") {
+    return Math.max(
+      0,
+      ...Object.entries(value).map(([key, inner]) =>
+        key.endsWith("At") && key !== "expiresAt" && typeof inner === "number"
+          ? inner
+          : newestCapturedTime(inner),
+      ),
+    );
+  }
+  return 0;
+}
+
+/**
+ * The browser's clock while the captured storage is opened: an hour after the Phase 2 build was
+ * last used, as for someone who upgrades that day. On the real date the captured work keeps
+ * getting older, and once it is a week old the backup reminder (STO-3) comes up over the home
+ * screen, as a dialog on an iPad. That is right for such a device, but it is not what this check
+ * is about, and it would make the check depend on the day it runs.
+ */
+const UPGRADED_AT = newestCapturedTime(CAPTURED.databases) + 60 * 60 * 1000;
+
 const RESTORE_PATH = "/__sto-7-restore";
 const FIRST_BOARD = "86016c51-396e-4565-bd6b-9fa85063c8d6";
 const WALL_SECTION = "451ae853-1cb0-4bbf-968c-ac4a0ba02a5c";
@@ -207,6 +235,7 @@ async function changedRecords(page: Page, stores: readonly string[]): Promise<st
 
 test.describe("STO-7: data stored by the Phase 2 build opens in this build with nothing lost", () => {
   test.beforeEach(async ({ page }) => {
+    await page.clock.setSystemTime(UPGRADED_AT);
     await restorePhase2Storage(page);
   });
 
