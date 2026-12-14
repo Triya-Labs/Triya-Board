@@ -13,8 +13,11 @@ export interface DocumentIslandProps {
   readonly title: string;
   /** The document number, or null when the board has none (DOC-1). Never shortened. */
   readonly number: string | null;
-  /** The project's name, or null for Unfiled and while it is being read. */
-  readonly project: string | null;
+  /**
+   * The Explorer's button and the breadcrumb (the project's name, which shows the board's place
+   * in the Explorer, TREE-14), after Home. They come with the board's tools.
+   */
+  readonly explorer: ReactNode;
   readonly readOnly: boolean;
   readonly saveStatus: SaveStatus;
   /** How many times the draft has been written since the board was opened. For tests. */
@@ -56,7 +59,7 @@ const UPRIGHT = "(max-width: 900px) and (orientation: portrait)";
  * toolbar. The number is never shortened.
  */
 export function DocumentIsland(props: DocumentIslandProps) {
-  const { title, number, project, readOnly, canvasReady, canRename, editor } = props;
+  const { title, number, readOnly, canvasReady, canRename, editor } = props;
   const [room, setRoom] = useState<{ left: number; width: number; full: boolean }>();
   const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastPointer = useRef("mouse");
@@ -113,11 +116,7 @@ export function DocumentIsland(props: DocumentIslandProps) {
           />
         </svg>
       </Link>
-      {project !== null ? (
-        <span className="tb-doc__crumb" data-testid="board-project" title={project}>
-          {project}
-        </span>
-      ) : null}
+      {props.explorer}
       {editor ?? (
         <button
           type="button"

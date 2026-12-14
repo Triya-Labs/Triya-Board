@@ -24,9 +24,14 @@ import type { BoardRole, Storage } from "@/storage";
 import { openAbout } from "@/ui/appEvents";
 import type { BoardDetails } from "@/ui/BoardDetailsDialog";
 import { feedbackHref, openFeedback } from "@/ui/feedback";
+import { Icon } from "@/ui/icons";
 import { InlineEdit } from "@/ui/kit/InlineEdit";
 import type { SaveStatus } from "./DocumentIsland";
+import type { SideHost } from "./EditorScreen";
+import { sideHost } from "./EditorSide";
+import { revealPlace, setQuickOpen, toggleExplorer, useEditorExplorer } from "./editorExplorer";
 import { FirstUseCue } from "./FirstUseCue";
+import { goToShortcut } from "./goTo";
 import { PdfMenu } from "./PdfMenu";
 import { StatusPopover } from "./StatusPopover";
 import { TitleDialog } from "./TitleDialog";
@@ -52,12 +57,15 @@ export interface EditorToolsView {
   readonly libraryPanel: ReactNode;
   /** The label of the latest revision while the draft has changed since it (REV-9), or null. */
   readonly draftSince: string | null;
-  /** The project's name for the island's breadcrumb, or null for Unfiled (UI-5). */
-  readonly project: string | null;
   /** The field that edits the title in place, while `titleEdit` is "inline" (UI-5). */
   readonly titleEditor: ReactNode;
   /** Shows the board's revisions: what the island's Draft word does (UI-16). */
   readonly openRevisions: (() => void) | undefined;
+  /**
+   * The island's Explorer button and its breadcrumb: the project's name, none for Unfiled
+   * (UI-5), which shows the board's place in the Explorer (TREE-14).
+   */
+  readonly explorer: ReactNode;
 }
 
 /** How the title is being changed: in "Title and number…", or in place in the island. */
@@ -102,6 +110,8 @@ export interface EditorToolsProps {
   readonly onDraftReplaced: () => void;
   readonly openBoard: (boardId: string) => void;
   readonly onView: (view: EditorToolsView) => void;
+  /** Hands the Explorer panel and quick open to the board's route (TREE-14). */
+  readonly onSide: ((side: SideHost) => void) | undefined;
 }
 
 /** Loads a tool's module once, reporting a failure without stopping the others. */
@@ -152,6 +162,7 @@ export function EditorTools({
   onDraftReplaced,
   openBoard,
   onView,
+  onSide,
 }: EditorToolsProps) {
   const sheetsModule = useModule<SheetsModule>(
     () => import("@/features/sheets"),
@@ -240,6 +251,41 @@ export function EditorTools({
       cancelled = true;
     };
   }, [storage, projectId]);
+
+  // The Explorer beside the canvas and quick open (TREE-14), for every board from now on.
+  useEffect(() => onSide?.(sideHost()), [onSide]);
+  const explorerOpen = useEditorExplorer((state) => state.open);
+  const folderId = board?.folderId ?? null;
+  const explorer = useMemo(
+    () => (
+      <>
+        <button
+          type="button"
+          className="tb-doc__explorer"
+          data-testid="board-explorer"
+          aria-label="Explorer"
+          aria-pressed={explorerOpen}
+          title="Explorer"
+          onClick={toggleExplorer}
+        >
+          <Icon name="explorer" />
+        </button>
+        {project !== null && projectId ? (
+          <button
+            type="button"
+            className="tb-doc__crumb"
+            data-testid="board-project"
+            title={project}
+            aria-label={`${project}. Show in the Explorer`}
+            onClick={() => revealPlace(projectId, folderId)}
+          >
+            {project}
+          </button>
+        ) : null}
+      </>
+    ),
+    [explorerOpen, project, projectId, folderId],
+  );
 
   // "Title and number…" and the title edited in place (DOC-1, UI-5).
   const saveTitle = useCallback(
@@ -437,6 +483,21 @@ export function EditorTools({
         icon: "new-board",
         onSelect: onQuickSketch,
       },
+      {
+        id: "explorer",
+        label: explorerOpen ? "Hide the Explorer" : "Explorer",
+        group: "board",
+        icon: "explorer",
+        onSelect: toggleExplorer,
+      },
+      {
+        id: "go-to-board",
+        label: "Go to a board…",
+        group: "board",
+        icon: "quick-open",
+        shortcut: goToShortcut(),
+        onSelect: () => setQuickOpen(true),
+      },
     ];
     if (!readOnly) {
       items.push(
@@ -555,6 +616,7 @@ export function EditorTools({
     }
     return items;
   }, [
+    explorerOpen,
     onHome,
     onQuickSketch,
     onRenameInPlace,
@@ -619,12 +681,11 @@ export function EditorTools({
           </div>
         ) : undefined,
       draftSince,
-      project,
       titleEditor,
       openRevisions,
+      explorer,
     });
   }, [
-    project,
     titleEditor,
     openRevisions,
     readiness,
@@ -632,6 +693,7 @@ export function EditorTools({
     measure,
     openInsertPdf,
     openTrash,
+    explorer,
     onView,
     menuItems,
     readOnly,

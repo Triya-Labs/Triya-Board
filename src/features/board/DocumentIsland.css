@@ -61,9 +61,12 @@
   cursor: default;
 }
 
-/* The breadcrumb goes first when room is short, then the title; the number never does. */
-.tb-doc__crumb {
+/* The breadcrumb goes first when room is short, then the title; the number never does. A tap
+   shows the board's place in the Explorer (TREE-14). */
+.tb-doc > .tb-doc__crumb {
+  display: block;
   flex: 0 1000 auto;
+  line-height: var(--tb-target);
   min-width: 0;
   overflow: hidden;
   padding-left: var(--tb-space-1);
