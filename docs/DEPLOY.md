@@ -5,7 +5,7 @@ logs (DECISIONS D-042). Three kinds of address come out of this repository:
 
 | What | Address | When it updates | Workflow |
 | --- | --- | --- | --- |
-| **Production** | https://triya-board.openengtools.com | Only when someone clicks **Release** | `.github/workflows/release.yml` |
+| **Production** | https://triya-board.openengtools.com | Only when someone runs **Release** from a `v*` tag | `.github/workflows/release.yml` |
 | **Staging** | https://triya-board-staging.openengtools.com | Every push to `main`, after the whole suite passed | `.github/workflows/deploy.yml`, job `staging` |
 | **PR preview** | `https://pr-<number>-triya-board-staging.<your-subdomain>.workers.dev` | Every push to a pull request from this repository | `.github/workflows/deploy.yml`, job `preview` |
 
@@ -128,7 +128,9 @@ The workflows use two environments, `staging` and `production`. GitHub creates t
 run; create them now to add the protection:
 
 - [ ] **New environment → `production`**:
-  - **Deployment branches and tags** → *Selected branches and tags* → add `main`.
+  - **Deployment branches and tags** → *Selected branches and tags* → **Add deployment branch or
+    tag rule** → *Ref type*: **Tag** → pattern `v*`. (Not `main`: releases run from tags, and a
+    `main` rule would block them.)
   - Optional: **Required reviewers** → yourself. Every release then waits for you to press
     **Approve and deploy** after you clicked Run, a second "are you sure".
 - [ ] **New environment → `staging`**: **Deployment branches and tags** → *Selected* → `main`.
@@ -137,14 +139,22 @@ run; create them now to add the protection:
 
 - [ ] If "Allow select actions" is chosen, `cloudflare/wrangler-action@*` must be on the list
       (it already is from REPO-SETUP.md §4).
-- [ ] **Workflow permissions** can stay at "Read repository contents". The Release job asks for
-      `contents: write` itself, to create the tag and the GitHub release.
+- [ ] **Workflow permissions** can stay at "Read repository contents". No workflow writes to the
+      repository.
+
+### 4.5 Who may make release tags (optional)
+
+Anyone who can push to the repository can create a tag. To keep `v*` tags to admins:
+Settings → **Rules → Rulesets → New ruleset → New tag ruleset** → name `release tags`,
+enforcement **Active**, bypass list **Repository admin**, target **Include by pattern** `v*`, and
+tick **Restrict creations**, **Restrict updates** and **Restrict deletions**.
 
 ## 5. First staging deploy
 
 Staging deploys itself on the next push to `main`, for example when this pull request merges.
-If the secrets were added after that, start it by hand: **Actions → Deploy → the latest run on
-`main` → Re-run all jobs**.
+To deploy `main` to staging by hand (for example after adding the secrets): **Actions → Deploy →
+Run workflow** (on the right, above the list of runs) → leave *Use workflow from* on `main` →
+**Run workflow**. Re-running an earlier run (open it → **Re-run jobs**) works too.
 
 The `staging` job takes about 30–40 minutes: it runs `npm run check`, the end-to-end tests and the
 PDF fidelity suite against the build, then uploads that build. Its summary names the address. On
@@ -164,34 +174,43 @@ address.
 
 ## 6. Releasing to production
 
-1. **Choose the version.** `package.json` on `main` carries the version that ships (now
-   `1.0.0-rc.1`). For a new version, change it in a pull request and merge it, so staging shows
-   exactly what will be released.
+Production is deployed only from a tag named `v<version>`, such as `v1.0.0` or `v1.0.0-rc.1`.
+Staging follows `main`; production follows tags.
+
+1. **Choose the version.** `package.json` on `main` carries the version (now `1.0.0-rc.1`). For a
+   new version, change it in a pull request and merge it. Staging then shows exactly what will be
+   released.
 2. **Check staging.** Staging is `main` after the full suite passed.
-3. **Click Release.** GitHub → **Actions → Release → Run workflow**. Leave *Use workflow from* on
-   `main` and the version empty → **Run workflow**. (If you added yourself as a required reviewer,
+3. **Make the tag.** GitHub → the repository's **Releases** (right-hand column) → **Draft a new
+   release** → **Choose a tag** → type `v1.0.0-rc.1` → **Create new tag on publish** → *Target*:
+   `main` → **Generate release notes** → tick **Set as a pre-release** for `-rc` versions →
+   **Publish release**. (Or from a terminal: `git tag v1.0.0-rc.1 origin/main && git push origin
+   v1.0.0-rc.1`.)
+4. **Run Release from the tag.** **Actions → Release → Run workflow** → *Use workflow from* →
+   **Tags** tab → `v1.0.0-rc.1` → **Run workflow**. (If you added yourself as a required reviewer,
    open the run and press **Review deployments → Approve and deploy**.)
-4. The run takes about 30–40 minutes:
-   - `prepare` works out the tag `v<version>`. A new tag is made on main's latest commit, and only
-     if `package.json` there says that version; an existing tag must already be on `main`.
-   - `release` builds that commit, runs the whole suite against the build, creates the tag and a
-     GitHub release (marked pre-release for versions like `1.0.0-rc.1`) with generated notes, and
-     uploads that very build to the production Worker.
-5. https://triya-board.openengtools.com serves the new version. People who have it open get the
+5. The run takes about 30–40 minutes:
+   - `prepare` refuses to go on unless it was started from a `v*` tag, `package.json` at that tag
+     says the same version, and the tagged commit is on `main`.
+   - `release` builds the tagged commit, runs the whole suite against the build, and uploads that
+     very build to the production Worker.
+6. https://triya-board.openengtools.com serves the new version. People who have it open get the
    app's "Reload to update" prompt.
 
-The first release also creates the `triya-board` Worker and its custom domain.
+The first release also creates the `triya-board` Worker and its custom domain. The Release
+workflow fails loudly when the Cloudflare secrets are missing, unlike the Deploy workflow, which
+skips quietly.
 
-The Release workflow fails loudly when the Cloudflare secrets are missing, unlike the Deploy
-workflow, which skips quietly.
+A tag runs the Release workflow as it was at that tag, so tags must be made on commits from
+2026-12-13 onwards (after the tag-only release landed). There are no older `v*` tags.
 
 ## 7. Rolling back
 
 - **Fast (seconds):** Cloudflare dashboard → **Workers & Pages → triya-board → Deployments** →
   the previous deployment → **Rollback**. Each deployment's message names its release tag. Then
   fix forward on `main`.
-- **Through GitHub (about 35 minutes):** Actions → Release → Run workflow with the earlier version,
-  for example `1.0.0-rc.1`. The tag exists, so that commit is rebuilt, tested and deployed again.
+- **Through GitHub (about 35 minutes):** Actions → Release → Run workflow from the earlier tag,
+  for example `v1.0.0-rc.1`. That commit is rebuilt, tested and deployed again.
 
 Either way, stored boards are untouched: they live in each user's browser, not on Cloudflare.
 One caution: if the release being undone changed the stored format, the older build refuses data
@@ -206,9 +225,12 @@ across a format change only to a build that can read it.
 | `Authentication error [code: 10000]` | The token lacks a permission or is scoped to the wrong account or zone. Check step 3, or create a fresh token from the template. |
 | `Hostname ... already has externally managed DNS records` or a CNAME conflict | Delete the old DNS record for that hostname (step 2.2) and re-run. |
 | `Could not find zone for openengtools.com` | The zone is not on Cloudflare, not active, or not in the token's zone resources (steps 1 and 3.5). |
-| Release `prepare` fails: "package.json on main says …" | You typed a version that is not in `package.json` yet. Merge the version change first, or leave the version empty. |
+| Release `prepare` fails: "Releases run only from a tag" | *Use workflow from* was a branch. Pick the tag in its **Tags** tab. |
+| Release `prepare` fails: "package.json at v… says …" | The tag is on a commit with another version. Delete the tag (and its draft release), merge the version change, tag again. |
 | Release `prepare` fails: "is not on main" | The tag points at a commit that never reached `main`. Releases only ship merged code. |
-| PR preview summary says "see the log above" | The preview address could not be read from Wrangler's output; it is printed in the step's log. Check that a `workers.dev` subdomain exists (step 2.3). |
+| Release waits forever or says the environment's rules block it | Settings → Environments → production allows `main` instead of the tag pattern `v*` (step 4.3). |
+| PR preview summary says "skipped: staging has not been deployed yet" | Previews are versions of the staging Worker. Let the Deploy run on `main` finish once (section 5), then push to the PR again. |
+| PR preview summary says "see the log of this step" | The preview address could not be read from Wrangler's output; it is printed in the step's log. Check that a `workers.dev` subdomain exists (step 2.3). |
 | Staging shows a certificate error | First deploy only: wait a few minutes for the certificate. |
 
 To deploy by hand from a computer (not normally needed): `npm ci && npm run build`, then

@@ -100,8 +100,8 @@ matches. PDFs are always light on white.
 - If the phase ends at a milestone gate (after phases 2, 6, 9, 12), open the gate issue. Since
   2026-12-05 the gates do not pause development (DECISIONS D-002): the next phase starts anyway.
 - A missing or skipped Cloudflare deploy does not hold up a phase.
-- `main` deploys to staging; production changes only when Shubham runs the Release workflow
-  (`docs/DEPLOY.md`). Never start a release yourself.
+- `main` deploys to staging; production changes only when Shubham runs the Release workflow from
+  a `v*` tag (`docs/DEPLOY.md`). Never create a `v*` tag or start a release yourself.
 
 ## When to stop and ask Shubham
 

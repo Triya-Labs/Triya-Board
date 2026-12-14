@@ -977,8 +977,8 @@ The claim to hold: start-up and drawing are never slower than excalidraw.com on 
   - **PR previews**: a pull request from this repository uploads a version of the staging Worker
     with the alias `pr-<number>`, served on `workers.dev`. Staging itself is not changed.
   - **Production** (`triya-board.openengtools.com`, Worker `triya-board`): only the Release
-    workflow, started by hand with a version. It tags `v<version>` on `main` (or reuses the tag),
-    runs the whole suite on that commit and deploys the tested build.
+    workflow, started by hand from a `v<version>` tag on a commit of `main` whose `package.json`
+    carries that version. It runs the whole suite on that commit and deploys the tested build.
 - Each environment and each preview is a separate origin, so none sees another's stored boards.
 - The deploy job is skipped when the Cloudflare secrets are missing, so forks and early phases stay
   green.
