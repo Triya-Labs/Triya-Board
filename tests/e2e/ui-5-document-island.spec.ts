@@ -1,6 +1,6 @@
 import { boardPath, chooseFromMainMenu, drawShape, openEditor, waitForCanvas } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
-import { createProject, startAtHome, startNewBoard } from "./home.ts";
+import { createBoard, createProject, startAtHome } from "./home.ts";
 
 /*
  * UI-5: the document island at the top left: Home, where the board lives, its number and title,
@@ -18,10 +18,7 @@ test.describe("UI-5: the document island", () => {
   }) => {
     await startAtHome(page);
     await createProject(page, { name: "Pump station", prefix: "PS-" });
-    await startNewBoard(page, "project", "Pump station");
-    await page.getByTestId("rename-input").fill(LONG_TITLE);
-    await press(page, page.getByTestId("rename-save"));
-    await waitForCanvas(page);
+    await createBoard(page, "project", "Pump station", { title: LONG_TITLE });
 
     await expect(page.getByTestId("board-project")).toHaveText("Pump station");
     await expect(page.getByTestId("board-number")).toHaveText("PS-001");
