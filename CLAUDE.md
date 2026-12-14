@@ -13,7 +13,7 @@ server, and nothing ever leaves the device.
 4. **The current phase file** in `docs/phases/`.
 5. **`docs/ARCHITECTURE.md`** — how the PRD is built. Read the sections the phase file names.
 
-For phases 13–21 (UI redesign and Explorer) also read `docs/REDESIGN.md` first: its rules on
+For phases 13–22 (UI redesign and Explorer) also read `docs/REDESIGN.md` first: its rules on
 parallel threads, file ownership and reserved decision numbers apply.
 
 Also: `docs/PLAN.md` (all phases), `docs/REQUIREMENTS.md` (ID → phase → test),

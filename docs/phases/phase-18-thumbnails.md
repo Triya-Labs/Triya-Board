@@ -3,8 +3,8 @@
 **Goal.** A small picture of each board for Home's cards and the Explorer's hover/preview, made
 on the device after saves, kept as a cache that is never exported, mirrored or counted as work.
 
-**Requirements.** UI-13 (if Q6 is yes; if no, this phase is dropped and Phase 19 uses an icon).
-See [REDESIGN.md](../REDESIGN.md) §3.
+**Requirements.** UI-19 (if Q6 is yes; if no, this phase is dropped and Phase 19 uses an icon).
+See [REDESIGN.md](../REDESIGN.md) §4.4.
 
 **Depends on.** Phase 13. Runs in parallel with Phases 14 and 16.
 
@@ -29,7 +29,7 @@ hook only).
    images downscaled. At most one per 10 s per board; skipped on boards over a size limit
    (`limits.ts`).
 3. **Missing pictures** (boards never opened since): Home shows a placeholder with the board's
-   icon; a background job after Home is idle loads the canvas chunk (precached) and makes up to 10
+   icon, and a blank board a paper outline with "No drawing yet"; a background job after Home is idle loads the canvas chunk (precached) and makes up to 10
    missing pictures per visit. Never on a start that goes straight to a board.
 4. **Dark mode**: shown with Excalidraw's own dark filter (invert and hue-rotate), so one picture
    serves both themes.

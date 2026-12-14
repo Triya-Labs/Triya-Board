@@ -4,11 +4,11 @@
 explorer does, and drop a `.excalidraw` file onto a folder to import it there.
 
 **Requirements.** TREE-9, TREE-10; keeps ORG-2, ORG-3, EXP-5. See
-[REDESIGN.md](../REDESIGN.md) §5.2.
+[REDESIGN.md](../REDESIGN.md) §6.2.
 
 **Depends on.** Phase 16. Runs in parallel with Phases 15 and 19.
 
-**Read first.** REDESIGN.md §5. ARCHITECTURE §10.2 (drops, D-023). Phase 16's code and
+**Read first.** REDESIGN.md §6. ARCHITECTURE §10.2 (drops, D-023). Phase 16's code and
 DECISIONS entries. `tests/e2e/touch.ts`, `tests/e2e/annotations.ts` (`touchDrag`).
 
 **Owns.** `src/features/explorer/drag*` and its tests. Uses Phase 16's move plans and storage
@@ -32,7 +32,7 @@ calls unchanged.
 ## Out of scope
 
 Dragging boards out of the Explorer onto the canvas. Reordering (Q3). Drag in the editor's
-Explorer is inherited for free once Phase 20 mounts the same component.
+Explorer is inherited for free once Phase 21 mounts the same component.
 
 ## Done when
 
@@ -55,3 +55,8 @@ Explorer is inherited for free once Phase 20 mounts the same component.
   drag is armed (`touch-action: none` on the dragged row only after the long-press).
 - The window-level drop listener of D-023 takes `.excalidraw` drops first; the Explorer's folder
   target must be checked there, not in a nested handler.
+
+## Gate
+
+With Phase 15, ends at **U2** (MILESTONES.md). Whichever of the two merges second opens the
+issue. It does not pause anything.

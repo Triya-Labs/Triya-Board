@@ -30,7 +30,7 @@ revisions, PDF export, PDF insert, folder mirror, annotation tools, library.
 | 11 | [Library](phases/phase-11-library.md) | 8 | LIB-1, LIB-2, STO-4 | |
 | 12 | [Tablet, performance, release readiness](phases/phase-12-release.md) | — | Tablet test, PERF-1, PRV-3, full audit | **M4** |
 
-Phases 0–12 ran strictly in order. Phases 13–21 follow the waves in REDESIGN.md §6.
+Phases 0–12 ran strictly in order. Phases 13–22 follow the waves in REDESIGN.md §7.
 
 ## Milestone gates
 
@@ -75,22 +75,24 @@ These apply to all phases and are not repeated in each phase file.
 Release steps in PRD §8 (private trial with about five colleagues on the final URL, then public)
 are Shubham's. Items in PRD §7 "Future scope" are out of this plan.
 
-## Second cycle: UI redesign and Explorer (phases 13–21)
+## Second cycle: UI redesign and Explorer (phases 13–22)
 
-Planned 2026-12-14 in [REDESIGN.md](REDESIGN.md) (D-044): one visual language bound to
-Excalidraw's, a collision-free canvas layout, a docked inspector, a workspace Home, and an
-IDE-style Explorer with inline editing, multi-select, drag and drop and Undo. Unlike phases 0–12,
-these phases run **in parallel threads** where they do not share code; REDESIGN.md §6 has the
-waves, the ownership rules and gates U1–U3.
+Planned 2026-12-14 in [REDESIGN.md](REDESIGN.md) (D-044), from two third-party UI audits and
+Claude's own review: one visual language bound to Excalidraw's, an editor where each area has one
+job and nothing collides, one dock, predictable PDF output and backup wording, a workspace Home,
+and an IDE-style Explorer with inline editing, multi-select, drag and drop and Undo. Unlike phases
+0–12, these phases run **in parallel threads** where they do not share code; REDESIGN.md §7 has
+the waves, the ownership rules and gates U1–U3.
 
 | # | Phase | Depends on | Gate after |
 | --- | --- | --- | --- |
 | 13 | [Design foundation](phases/phase-13-design-foundation.md) | — | **U1** |
-| 14 | [Canvas chrome](phases/phase-14-canvas-chrome.md) | 13 | |
-| 15 | [Docked inspector and dialogs](phases/phase-15-inspector.md) | 14 | **U2** (with 17) |
+| 14 | [Editor layout](phases/phase-14-editor-layout.md) | 13 | |
+| 15 | [The dock: Sheets and Library](phases/phase-15-dock.md) | 14 | **U2** (with 17) |
 | 16 | [Explorer core](phases/phase-16-explorer-core.md) | 13 | |
 | 17 | [Explorer drag and drop](phases/phase-17-explorer-drag-drop.md) | 16 | **U2** (with 15) |
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | 13 | |
 | 19 | [Home workspace](phases/phase-19-home-workspace.md) | 16, 18 | |
-| 20 | [Explorer in the editor, quick open](phases/phase-20-explorer-in-editor.md) | 15, 16 | |
-| 21 | [Consistency pass and 1.1 readiness](phases/phase-21-polish.md) | all | **U3** |
+| 20 | [Output and safety](phases/phase-20-output-and-safety.md) | 15 | |
+| 21 | [Explorer in the editor, quick open](phases/phase-21-explorer-in-editor.md) | 15, 16 | |
+| 22 | [Consistency pass and 1.1 readiness](phases/phase-22-polish.md) | all | **U3** |

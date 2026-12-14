@@ -129,11 +129,15 @@ On staging, or the screenshots shared in the thread.
 
 ## U2 — Canvas and Explorer (after Phases 15 and 17)
 
-- [ ] On a 13–15" laptop screen: open Sheets, Revisions and Library one after another. Nothing
-      covers the annotation tools, the toolbar or the bottom buttons.
-- [ ] Issue a revision: the toast with "Export PDF" sits above the bottom bar.
-- [ ] Edit the board: the chip next to the title turns to "Draft · since Rev A"; tap it.
-- [ ] Rename the board by tapping its title.
+- [ ] On a 13–15" laptop screen: open Library, Sheets and Revisions one after another. Only one
+      shows at a time; nothing covers the annotation tools, the toolbar or the bottom buttons.
+      Pin the panel: the drawing makes room for it.
+- [ ] A new blank board shows the "Start drawing anywhere" line; it goes once you draw.
+- [ ] The title, number and "Saved" sit top-left; the PDF button top-right; style, grid and snap
+      bottom-right.
+- [ ] Edit an issued board: the word next to the title turns to "Draft · since Rev A".
+- [ ] Rename the board by double-clicking its title.
+- [ ] Pick the dimension tool: a line tells you what to do next, and Esc cancels.
 - [ ] On Home, make a project, a folder in it and a sub-folder, without opening any dialog.
 - [ ] Drag a board into a folder with the mouse; drag a folder into another with a finger on the
       iPad; press Undo on the toast.
@@ -141,12 +145,19 @@ On staging, or the screenshots shared in the thread.
 - [ ] Rename with F2; walk the tree with the arrow keys.
 - [ ] Drop a `.excalidraw` file onto a folder: the new board is in that folder.
 
-## U3 — Ready to release 1.1 (after Phase 21)
+## U3 — Ready to release 1.1 (after Phase 22)
 
-- [ ] Home: cards with pictures of your boards; the register view of a project reads like a
-      drawing list.
+- [ ] On an empty board the PDF menu explains what is missing; with a drawing and no sheet,
+      "Issue revision…" helps you place a sheet first.
+- [ ] "Download draft PDF" and "Download issued PDF" are never confused; the Revisions panel
+      reads as a history.
+- [ ] The word next to the title explains saved, backup and mirror in one place.
+- [ ] Home: cards with pictures of your boards; the list view of a project reads like a drawing
+      register; search shows why each board matched.
 - [ ] From inside a board, open the Explorer and switch to another board; Ctrl+P to jump to one.
 - [ ] Light and dark, desktop and iPad: nothing looks out of place.
 - [ ] The five tablet flows on the iPad with a pencil still work.
+- [ ] Short test with up to five colleagues, without help: find a board, mark up a PDF, make a
+      draft PDF. Aim: four of five manage, nobody issues a revision by accident.
 - [ ] Start-up and drawing still feel as fast as excalidraw.com.
 - [ ] When happy: create the `v1.1.0` tag and run Release (DEPLOY.md). Claude never does this.
