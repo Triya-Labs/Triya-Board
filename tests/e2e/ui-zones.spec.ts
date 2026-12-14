@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { pickTool } from "./annotations.ts";
-import { chooseFromMainMenu, openEditor } from "./canvas.ts";
+import { chooseFromMainMenu, drawShape, openEditor } from "./canvas.ts";
 import { closeDock, dockMode, openDockTab, pinDock } from "./dock.ts";
+import { openExplorerPanel } from "./editorExplorer.ts";
 import { expect, press, test } from "./fixtures.ts";
 import type { Box } from "./ui.ts";
 import { boxes, overlaps, VIEWPORTS } from "./ui.ts";
@@ -233,6 +234,61 @@ test.describe("UI-4: no surface covers another", () => {
       expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    });
+  }
+
+  for (const viewport of VIEWPORTS) {
+    test(`the Explorer beside the canvas covers nothing, and the menu and island stay reachable: ${viewport.name}`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(
+        testInfo.project.name === "webkit-ipad" && !viewport.ipad,
+        "Desktop sizes are checked with a mouse",
+      );
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await openEditor(page);
+      await longTitle(page);
+      await openExplorerPanel(page);
+      await page.waitForTimeout(250);
+
+      const panel = await boxes(page, "Explorer", "[data-testid=editor-explorer]");
+      expect(panel).toHaveLength(1);
+      // The blank board's cue steps aside, as it does for the library.
+      await expect(page.getByTestId("first-use-cue")).toBeHidden();
+      let own = await measure(page, OWN);
+      let theirs = await measure(page, EXCALIDRAW);
+      expect(names(own)).toEqual(expect.arrayContaining(["document island", "view group"]));
+      expect(overlaps(panel, own)).toEqual([]);
+      expect(overlaps(panel, theirs)).toEqual([]);
+      expect(ownOverlaps(own)).toEqual([]);
+      expect(outside(panel, viewport.width, viewport.height)).toEqual([]);
+
+      // Excalidraw's menu button and the island are on top where they are pressed.
+      for (const testId of ["main-menu-trigger", "board-explorer", "board-title"]) {
+        const reachable = await page.getByTestId(testId).evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return hit !== null && element.contains(hit);
+        });
+        expect(reachable, testId).toBe(true);
+      }
+
+      // A toast: centred on what the panel leaves, clear of the panel.
+      await chooseFromMainMenu(page, "export-pdf");
+      await expect(page.getByTestId("notice")).toBeVisible();
+      await page.waitForTimeout(250);
+      own = await measure(page, OWN);
+      theirs = await measure(page, EXCALIDRAW);
+      expect(names(own)).toContain("toast");
+      expect(overlaps(panel, own)).toEqual([]);
+      expect(overlaps(panel, theirs)).toEqual([]);
+      expect(outside(own, viewport.width, viewport.height)).toEqual([]);
+
+      // A shape selected: Excalidraw's shape properties stand beside the panel.
+      await drawShape(page, "rectangle", { x: 0.7, y: 0.45 }, { x: 0.85, y: 0.6 });
+      const properties = await boxes(page, "shape properties", ".App-menu__left");
+      expect(properties).toHaveLength(1);
+      expect(overlaps(panel, properties)).toEqual([]);
     });
   }
 

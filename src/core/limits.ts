@@ -135,6 +135,16 @@ export const TREE_DRAG_OPEN_MS = 600;
 export const TREE_DRAG_EDGE_PX = 48;
 export const TREE_DRAG_SCROLL_PX = 18;
 
+/**
+ * The Explorer beside the canvas (TREE-14, Phase 21): it is this wide, within the window, and
+ * reads the tree again this long after the last stored change (a save, a rename, another
+ * window), never once per save. Quick open lists at most this many boards.
+ */
+export const EDITOR_EXPLORER_MIN_PX = 280;
+export const EDITOR_EXPLORER_MAX_PX = 360;
+export const EDITOR_EXPLORER_REFRESH_MS = 800;
+export const QUICK_OPEN_MAX_RESULTS = 50;
+
 /** Search shows at most this many boards, and this much canvas text around a match (SRCH-1). */
 export const SEARCH_MAX_RESULTS = 100;
 export const SEARCH_SNIPPET_CHARS = 80;

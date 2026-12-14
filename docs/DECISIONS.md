@@ -1675,6 +1675,77 @@ theme" chooses light or dark outright. Home gets the choice and its setter as pr
 `App`: importing the theme store from Home split a shared shell chunk in two (+0.3 kB); the
 props cost 0.1 kB. The shell is 84.6 of 85 kB after this phase (merged with Phases 14 and 17).
 
+### D-090 · 2026-12-14 · The Explorer beside the canvas outlives each board's editor (TREE-14)
+
+The editor is made anew for every board (`EditorScreen` is keyed by the board's id, which saves
+and lets go of the old board first, ARCHITECTURE §5.4). A panel inside it would vanish and come
+back, unscrolled, at every board change.
+
+- **`BoardScreen`** (the `/b/:id` route) holds the keyed editor and, beside it, a "side": the
+  Explorer panel and quick open (`EditorSide`). The board's tools hand the side over once they
+  have arrived (`onSide`), so nothing of it is on the first paint. The side stays mounted while
+  the person goes from board to board.
+- **It draws into one element** (`sideHost().root`) that each board's editor moves into its own
+  `<main>` in a layout effect, before paint. `<main>` is `position: fixed`, a stacking context:
+  inside it the panel sits at `--tb-z-side` (3), over the drawing and under Excalidraw's own
+  toolbars, menus and popovers (its layer UI is at 4). Outside it, the panel would have covered
+  Excalidraw's main menu.
+- **Placement**: floating 12 px from the left, `clamp(280px, 28vw, 360px)` wide, from below the
+  top row to above the bottom row, so the menu button, the document island, zoom and undo stay
+  reachable. Where Excalidraw's toolbar is wide for the window (below 1366 px, or by touch) its
+  hint line under the toolbar reaches over that place, and the panel starts below it (112 px).
+  While it is open, Excalidraw's shape properties (`.App-menu__left`) stand beside it, toasts
+  centre on what it leaves, and the first-use cue steps aside, as it does for the library.
+- **Remembered** open or closed on this device in `localStorage` (`triya:editor-explorer`).
+- **Keys stay in the panel.** Excalidraw listens on the whole document; the panel stops key
+  events at its edge, so a letter typed on a row is the tree's type-ahead, never a drawing tool.
+  Escape closes the panel once nothing inside it wanted Escape (a menu, a field, a selection),
+  and the keyboard goes back to the island's Explorer button.
+- **Fresh, not busy**: the panel reads the tree again 800 ms after the last stored change
+  (`EDITOR_EXPLORER_REFRESH_MS`), never once per autosave, and only while the window is visible.
+
+### D-091 · 2026-12-14 · Opening a board from the panel goes the way of Home
+
+Opening another board from the panel or quick open only changes the address. The old editor
+then unmounts as it does when leaving through Home: its autosave flushes, and its lock is let go
+only after that save has landed; the new editor asks for its own lock (STO-6 unchanged, a board
+open elsewhere opens read-only). No second path to keep in step. The panel shows the new board
+quietly (highlighted and scrolled to, keyboard not moved), and "New board" starts next to it:
+the Explorer's new `reveal` prop (below) makes the open board the row its toolbar works from.
+
+### D-092 · 2026-12-14 · Quick open is our own combobox, one download with the panel
+
+- **Own component** (`src/features/quickopen/`): Excalidraw 0.18.1 does not export its command
+  palette. A WAI-ARIA combobox over a list box: the keyboard stays in the field; arrows (and
+  Ctrl+P again) move, Enter or a tap opens, Escape closes and gives the keyboard back.
+- **Order** (`core/quickOpen.ts`, pure): nothing typed lists recently opened boards without the
+  open one, so Enter goes back to the previous board. Typed words use search (SRCH-1): a board
+  whose number is the query, then whose number starts with it, then search's order (names
+  before canvas text, recent first). Words found on the canvas are marked and labelled "On the
+  drawing". At most `QUICK_OPEN_MAX_RESULTS` (50).
+- **Ctrl+P** (⌘P on a Mac) is caught on the window in the capture phase, before Excalidraw (which
+  answers it with a hint about its own palette) and before the browser prints. Not while a field
+  or a canvas text has the keyboard, and not while a dialog or menu is open. By touch, the
+  panel's search button opens it.
+- **What is typed while its code arrives** (the first Ctrl+P) is kept for its field and kept
+  from the canvas, where a letter would pick a tool.
+- **One download** with the panel: quick open shares the tree's code with Home, and a chunk of
+  its own split three more shared chunks out of Home's, each named in the app shell's preload
+  list.
+
+### D-093 · 2026-12-14 · What Phase 21 adds to the Explorer and the island
+
+- The Explorer gets one prop, `reveal: { item, select, focus }` (additive, beside D-081's
+  `onPick`): it unfolds what is above the item, makes it the keyboard's row (the toolbar's "New"
+  buttons start there), optionally selects and focuses it, and scrolls it into view. A prop
+  rather than a window event, because the panel's tree mounts only once its data is read.
+- The document island takes the Explorer button and the breadcrumb from the board's tools in one
+  slot after Home. The breadcrumb is a button now: it opens the panel on the board's folder (or
+  project root), selected and focused. Unfiled still has no breadcrumb, and a compact island
+  still leaves it out.
+- The app shell is 84.7 of 85 kB after this phase (+0.1): the route's side slot and the island
+  slot; everything else is in the board's tools chunk or the panel's own.
+
 ### D-047 · 2026-12-14 · Browsers and their system packages come from a cache
 
 Main's staging job was cancelled twice at its 45-minute limit, and a pull request's `e2e` job at

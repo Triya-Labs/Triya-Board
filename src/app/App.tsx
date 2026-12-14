@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { useEffect, useState } from "react";
 import { Redirect, Route, Switch, useSearch } from "wouter";
-import { EditorScreen, firstLaunchBoardId } from "@/features/board";
+import { BoardScreen, firstLaunchBoardId } from "@/features/board";
 import { hasLaunchedBefore } from "@/storage";
 import { OPEN_ABOUT_EVENT } from "@/ui/appEvents";
 import { Notices } from "@/ui/Notices";
@@ -145,9 +145,7 @@ function Screens() {
         {(params) => <LazyScreen load={loadRevisionScreen} props={params} />}
       </Route>
       <Route path="/b/:boardId">
-        {(params) => (
-          <EditorScreen key={params.boardId} boardId={params.boardId} onQuickSketch={quickSketch} />
-        )}
+        {(params) => <BoardScreen boardId={params.boardId} onQuickSketch={quickSketch} />}
       </Route>
       <Route>
         <Redirect key="unknown-address" to="/" replace />

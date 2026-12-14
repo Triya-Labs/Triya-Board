@@ -2,10 +2,9 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** wave 3 of the redesign ([REDESIGN.md](REDESIGN.md) §7): Phases 20 (output and safety)
-and 21 (Explorer in the editor), in parallel threads, then Phase 22. Phases 13 to 19 have landed;
-Phase 15 (the dock) and Phase 17 end at gate U2, which is waiting for Shubham's look
-(it does not pause anything).
+**Next:** Phase 20 (output and safety), then Phase 22 ([REDESIGN.md](REDESIGN.md) §7). Phases 13 to
+19 and 21 have landed; Phase 15 (the dock) and Phase 17 end at gate U2, which is waiting for
+Shubham's look (it does not pause anything).
 
 Before that cycle: gate M4, the hands-on check before the private trial
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has
@@ -39,7 +38,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 18 | [Board thumbnails](phases/phase-18-thumbnails.md) | done | [#33](https://github.com/Triya-Labs/Triya-Board/pull/33) | 2026-12-14 |
 | 19 | [Home workspace](phases/phase-19-home-workspace.md) | done | [#38](https://github.com/Triya-Labs/Triya-Board/pull/38) | 2026-12-14 |
 | 20 | [Output and safety](phases/phase-20-output-and-safety.md) | not started | | |
-| 21 | [Explorer in the editor, quick open](phases/phase-21-explorer-in-editor.md) | not started | | |
+| 21 | [Explorer in the editor, quick open](phases/phase-21-explorer-in-editor.md) | done | [#41](https://github.com/Triya-Labs/Triya-Board/pull/41) | 2026-12-14 |
 | 22 | [Consistency pass and 1.1 readiness](phases/phase-22-polish.md) | not started | | |
 
 ## Milestone gates
@@ -117,7 +116,7 @@ Defects found but not yet fixed. One line each, with the phase that found it.
   longer happens. (Phase 4)
 - A title strip appears a moment after its sheet when the font for its text has not been fetched
   yet (a cold start with an empty cache). It is not stored until it is there. (Phase 4)
-- The app shell is at 84.7 kB of its 85 kB size budget (3.5 of 4 kB CSS) after Phase 15 added the
+- The app shell is at 84.8 kB of its 85 kB size budget (3.5 of 4 kB CSS) after Phase 15 added the
   dock; Phase 13 added the design tokens, the start-up skeleton and the theme script, and Phase 12
   had moved the board's tools and the background services out of it. Anything new on the home
   screen or the editor should still be loaded on demand. (Phase 4 to Phase 11; Phase 12; Phase 13;

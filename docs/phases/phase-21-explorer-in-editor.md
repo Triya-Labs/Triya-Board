@@ -37,15 +37,15 @@ Tabs of open boards. Split view. Opening two boards in one window.
 
 ## Done when
 
-- [ ] E2E: open the panel, open another board from it; the first board's last stroke is saved;
+- [x] E2E: open the panel, open another board from it; the first board's last stroke is saved;
       the panel stays open with the new board highlighted (`tree-14-explorer-editor.spec.ts`).
-- [ ] E2E: a board open in another window opens read-only from the panel (STO-6 unchanged).
-- [ ] E2E: Ctrl+P → type a number → Enter opens that board; on iPad the panel's search does the
+- [x] E2E: a board open in another window opens read-only from the panel (STO-6 unchanged).
+- [x] E2E: Ctrl+P → type a number → Enter opens that board; on iPad the panel's search does the
       same by touch.
-- [ ] E2E: breadcrumb part → panel opens on that folder.
-- [ ] E2E: `ui-zones.spec.ts` with the panel open at the seven viewports.
-- [ ] PERF-1 start-up check unchanged (panel not on first paint); shell size named in the PR.
-- [ ] Screenshots: panel open with the current board highlighted; quick open; on iPad.
+- [x] E2E: breadcrumb part → panel opens on that folder.
+- [x] E2E: `ui-zones.spec.ts` with the panel open at the seven viewports.
+- [x] PERF-1 start-up check unchanged (panel not on first paint); shell size named in the PR.
+- [x] Screenshots: panel open with the current board highlighted; quick open; on iPad.
 
 ## Pitfalls
 
