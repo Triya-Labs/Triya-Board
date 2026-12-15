@@ -239,7 +239,7 @@ test.describe("TREE-9: a tree taller than the window", () => {
     }
     await createFolder(page, "project", "Plant", "Zeta");
     // Archive folded shut.
-    await press(page, treeRow(page, "folder", "Archive").getByTestId("tree-toggle"));
+    await press(page, treeRow(page, "folder", "Archive").getByTestId("tree-fold"));
     await expect(treeRow(page, "folder", "Old")).toHaveCount(0);
     const size = page.viewportSize();
     if (!size) throw new Error("No viewport");
@@ -247,6 +247,9 @@ test.describe("TREE-9: a tree taller than the window", () => {
     const height = 640;
     await page.setViewportSize({ width: size.width, height });
     await page.evaluate(() => window.scrollTo(0, 0));
+    // Home's tree scrolls in its own pane (UI-18), which the folders made above may have
+    // scrolled: the drag starts from a row in sight.
+    await page.getByTestId("home-tree").evaluate((element) => element.scrollTo(0, 0));
 
     // Held over the folded folder, it opens; the drag goes on into the folder inside it.
     const hand = dragHand(page, touch);

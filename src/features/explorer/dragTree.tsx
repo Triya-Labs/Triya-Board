@@ -51,7 +51,11 @@ export interface TreeDragOptions {
   readonly tree: RefObject<HTMLElement | null>;
   /** What a drag from this row carries, or null when it cannot be dragged (a project). */
   readonly itemsFor: (key: string) => readonly ItemRef[] | null;
-  readonly targetOf: (key: string) => DropTarget | null;
+  /**
+   * What the row with this key stands for when these items are dropped on it. The empty space
+   * under the rows carries `data-drop-tail` and a key of its own (D-048).
+   */
+  readonly targetOf: (key: string, items: readonly ItemRef[]) => DropTarget | null;
   readonly check: (items: readonly ItemRef[], place: PlaceRef) => DropCheck;
   readonly nameOf: (item: ItemRef) => string;
   readonly placeName: (place: PlaceRef) => string;
@@ -67,6 +71,8 @@ export interface TreeDragOptions {
 /** What is drawn while a drag is under way. */
 export interface DragView {
   readonly items: readonly ItemRef[];
+  /** The key of the row (or of the empty space) under the pointer. */
+  readonly overKey: string | null;
   /** The row of the place the items would go to, or null over nothing that takes them. */
   readonly placeKey: string | null;
   readonly state: "none" | "into" | "here" | "refused";
@@ -137,23 +143,15 @@ export function useTreeDrag(options: TreeDragOptions): TreeDrag {
   }, []);
 
   const describe = useCallback((now: Active): DragView => {
-    const { target, check } = now;
+    const { target, check, items, overKey } = now;
     if (!target || !check) {
-      return { items: now.items, placeKey: null, state: "none", hint: "" };
+      return { items, overKey, placeKey: null, state: "none", hint: "" };
     }
     const where = latest.current.placeName(target.place);
-    if (!check.ok) {
-      return {
-        items: now.items,
-        placeKey: target.placeKey,
-        state: "refused",
-        hint: check.reason,
-      };
-    }
-    if (check.moves === 0) {
-      return { items: now.items, placeKey: target.placeKey, state: "here", hint: `In ${where}` };
-    }
-    return { items: now.items, placeKey: target.placeKey, state: "into", hint: `To ${where}` };
+    const { placeKey } = target;
+    if (!check.ok) return { items, overKey, placeKey, state: "refused", hint: check.reason };
+    if (check.moves === 0) return { items, overKey, placeKey, state: "here", hint: `In ${where}` };
+    return { items, overKey, placeKey, state: "into", hint: `To ${where}` };
   }, []);
 
   const stopOpenTimer = useCallback(() => {
@@ -169,12 +167,12 @@ export function useTreeDrag(options: TreeDragOptions): TreeDrag {
     const under = document.elementFromPoint(now.x, now.y);
     const row =
       under && tree.current?.contains(under)
-        ? under.closest<HTMLElement>("[role=treeitem][data-key]")
+        ? under.closest<HTMLElement>("[role=treeitem][data-key], [data-drop-tail][data-key]")
         : null;
     const key = row?.dataset.key ?? null;
     if (key === now.overKey) return;
     now.overKey = key;
-    const target = key === null ? null : targetOf(key);
+    const target = key === null ? null : targetOf(key, now.items);
     const sameTarget = target?.placeKey === now.target?.placeKey;
     now.target = target;
     if (!sameTarget) now.check = target ? check(now.items, target.place) : null;
@@ -208,9 +206,13 @@ export function useTreeDrag(options: TreeDragOptions): TreeDrag {
     const scroller = scrollerOf(list);
     const box = list.getBoundingClientRect();
     const view = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
-    // Only towards rows that are out of sight.
+    // Only towards rows that are out of sight. The rows end where the empty space under them
+    // begins (D-048): scrolling that into view would carry the last row away from the pointer.
+    const rowsBottom =
+      list.querySelector<HTMLElement>("[data-drop-tail]")?.getBoundingClientRect().top ??
+      box.bottom;
     const top = box.top < view.top - 1 ? view.top : null;
-    const bottom = box.bottom > view.bottom + 1 ? view.bottom : null;
+    const bottom = rowsBottom > view.bottom + 1 ? view.bottom : null;
     const step = autoScrollStep(now.y, top, bottom, TREE_DRAG_EDGE_PX, TREE_DRAG_SCROLL_PX);
     if (step !== 0) {
       if (scroller) scroller.scrollTop += step;

@@ -677,6 +677,12 @@ editor too. It replaced `features/projects` (D-065).
   nothing behind the Explorer sees them. Files dropped on a row go to that row's place
   (TREE-10, D-071), read from the row's `data-drop-*` attributes by the window drop listener.
 
+- **Desktop rules** (D-048, gate U2 feedback): a click chooses a project or folder and opens it,
+  only the chevron (or a double-click, ← / →) folds; New goes into the chosen place, which stays
+  chosen after a folder is named, so New again makes a sibling; empty places have no chevron;
+  rows carry indent guides; the empty space under the rows (`tree-tail`) chooses nothing, has a
+  New menu and takes drops for the top of the items' project; what was made or moved is marked
+  for a moment. A right-click opens menus at the pointer.
 - **In the editor** (TREE-14, Phase 21, D-090 … D-093): `BoardScreen` keeps a side beside the
   per-board editor, with the Explorer panel (`features/board/ExplorerPanel.tsx`) and quick open
   (`features/quickopen/`, ranking in `core/quickOpen.ts`). Both are one lazy download on first

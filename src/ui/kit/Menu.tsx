@@ -36,6 +36,7 @@ export function Menu({
   groups,
   onClose,
   align,
+  point,
   testId,
 }: {
   readonly anchor: RefObject<HTMLElement | null>;
@@ -43,6 +44,8 @@ export function Menu({
   readonly groups: readonly MenuGroup[];
   readonly onClose: () => void;
   readonly align?: "start" | "end";
+  /** Opens at this point instead of at the anchor: a right-click menu (Popover). */
+  readonly point?: { readonly x: number; readonly y: number };
   readonly testId?: string;
 }) {
   const items = groups.flatMap((group) => group.items);
@@ -64,6 +67,7 @@ export function Menu({
       label={label}
       onClose={onClose}
       align={align}
+      point={point}
       role="menu"
       testId={testId}
       initialFocus={initialFocus}

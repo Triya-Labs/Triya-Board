@@ -132,6 +132,10 @@ type Open =
     };
 
 const NEW_KEY = "new:item";
+/** The empty space under the rows: a click there clears the selection, a drop goes to the top. */
+const TAIL_KEY = "tail:";
+/** How long a row that was just made or moved is marked, so the eye finds it (D-048). */
+const FLASH_MS = 1600;
 
 /**
  * The Explorer's own toast, if one is up: a newer change replaces it, and it goes when the
@@ -142,8 +146,6 @@ function dismissExplorerToast(): void {
   if (explorerToast !== null) useNoticeStore.getState().dismiss(explorerToast);
   explorerToast = null;
 }
-const INDENT_PX = 16;
-
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 function rowName(row: TreeRow): string {
@@ -156,6 +158,29 @@ function rowPlace(row: TreeRow): PlaceRef {
   if (row.kind === "project") return { projectId: row.project.id, folderId: null };
   if (row.kind === "folder") return { projectId: row.folder.projectId, folderId: row.folder.id };
   return { projectId: row.board.projectId, folderId: row.board.folderId };
+}
+
+/** The row of a place: the project's row for its root, else the folder's. */
+function placeKeyOf(place: PlaceRef): string {
+  return place.folderId === null
+    ? itemKey({ kind: "project", id: place.projectId })
+    : itemKey({ kind: "folder", id: place.folderId });
+}
+
+/**
+ * A row's indent: one step per level it is inside, each with a guide line down from the chevron
+ * of the place above, as VS Code draws them, so what is inside what reads at a glance (D-048).
+ */
+function Indent({ depth }: { readonly depth: number }) {
+  const levels = Math.min(depth, TREE_MAX_INDENT_LEVELS);
+  return (
+    <span className="tb-explorer__indent" aria-hidden="true">
+      {Array.from({ length: levels }, (_, level) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the guides of a row are its levels.
+        <span key={level} className="tb-explorer__guide" />
+      ))}
+    </span>
+  );
 }
 
 /** The row height the stylesheet gives rows: 44 px by touch, 36 px with a mouse (UI-3). */
@@ -193,16 +218,28 @@ export function Explorer({
   const [cut, setCut] = useState<readonly ItemRef[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
   const [sortMenu, setSortMenu] = useState(false);
+  /** Where a right-click opened the menu: it opens there, as a desktop's does (D-048). */
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+  /** The menu of the empty space under the rows, opened by a right-click there. */
+  const [tailMenu, setTailMenu] = useState<{ x: number; y: number } | null>(null);
+  /** Rows just made or moved, marked for a moment. */
+  const [flashKeys, setFlashKeys] = useState<ReadonlySet<string>>(new Set());
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const tree = useRef<HTMLDivElement>(null);
+  const tail = useRef<HTMLDivElement>(null);
   const menuAnchor = useRef<HTMLElement | null>(null);
   const sortButton = useRef<HTMLButtonElement>(null);
   /** Set when the keyboard should follow `focusKey` onto its row after the next render. */
   const wantFocus = useRef(false);
+  /** The row to scroll into view once it is drawn. */
+  const scrollToKey = useRef<string | null>(null);
   const typed = useRef<TypeAhead | null>(null);
   /** A long press opened the menu: the click that ends it must not also act on the row. */
   const swallowClick = useRef(false);
   const longPress = useRef<LongPress | null>(null);
+  /** The folder the last click unfolded: the double-click it may be part of leaves it open. */
+  const openedByClick = useRef<string | null>(null);
 
   // The order chosen last is remembered on this device.
   useEffect(() => {
@@ -238,10 +275,7 @@ export function Explorer({
     }));
     if (editing?.mode !== "new") return view;
     // The field of a new item stands first inside its place, as in an IDE.
-    const parentKey =
-      editing.place.folderId === null
-        ? itemKey({ kind: "project", id: editing.place.projectId })
-        : itemKey({ kind: "folder", id: editing.place.folderId });
+    const parentKey = placeKeyOf(editing.place);
     const at = view.findIndex((row) => row.key === parentKey);
     const parent = view[at];
     if (!parent) return view;
@@ -293,6 +327,15 @@ export function Explorer({
     wantFocus.current = true;
     setFocusKey(key);
   }, []);
+
+  /** Marks rows for a moment and brings the first into view: what was just made or moved. */
+  const flash = useCallback((keys: readonly string[]) => {
+    clearTimeout(flashTimer.current);
+    setFlashKeys(new Set(keys));
+    scrollToKey.current = keys[0] ?? null;
+    flashTimer.current = setTimeout(() => setFlashKeys(new Set()), FLASH_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
   // ---- Windowing (TREE-12): only the rows in view are drawn on a long tree. ----
   const [range, setRange] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
@@ -367,6 +410,9 @@ export function Explorer({
   };
   const selectedItems = (): ItemRef[] =>
     [...selection.keys].filter((key) => key !== NEW_KEY).map(parseItemKey);
+
+  const collapseAll = () =>
+    setCollapsed(new Set([...data.projects.map((p) => p.id), ...data.folders.map((f) => f.id)]));
 
   const setExpanded = (id: string, expanded: boolean) => {
     if (collapsed.has(id) !== expanded) return;
@@ -484,8 +530,12 @@ export function Explorer({
         parentId: place.folderId,
         name,
       });
-      focusRow(itemKey({ kind: "folder", id: folder.id }));
-      setSelection(selectOnly(itemKey({ kind: "folder", id: folder.id })));
+      // The place it went into stays the chosen one, so the next New folder makes another
+      // beside it, as in a file explorer; the new one is marked and shown (D-048).
+      const placeKey = placeKeyOf(place);
+      focusRow(placeKey);
+      setSelection(selectOnly(placeKey));
+      flash([itemKey({ kind: "folder", id: folder.id })]);
       done(`Folder “${folder.name}” created in ${placeName(place)}.`, {
         label: `New folder “${folder.name}”`,
         run: () => storage.trash.trashMany([{ kind: "folder", id: folder.id }]),
@@ -545,6 +595,11 @@ export function Explorer({
       const result = await storage.organise.move(items, to);
       setCut([]);
       reveal(to);
+      // What moved is chosen and marked where it now is, so the eye follows it (D-048).
+      const keys = items.map(itemKey);
+      setSelection({ keys: new Set(keys), anchor: keys[0] ?? null });
+      if (keys[0]) focusRow(keys[0]);
+      flash(keys);
       const moved = result.previous.length;
       const what =
         moved === 1 && result.previous[0]
@@ -562,17 +617,40 @@ export function Explorer({
   };
 
   // ---- Drag and drop (TREE-9, TREE-10) ----
-  /** What a row stands for as a drop target: a project or folder itself, a board its place. */
-  const dropTargetOf = (key: string): DropTarget | null => {
+  /**
+   * What a row stands for as a drop target: a project or folder itself, a board its place. The
+   * empty space under the rows stands for the top of the project the items are in, as the
+   * space under a file explorer's tree stands for its root (D-048).
+   */
+  const dropTargetOf = (key: string, items: readonly ItemRef[] = []): DropTarget | null => {
+    if (key === TAIL_KEY) {
+      const projects = new Set(
+        items.map((item) =>
+          item.kind === "folder"
+            ? byId.folders.get(item.id)?.projectId
+            : item.kind === "board"
+              ? byId.boards.get(item.id)?.projectId
+              : undefined,
+        ),
+      );
+      const [projectId] = projects;
+      if (projects.size !== 1 || projectId === undefined) return null;
+      const place = { projectId, folderId: null };
+      return { place, placeKey: placeKeyOf(place), folded: false };
+    }
     const row = rows[rowIndex.get(key) ?? -1]?.row;
     if (!row) return null;
-    if (row.kind !== "board") return { place: rowPlace(row), placeKey: key, folded: !row.expanded };
+    // A folder let go over its own row stays where it is, quietly, as on a desktop: it stands
+    // for the place the folder is in, like a board's row does.
+    if (row.kind === "folder" && items.some((item) => itemKey(item) === key)) {
+      const place = rowPlaceOfParent(row.folder);
+      return { place, placeKey: placeKeyOf(place), folded: false };
+    }
+    if (row.kind !== "board") {
+      return { place: rowPlace(row), placeKey: key, folded: !row.expanded && !row.empty };
+    }
     const place = rowPlace(row);
-    const placeKey =
-      place.folderId === null
-        ? itemKey({ kind: "project", id: place.projectId })
-        : itemKey({ kind: "folder", id: place.folderId });
-    return { place, placeKey, folded: false };
+    return { place, placeKey: placeKeyOf(place), folded: false };
   };
   const unfold = (key: string) => setExpanded(parseItemKey(key).id, true);
   const drag = useTreeDrag({
@@ -655,6 +733,7 @@ export function Explorer({
       const copy = await storage.boards.duplicate(boardId);
       focusRow(itemKey({ kind: "board", id: copy.id }));
       setSelection(selectOnly(itemKey({ kind: "board", id: copy.id })));
+      flash([itemKey({ kind: "board", id: copy.id })]);
       done(`Made “${boardDisplayName(copy)}”.`, {
         label: `Duplicate “${boardDisplayName(copy)}”`,
         run: () => storage.trash.trashMany([{ kind: "board", id: copy.id }]),
@@ -893,13 +972,16 @@ export function Explorer({
     return groups;
   };
 
-  const openMenu = (key: string) => {
+  /** Opens a row's menu at its "…" button, or where the pointer is for a right-click. */
+  const openMenu = (key: string, point: { x: number; y: number } | null = null) => {
     if (!selection.keys.has(key)) setSelection(selectOnly(key));
     setFocusKey(key);
+    setTailMenu(null);
     menuAnchor.current =
       tree.current?.querySelector<HTMLElement>(
         `[data-key="${CSS.escape(key)}"] [data-testid="tree-actions"]`,
       ) ?? null;
+    setMenuPoint(point);
     setMenuKey(key);
   };
 
@@ -942,8 +1024,6 @@ export function Explorer({
   }, []);
 
   // ---- An item to show, from the screen around the Explorer (the editor's panel, Phase 21) ----
-  /** The row to scroll into view once it is drawn. */
-  const scrollToKey = useRef<string | null>(null);
   const onReveal = useRef<(asked: ExplorerReveal) => void>(undefined);
   onReveal.current = ({ item, select, focus }) => {
     const key = itemKey(item);
@@ -990,6 +1070,18 @@ export function Explorer({
       return;
     }
     const { key, row } = view;
+    // The chevron folds and unfolds, and does nothing else, as in a file explorer (D-048).
+    if (
+      row.kind !== "board" &&
+      !row.empty &&
+      event.target instanceof Element &&
+      event.target.closest("[data-fold]")
+    ) {
+      event.preventDefault();
+      openedByClick.current = null;
+      setExpanded(row.id, !row.expanded);
+      return;
+    }
     setFocusKey(key);
     if (event.ctrlKey || event.metaKey || selectMode) {
       event.preventDefault();
@@ -1006,9 +1098,29 @@ export function Explorer({
     if (row.kind === "board") {
       event.preventDefault();
       onOpenBoard(row.board.id);
-    } else {
-      setExpanded(row.id, !row.expanded);
+      return;
     }
+    // A click chooses a project or folder and shows what is in it; it never folds it, so the
+    // place a New goes into can be chosen without hiding it (D-048). The second click of a
+    // double-click leaves folding to the double-click.
+    if (event.detail > 1) return;
+    const unfold = !row.expanded && !row.empty;
+    openedByClick.current = unfold ? key : null;
+    if (unfold) setExpanded(row.id, true);
+  };
+
+  /** A double-click folds or unfolds, unless its first click has just unfolded the row. */
+  const onRowDoubleClick = (event: MouseEvent, view: ViewRow) => {
+    const row = view.row;
+    if (!row || row.kind === "board" || row.empty) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || selectMode) return;
+    if (editing?.mode === "rename" && editing.key === view.key) return;
+    if (event.target instanceof Element && event.target.closest("[data-fold]")) return;
+    if (openedByClick.current === view.key) {
+      openedByClick.current = null;
+      return;
+    }
+    setExpanded(row.id, !row.expanded);
   };
 
   const onRowPointerDown = (event: PointerEvent, key: string) => {
@@ -1118,12 +1230,53 @@ export function Explorer({
     }
   }
   const draggedKeys = new Set(drag.view?.items.map(itemKey) ?? []);
+  // The empty space is drawn as a target while a drag over it goes to the top of a project.
+  const tailDrop =
+    drag.view?.overKey === TAIL_KEY && drag.view.state !== "none" ? drag.view.state : undefined;
+
+  /** The menu of the empty space: what a desktop offers on its background. */
+  const tailMenuGroups = (): MenuGroup[] => {
+    const unfiled = { projectId: UNFILED_PROJECT_ID, folderId: null };
+    return [
+      {
+        items: [
+          {
+            id: "new-project",
+            label: "New project…",
+            icon: "new-project",
+            onSelect: () => setOpen({ kind: "project" }),
+          },
+          {
+            id: "new-folder",
+            label: "New folder in Unfiled",
+            icon: "new-folder",
+            onSelect: () => startNew("folder", unfiled),
+          },
+          {
+            id: "new-board",
+            label: "New board in Unfiled",
+            icon: "new-board",
+            onSelect: () => startNew("board", unfiled),
+          },
+        ],
+      },
+      {
+        items: [
+          {
+            id: "collapse-all",
+            label: "Collapse all",
+            icon: "collapse-all",
+            onSelect: collapseAll,
+          },
+        ],
+      },
+    ];
+  };
   const many = selection.keys.size > 1 || selectMode;
   const firstShown = shown[0]?.index ?? 0;
   const lastShown = shown[shown.length - 1]?.index ?? rows.length - 1;
 
   const renderRow = (view: ViewRow) => {
-    const indent = Math.min(view.depth, TREE_MAX_INDENT_LEVELS) * INDENT_PX;
     if (view.kind === "new" && editing?.mode === "new") {
       const { kind, place, number } = editing;
       const where = placeName(place);
@@ -1138,8 +1291,9 @@ export function Explorer({
           data-key={view.key}
           data-testid="tree-new"
           data-kind={kind}
-          style={{ paddingLeft: indent }}
         >
+          {selectMode ? <span className="tb-explorer__check" aria-hidden="true" /> : null}
+          <Indent depth={view.depth} />
           <span className="tb-explorer__chevron" />
           <Icon name={kind === "folder" ? "folder" : "board"} />
           {kind === "board" && number !== null ? (
@@ -1157,18 +1311,18 @@ export function Explorer({
             onCommit={commitNew}
             onCancel={() => {
               setEditing(null);
-              focusRow(
-                place.folderId === null
-                  ? itemKey({ kind: "project", id: place.projectId })
-                  : itemKey({ kind: "folder", id: place.folderId }),
-              );
+              focusRow(placeKeyOf(place));
             }}
           />
           {kind === "board" ? (
             <span className="tb-explorer__hint" data-testid="new-board-hint">
               {number !== null ? `${number} is the next free number · ` : ""}in {where}
             </span>
-          ) : null}
+          ) : (
+            <span className="tb-explorer__hint" data-testid="new-folder-hint">
+              in {where}
+            </span>
+          )}
         </div>
       );
     }
@@ -1224,7 +1378,7 @@ export function Explorer({
         className={`tb-explorer__row tb-explorer__row--${row.kind}`}
         role="treeitem"
         aria-level={view.depth + 1}
-        aria-expanded={isBoard ? undefined : row.expanded}
+        aria-expanded={isBoard || row.empty ? undefined : row.expanded}
         aria-selected={selected}
         aria-current={current ? "page" : undefined}
         aria-label={isBoard ? name : (label ?? name)}
@@ -1241,14 +1395,17 @@ export function Explorer({
         data-drop-zone={(dropZone.has(key) && dropState) || undefined}
         data-dragging={draggedKeys.has(key) || undefined}
         data-armed={drag.armedKey === key || undefined}
+        data-flash={flashKeys.has(key) || undefined}
+        data-empty={(!isBoard && row.empty) || undefined}
         data-drop-project={place.projectId}
         data-drop-folder={place.folderId ?? ""}
         data-drop-name={dropName}
-        style={{ paddingLeft: indent }}
         onClick={(event) => onRowClick(event, view)}
+        onDoubleClick={(event) => onRowDoubleClick(event, view)}
         onContextMenu={(event) => {
           event.preventDefault();
-          openMenu(key);
+          // A right-click opens the menu where the pointer is; the menu key, at the "…".
+          openMenu(key, event.button === 2 ? { x: event.clientX, y: event.clientY } : null);
         }}
         onPointerDown={(event) => {
           onRowPointerDown(event, key);
@@ -1278,6 +1435,7 @@ export function Explorer({
             {selected ? <Icon name="check" /> : null}
           </span>
         ) : null}
+        <Indent depth={view.depth} />
         {renaming ? (
           <span className="tb-explorer__main">
             <span className="tb-explorer__chevron" />
@@ -1316,15 +1474,31 @@ export function Explorer({
             type="button"
             className="tb-explorer__main"
             data-testid="tree-toggle"
-            aria-expanded={row.expanded}
             aria-label={label ?? name}
             tabIndex={-1}
           >
-            <span className="tb-explorer__chevron" data-open={row.expanded}>
-              <Icon name="chevron" />
-            </span>
+            {row.empty ? (
+              <span className="tb-explorer__chevron" />
+            ) : (
+              <span
+                className="tb-explorer__chevron"
+                data-fold
+                data-testid="tree-fold"
+                data-open={row.expanded}
+              >
+                <span className="tb-explorer__chevron-icon">
+                  <Icon name="chevron" />
+                </span>
+              </span>
+            )}
             <Icon
-              name={row.kind === "project" ? "project" : row.expanded ? "folder-open" : "folder"}
+              name={
+                row.kind === "project"
+                  ? "project"
+                  : row.expanded && !row.empty
+                    ? "folder-open"
+                    : "folder"
+              }
             />
             <span className="tb-explorer__name">{name}</span>
             {row.kind === "project" && row.project.numberPrefix !== "" ? (
@@ -1417,11 +1591,7 @@ export function Explorer({
               className="tb-icon-button"
               aria-label="Collapse all"
               data-testid="explorer-collapse-all"
-              onClick={() =>
-                setCollapsed(
-                  new Set([...data.projects.map((p) => p.id), ...data.folders.map((f) => f.id)]),
-                )
-              }
+              onClick={collapseAll}
             >
               <Icon name="collapse-all" />
             </button>
@@ -1590,17 +1760,52 @@ export function Explorer({
             Nothing is called “{filter}”.
           </p>
         ) : null}
+        {/* The empty space under the rows, as under a file explorer's tree: a click there
+            chooses nothing, so New goes to Unfiled; a right-click offers New; a drag dropped
+            there goes to the top of its project (D-048). */}
+        <div
+          ref={tail}
+          className="tb-explorer__tail"
+          aria-hidden="true"
+          data-testid="tree-tail"
+          data-drop-tail
+          data-key={TAIL_KEY}
+          data-drop={tailDrop}
+          onClick={() => {
+            if (drag.takeClick()) return;
+            setSelection(NO_SELECTION);
+            setFocusKey(null);
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenuKey(null);
+            setSelection(NO_SELECTION);
+            setFocusKey(null);
+            setTailMenu({ x: event.clientX, y: event.clientY });
+          }}
+        />
       </div>
 
       {drag.ghost}
       {menuKey !== null ? (
         <Menu
           anchor={menuAnchor}
+          point={menuPoint ?? undefined}
           label={`Actions for ${nameOf(parseItemKey(menuKey))}`}
           groups={menuGroups(menuKey)}
           onClose={() => setMenuKey(null)}
-          align="end"
+          align={menuPoint ? "start" : "end"}
           testId="tree-menu"
+        />
+      ) : null}
+      {tailMenu !== null ? (
+        <Menu
+          anchor={tail}
+          point={tailMenu}
+          label="Explorer"
+          groups={tailMenuGroups()}
+          onClose={() => setTailMenu(null)}
+          testId="tree-tail-menu"
         />
       ) : null}
       {sortMenu ? (

@@ -16,6 +16,11 @@ export interface PopoverProps {
   readonly children: ReactNode;
   /** Which edge of the anchor it lines up with. */
   readonly align?: "start" | "end";
+  /**
+   * Opens at this point of the window instead of at the anchor, as a desktop's right-click menu
+   * does. The anchor still gets the keyboard back.
+   */
+  readonly point?: { readonly x: number; readonly y: number };
   /** dialog: free content. menu: used by <Menu>. */
   readonly role?: "dialog" | "menu";
   readonly testId?: string;
@@ -35,6 +40,7 @@ export function Popover({
   label,
   children,
   align = "start",
+  point,
   role = "dialog",
   testId,
   initialFocus,
@@ -44,12 +50,17 @@ export function Popover({
   const close = useRef(onClose);
   close.current = onClose;
 
+  const pointX = point?.x;
+  const pointY = point?.y;
   useLayoutEffect(() => {
     const place = () => {
       const element = panel.current;
       const from = anchor.current;
       if (!element || !from) return;
-      const box = from.getBoundingClientRect();
+      const box =
+        pointX !== undefined && pointY !== undefined
+          ? { left: pointX, top: pointY, width: 0, height: 0 }
+          : from.getBoundingClientRect();
       setPlacement(
         placePopover(
           { left: box.left, top: box.top, width: box.width, height: box.height },
@@ -62,7 +73,7 @@ export function Popover({
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
-  }, [anchor, align]);
+  }, [anchor, align, pointX, pointY]);
 
   // The keyboard goes in once the popover is placed: while it is measured it is hidden, and a
   // hidden element cannot take focus.

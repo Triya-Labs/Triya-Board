@@ -504,6 +504,11 @@ The popover's "Download backup ZIP" needs `withoutSavePicker` on Chromium, like 
   touch)` gives the same three steps for either, so one spec runs the mouse on `chromium` and a
   finger on `webkit-ipad`. The window may not be shorter than 600 px (the phone notice): a tall
   tree is made with more folders, not a smaller window.
+- The desktop rules (D-048): `tests/e2e/tree-desktop.spec.ts`. A click on a row's `tree-toggle`
+  chooses a project or folder (and opens it if folded); fold with its `tree-fold` chevron. After
+  a folder is made the place it went into keeps the keyboard and the selection. The empty space
+  under the rows is `tree-tail`; Home's tree pane can be scrolled by what was made before, so a
+  drag spec scrolls `home-tree` to the top before it picks a row up.
 
 ### Home (from Phase 19)
 

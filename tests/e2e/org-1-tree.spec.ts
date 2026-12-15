@@ -91,12 +91,13 @@ test.describe("ORG-1: projects contain folders nested to any depth, which contai
     await expect(treeRow(page, "folder", "Issued")).toBeVisible();
     await expect(treeRow(page, "folder", "Draft")).toHaveCount(0);
 
-    const toggle = treeRow(page, "folder", "Issued").getByTestId("tree-toggle");
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await press(page, toggle);
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // The chevron folds (D-048).
+    const issued = treeRow(page, "folder", "Issued");
+    await expect(issued).toHaveAttribute("aria-expanded", "true");
+    await press(page, issued.getByTestId("tree-fold"));
+    await expect(issued).toHaveAttribute("aria-expanded", "false");
     await expect(treeRow(page, "board", "Layout")).toHaveCount(0);
-    await press(page, treeRow(page, "project", "Unfiled").getByTestId("tree-toggle"));
+    await press(page, treeRow(page, "project", "Unfiled").getByTestId("tree-fold"));
     await expect(treeRow(page, "board", "Untitled sketch")).toHaveCount(0);
 
     // Folding shows at once and is written a moment later; the reload waits for the write.
@@ -107,6 +108,7 @@ test.describe("ORG-1: projects contain folders nested to any depth, which contai
     await expect(treeRow(page, "folder", "Issued").getByTestId("tree-toggle")).toHaveAccessibleName(
       "Issued, 1 board",
     );
+    // A click on a folded folder chooses it and opens it.
     await press(page, treeRow(page, "folder", "Issued").getByTestId("tree-toggle"));
     await expect(treeRow(page, "board", "Layout")).toBeVisible();
   });
