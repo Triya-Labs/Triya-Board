@@ -476,6 +476,7 @@ describe("opening a drawing as a new board (EXP-5)", () => {
       viewBackgroundColor: "#fdf6e3",
       currentItemRoughness: 1,
       currentItemFontFamily: 5,
+      currentItemRoundness: "round",
     });
     // The image keeps the id the drawing refers to; a file nothing uses is not stored.
     expect((await db.blobs.toArray()).map((blob) => blob.hash)).toEqual(["abc123"]);

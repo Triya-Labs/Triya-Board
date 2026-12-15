@@ -170,6 +170,12 @@ The adapter exports:
   `setDrawingAids({ grid, snap })`. `applyElements` also takes `undoable: "with-next"`
   (`CaptureUpdateAction.EVENTUALLY`): the change joins the next undo step, so a new dimension and
   the value typed into it are undone together.
+- For the drawing aids (§6.5, D-110, D-111): `drawingMark()` and `onDrawingMark(listener)`, the
+  key point the end of a line or an arrow being drawn has caught on. Behind them,
+  `drawingInput.ts` moves the pointer Excalidraw's line and arrow tools are given while Shift is
+  held or Snap is on.
+- `setStyle(mode)` sets the style for new shapes and gives it to the selection as one undo step
+  (D-112); text is laid out again in the new font by Excalidraw's own conversion and repair.
 - For the library (§10.5): `setLibrary(fileText)`, which gives Excalidraw the library as a
   standard `.excalidrawlib` file and returns the items as it restored them, `onLibraryAdded`,
   which reports items Excalidraw put in its library by itself (a dropped library file), and
@@ -552,8 +558,16 @@ board's current stroke colour, and on the sheet it is drawn on. The feature is
 - **Numbers.** A new balloon takes the highest number on the board plus one; "Renumber balloons"
   numbers the automatic ones 1, 2, 3 … in the order of their numbers and leaves manual ones alone.
 - **Grid and snap** (ANN-2) are Excalidraw's `gridModeEnabled` and `objectsSnapModeEnabled`,
-  switched from the strip and kept per device in the settings `gridMode` and `snapMode`; a change
-  made with Excalidraw's own shortcuts is kept too.
+  switched from the view group and kept per device in the settings `gridMode` and `snapMode`; a
+  change made with Excalidraw's own shortcuts is kept too. Excalidraw snaps boxes that are moved,
+  resized or drawn. On top of that (D-110), with Snap on, the ends of lines, arrows and the
+  annotation tools catch on key points of the shapes nearby (corners, middles of sides, centres,
+  line ends; `src/core/drawingAids.ts`) within 10 px on the screen, and the caught point is marked
+  on the preview layer. For Excalidraw's own line and arrow tools the pointer is moved before
+  Excalidraw sees it (`src/excalidraw/drawingInput.ts`); the annotation tools aim their points
+  themselves. A key point wins over the grid in the annotation tools.
+- **Shift** (D-111) holds a line, an arrow, a dimension or a leader exactly horizontal or
+  vertical while it is drawn, in place of Excalidraw's 15° steps.
 
 ## 7. Documents and revisions
 
@@ -994,8 +1008,10 @@ Built in Phase 11 (D-040).
   with thumbnails or as the drawing register, with quick filters, orders and a breadcrumb. Home
   talks to the Explorer through `onPick` and the `triya:explorer-command` event. View, order and
   pane width are in `settings.homeView`; place, filter and scroll are kept in memory.
-- **Style.** New elements default to roughness 0 and the clean font (Nunito). One click switches to
-  hand-drawn. The last-used style is stored in `settings` (CAN-2).
+- **Style.** New elements default to roughness 0, sharp corners and the clean font (Nunito). One
+  click switches to hand-drawn: roughness 1, round corners, Excalifont. Switching with shapes
+  selected restyles them and their text too, as one undo step; the app's own elements stay clean
+  (D-112). The last-used style is stored in `settings` (CAN-2).
 - **Updates.** The service worker precaches every asset, including lazy chunks, fonts and the pdf.js
   worker (PRV-2). It is registered one second after the first screen is ready, so the precache
   download never competes with start-up, and it claims the page that installed it. A new version

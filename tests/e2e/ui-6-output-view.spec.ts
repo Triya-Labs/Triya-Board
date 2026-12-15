@@ -4,7 +4,7 @@ import { expect, press, test } from "./fixtures.ts";
 
 /*
  * UI-6: the PDF menu at the top right, before Excalidraw's sidebar button, and the view group at
- * the right of the bottom row, before Excalidraw's help.
+ * the right of the bottom row, before the help button.
  */
 
 test.describe("UI-6: the PDF menu and the view group", () => {
@@ -73,11 +73,13 @@ test.describe("UI-6: the PDF menu and the view group", () => {
     const style = page.getByTestId("style-toggle");
     await expect(style.getByRole("radiogroup")).toHaveAccessibleName("Style");
     await expect(style.getByRole("radio")).toHaveText(["Clean", "Hand-drawn"]);
-    // Focus names the state: "Style · Clean".
-    await style.getByRole("radio", { name: "Clean" }).focus();
+    // The chosen style is checked, and focus says what it does (D-113).
+    const clean = style.getByRole("radio", { name: "Clean" });
+    await expect(clean).toHaveAttribute("aria-checked", "true");
+    await clean.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("tooltip")).toHaveText("Style · Clean");
+    await expect(page.getByRole("tooltip")).toHaveText(/^Clean: crisp straight lines/);
     // Arrow keys choose, as in any radio group.
     await page.keyboard.press("ArrowRight");
     await expect(group).toHaveAttribute("data-style", "hand-drawn");
@@ -88,5 +90,37 @@ test.describe("UI-6: the PDF menu and the view group", () => {
     await expect
       .poll(() => page.evaluate(() => window.__triyaCanvas?.getAppState().gridModeEnabled))
       .toBe(true);
+  });
+
+  test("each control of the view group says what it does when the mouse rests on it", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    const tooltip = page.getByRole("tooltip");
+    const hints = [
+      [
+        page.getByTestId("style-toggle").locator('[data-value="clean"]'),
+        "Clean: crisp straight lines, sharp corners and a plain font for new shapes, and for any shapes selected now.",
+      ],
+      [
+        page.getByTestId("style-toggle").locator('[data-value="hand-drawn"]'),
+        "Hand-drawn: sketchy lines, rounded corners and a handwritten font for new shapes, and for any shapes selected now.",
+      ],
+      [
+        page.getByTestId("toggle-grid"),
+        "Grid: shows a grid that new shapes, moves and annotation ends land on.",
+      ],
+      [
+        page.getByTestId("toggle-snap"),
+        "Snap: shapes line up with the shapes nearby as you draw and move them. Line, arrow and annotation ends catch on corners, middles and centres.",
+      ],
+    ] as const;
+    for (const [control, hint] of hints) {
+      await control.hover();
+      await expect(tooltip).toHaveText(hint);
+      // Off the group: the tooltip goes.
+      await page.mouse.move(5, 5);
+      await expect(tooltip).toHaveCount(0);
+    }
   });
 });

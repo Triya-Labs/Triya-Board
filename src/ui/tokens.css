@@ -133,6 +133,11 @@
   --tb-highlight: rgb(105 101 219 / 15%);
   --tb-crossing: #d93025;
   --tb-crossing-fill: rgb(217 48 37 / 12%);
+  /*
+   * The mark on a key point a line's end has caught on (ANN-2): Excalidraw's own snap colour.
+   * Drawn on the annotation preview, which dark mode inverts, so it has no dark value.
+   */
+  --tb-snap-mark: #ff6b6b;
   /* The numbered marks on the help page's pictures and in their legends (HELP-4): the same in
      both themes, as the pictures are. White on it is 4.9:1. */
   --tb-help-mark: #d6336c;

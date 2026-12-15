@@ -118,7 +118,11 @@ describe("boards", () => {
     });
     const draft = await storage.drafts.get(board.id);
     expect(draft?.elements).toEqual([]);
-    expect(draft?.appState).toEqual({ currentItemRoughness: 0, currentItemFontFamily: 6 });
+    expect(draft?.appState).toEqual({
+      currentItemRoughness: 0,
+      currentItemFontFamily: 6,
+      currentItemRoundness: "sharp",
+    });
     expect(board.draftHash).toBe(await sha256Hex(canonicalDraftContent([])));
   });
 
@@ -129,6 +133,7 @@ describe("boards", () => {
     expect((await storage.drafts.get(board.id))?.appState).toEqual({
       currentItemRoughness: 1,
       currentItemFontFamily: 5,
+      currentItemRoundness: "round",
     });
   });
 

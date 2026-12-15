@@ -147,7 +147,39 @@ function drawGesture(context: CanvasRenderingContext2D, gesture: Gesture, zoom: 
   context.stroke();
 }
 
-/** The preview of the annotation being drawn: Excalidraw draws nothing for a custom tool. */
+/** The size of the mark on a key point a line's end has caught on, in CSS pixels. */
+const MARK_PX = 10;
+
+/**
+ * Marks the key point a line's end has caught on (ANN-2): a small square with a cross, as CAD
+ * programs mark an end point, in Excalidraw's snap colour. In scene units on a canvas already
+ * set to the view.
+ */
+function drawMark(
+  context: CanvasRenderingContext2D,
+  point: Point,
+  zoom: number,
+  colour: string,
+): void {
+  const half = MARK_PX / 2 / zoom;
+  const [x, y] = point;
+  context.save();
+  context.strokeStyle = colour;
+  context.lineWidth = 1.5 / zoom;
+  context.beginPath();
+  context.rect(x - half, y - half, half * 2, half * 2);
+  context.moveTo(x - half, y - half);
+  context.lineTo(x + half, y + half);
+  context.moveTo(x + half, y - half);
+  context.lineTo(x - half, y + half);
+  context.stroke();
+  context.restore();
+}
+
+/**
+ * The preview of the annotation being drawn: Excalidraw draws nothing for a custom tool. It also
+ * marks the key point the end of a line, an arrow or an annotation has caught on with Snap on.
+ */
 function AnnotationPreview({
   controller,
   canvas,
@@ -166,7 +198,8 @@ function AnnotationPreview({
     const draw = () => {
       frame = 0;
       const gesture = controller.getGesture();
-      if (!gesture && !painted) return;
+      const mark = gesture?.caught ?? canvas.drawingMark();
+      if (!gesture && !mark && !painted) return;
       const ratio = window.devicePixelRatio || 1;
       const width = Math.round(target.clientWidth * ratio);
       const height = Math.round(target.clientHeight * ratio);
@@ -178,9 +211,10 @@ function AnnotationPreview({
       if (!context) return;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
-      painted = gesture !== undefined;
+      painted = gesture !== undefined || mark !== undefined;
       target.dataset.drawing = gesture?.kind ?? "";
-      if (!gesture) return;
+      target.dataset.mark = mark ? `${mark[0]},${mark[1]}` : "";
+      if (!painted) return;
       const view = canvas.getAppState();
       setDark(view.theme === "dark");
       const zoom = view.zoom.value;
@@ -188,14 +222,20 @@ function AnnotationPreview({
       context.setTransform(scale, 0, 0, scale, view.scrollX * scale, view.scrollY * scale);
       context.strokeStyle = view.currentItemStrokeColor;
       context.lineCap = "round";
-      drawGesture(context, gesture, zoom);
+      if (gesture) drawGesture(context, gesture, zoom);
+      if (mark) {
+        const colour = getComputedStyle(target).getPropertyValue("--tb-snap-mark").trim();
+        drawMark(context, mark, zoom, colour || view.currentItemStrokeColor);
+      }
     };
     const request = () => {
       if (frame === 0) frame = requestAnimationFrame(draw);
     };
     const stop = controller.onGesture(request);
+    const stopMarks = canvas.onDrawingMark(request);
     return () => {
       stop();
+      stopMarks();
       if (frame !== 0) cancelAnimationFrame(frame);
     };
   }, [controller, canvas]);

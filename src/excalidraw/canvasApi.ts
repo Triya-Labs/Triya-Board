@@ -3,7 +3,9 @@ import { pickPersistedAppState } from "@/core/appState";
 import { copyForPlacing } from "@/core/library";
 import { DOCK_MIN_CANVAS_WIDTH_PX, EDIT_TEXT_RETRIES, EDIT_TEXT_RETRY_MS } from "@/core/limits";
 import type { PersistedAppState, StoredElement, StoredFile } from "@/core/model";
-import type { SceneElement } from "@/core/sheets";
+import type { StyledElement } from "@/core/restyle";
+import { restyleSelection } from "@/core/restyle";
+import type { Point, SceneElement } from "@/core/sheets";
 import type { StyleMode } from "@/core/style";
 import { styleAppState } from "@/core/style";
 import type { PrintTools } from "@/pdf";
@@ -11,6 +13,8 @@ import type { SceneTools } from "./applyElements";
 import { mergeScene } from "./applyElements";
 import type { DockMode, DockTab } from "./dock";
 import { DOCK_SIDEBAR, dockMode, dockTabOf, sidebarTab } from "./dock";
+import type { DrawingInput, DrawingSource } from "./drawingInput";
+import { watchDrawingInput } from "./drawingInput";
 import type { CanvasFile } from "./files";
 import { canvasFileToStoredFile } from "./files";
 import type { CanvasLibraryItem, LibraryHub } from "./library";
@@ -19,7 +23,12 @@ import { afterPointerRelease, primaryPointerHeld, install as watchPointer } from
 import type { PrintRuntime } from "./printTools";
 import { createPrintTools } from "./printTools";
 import type { MeasuredText, TextMeasurer } from "./textMeasurer";
-import type { AppState, BinaryFiles, NonDeletedExcalidrawElement } from "./types";
+import type {
+  AppState,
+  BinaryFiles,
+  ExcalidrawElement,
+  NonDeletedExcalidrawElement,
+} from "./types";
 
 /** What is on the canvas at one moment, in the form storage keeps it. */
 export interface SceneSnapshot {
@@ -77,7 +86,10 @@ export interface CanvasApi {
    * IN-1). The autosave stores them with the first draft that uses them.
    */
   addFiles(files: readonly NewCanvasFile[]): void;
-  /** Sets the style new shapes are drawn in (CAN-2). Existing shapes are not touched. */
+  /**
+   * Sets the style new shapes are drawn in (CAN-2), and gives it to the selected shapes and
+   * their text, as one undo step (D-112). Shapes that are not selected are not touched.
+   */
   setStyle(mode: StyleMode): void;
   /**
    * Calls `listener` at each pointer-down on the canvas that Excalidraw takes as the start of
@@ -103,6 +115,13 @@ export interface CanvasApi {
   editText(elementId: string): void;
   /** Turns the grid and snapping to objects on or off (ANN-2). */
   setDrawingAids(aids: Partial<DrawingAids>): void;
+  /**
+   * The key point the end of a line or an arrow being drawn has caught on, with Snap on
+   * (ANN-2, D-110), for a mark on the screen. Undefined when it has caught on none.
+   */
+  drawingMark(): Point | undefined;
+  /** Calls `listener` when `drawingMark` changes. Returns a function that stops listening. */
+  onDrawingMark(listener: () => void): () => void;
   /**
    * Calls `listener` when the view is scrolled or zoomed. It fires for every frame of a pan, so
    * the listener must do next to nothing. Returns a function that stops listening.
@@ -289,6 +308,28 @@ export interface CanvasTools extends SceneTools {
     files: BinaryFiles,
     dark: boolean,
   ) => Promise<string>;
+  /** Gives text another font (D-112). Without it, a style change leaves text alone. */
+  readonly restyleText?: TextRestyler;
+}
+
+/** Lays text out again in another font, as Excalidraw's own font picker does. */
+export interface TextRestyler {
+  /** Resolves when the font has the pieces for these characters, so that they can be measured. */
+  load(fontFamily: number, fontSize: number, text: string): Promise<void>;
+  /**
+   * The new fields of a text element in the font, and of its container when the text no longer
+   * fits it. Undefined when it cannot be laid out.
+   */
+  refit(
+    text: ExcalidrawElement,
+    container: ExcalidrawElement | undefined,
+    fontFamily: number,
+  ):
+    | {
+        readonly text: Readonly<Record<string, unknown>>;
+        readonly container?: Readonly<Record<string, unknown>>;
+      }
+    | undefined;
 }
 
 const NO_TOOLS: CanvasTools = {
@@ -349,6 +390,60 @@ export function createCanvasApi(
 ): CanvasApi {
   watchPointer();
   let print: PrintTools | undefined;
+  // Shift and Snap for Excalidraw's line and arrow tools (D-110, D-111). Not in unit tests,
+  // which have no window.
+  const drawing: DrawingInput | undefined =
+    typeof window === "undefined"
+      ? undefined
+      : watchDrawingInput(api as unknown as DrawingSource, isGone);
+
+  /** Gives the selection the style's sloppiness, corners and font, as one undo step (D-112). */
+  const restyle = async (mode: StyleMode) => {
+    const selected = new Set(canvas.getSelectedElementIds());
+    if (selected.size === 0) return;
+    const asStyled = (elements: readonly ExcalidrawElement[]) =>
+      elements as unknown as readonly StyledElement[];
+    const plan = restyleSelection(asStyled(api.getSceneElements()), selected, mode);
+    const restyler = tools.restyleText;
+    const texts = restyler ? plan.texts : [];
+    if (plan.shapes.size === 0 && texts.length === 0) return;
+    if (restyler && texts.length > 0) {
+      // Text is measured in its new font, so the font's pieces for its characters come first.
+      const byId = new Map(api.getSceneElements().map((element) => [element.id, element]));
+      await Promise.all(
+        texts.map((id) => {
+          const text = byId.get(id);
+          if (text?.type !== "text") return undefined;
+          return restyler.load(plan.fontFamily, text.fontSize, text.originalText).catch(() => {
+            // Measured in what the browser has; Excalidraw redraws once the font arrives.
+          });
+        }),
+      );
+    }
+    if (isGone()) return;
+    const elements = api.getSceneElements();
+    const byId = new Map(elements.map((element) => [element.id, element]));
+    const changes = new Map<string, Record<string, unknown>>();
+    const change = (id: string, fields: Readonly<Record<string, unknown>>) =>
+      changes.set(id, { ...changes.get(id), ...fields });
+    for (const [id, fields] of plan.shapes) change(id, fields);
+    for (const id of texts) {
+      const text = byId.get(id);
+      if (text?.type !== "text") continue;
+      const container = text.containerId ? byId.get(text.containerId) : undefined;
+      const fitted = restyler?.refit(text, container, plan.fontFamily);
+      if (!fitted) continue;
+      change(id, fitted.text);
+      if (container && fitted.container) change(container.id, fitted.container);
+    }
+    if (changes.size === 0) return;
+    const wanted = elements.map((element) => {
+      const fields = changes.get(element.id);
+      return fields ? { ...element, ...fields } : element;
+    });
+    canvas.applyElements(wanted as unknown as readonly SceneElement[], { undoable: true });
+  };
+
   const canvas: CanvasApi = {
     getElements: () => api.getSceneElements(),
     getAppState: () => api.getAppState(),
@@ -402,6 +497,9 @@ export function createCanvasApi(
       if (isGone()) return;
       // The numbers are Excalidraw's own; its types brand the font family, hence the cast.
       api.updateScene({ appState: styleAppState(mode) as unknown as Pick<AppState, never> });
+      void restyle(mode).catch((error: unknown) => {
+        console.error("The selection could not be given the style", error);
+      });
     },
 
     onPointerDown: (listener) =>
@@ -482,6 +580,8 @@ export function createCanvasApi(
       if (aids.snap !== undefined) appState.objectsSnapModeEnabled = aids.snap;
       api.updateScene({ appState: appState as unknown as Pick<AppState, never> });
     },
+    drawingMark: () => drawing?.caught(),
+    onDrawingMark: (listener) => drawing?.onCaught(listener) ?? (() => undefined),
     onScrollChange: (listener) => api.onScrollChange(() => listener()),
 
     isBusy() {
