@@ -26,7 +26,7 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
   });
 
   test("the canvas menu offers only local actions", async ({ page }) => {
-    // Whether a build has "Send feedback" depends on the address it was built with (PRV-3, the
+    // Whether a build has "Report bugs" depends on the address it was built with (PRV-3, the
     // VITE_FEEDBACK_EMAIL variable). The menu is checked as a build with an address shows it, so
     // the result does not depend on how the repository's variables are set.
     await page.addInitScript(() => {
@@ -60,10 +60,11 @@ test.describe("PRV-1: removed Excalidraw features are not reachable", () => {
       "Hand-drawn style",
       "Dark mode",
       "Find on canvas",
-      // Help
+      // Help: Triya Board's own first, Excalidraw's shortcuts for reference (HELP-2)
+      "Triya Board help",
+      "Keyboard shortcuts",
+      "Report bugs",
       "About Triya Board",
-      "Send feedback",
-      "Help",
     ]);
     // "Reset the canvas" wipes a draft outside the Trash, so it is not offered (UI-8, Q7).
     await expect(menu.getByText("Reset the canvas")).toHaveCount(0);

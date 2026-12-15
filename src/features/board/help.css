@@ -1,0 +1,30 @@
+/* ---- The help button (HELP-2, D-101), at the right end of the bottom row ---- */
+
+/* It takes the place of Excalidraw's own "?", which opens Excalidraw's help. That one is hidden
+   while the bottom row is Triya Board's; its shortcuts stay one item away, and on the ? key. */
+.excalidraw .layer-ui__wrapper__footer:has(.tb-footer-row) .help-icon {
+  display: none;
+}
+
+/* The view group and the help button sit together at the right; the backup status keeps the
+   left. */
+.tb-footer-row > .tb-view-group {
+  margin-inline-start: auto;
+}
+
+/* Excalidraw's own look for its "?": a square on the low surface colour. */
+.excalidraw .tb-help-button {
+  flex: none;
+  background: var(--tb-surface);
+}
+
+.excalidraw .tb-help-button[aria-expanded="true"] {
+  background: var(--tb-selected-bg);
+  color: var(--tb-selected-fg);
+}
+
+@media (hover: hover) {
+  .excalidraw .tb-help-button:hover:not([aria-expanded="true"]) {
+    background: var(--tb-surface-hover);
+  }
+}

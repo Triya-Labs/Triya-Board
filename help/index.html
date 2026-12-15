@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triya Board help</title>
+    <meta name="description" content="How to sketch, place sheets, issue revisions and make PDFs with Triya Board." />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <script src="/help-theme.js"></script>
+    <link rel="stylesheet" href="/src/help/help.css" />
+  </head>
+  <body>
+    <header class="help-top">
+      <p class="help-top__brand"><img src="/icons/icon.svg" alt="" width="28" height="28" />Triya Board help</p>
+      <nav class="help-top__links" aria-label="Triya Board">
+        <a class="help-action" href="#report-bugs">Report bugs</a>
+        <a class="help-action" href="/" data-testid="help-open-app">Open Triya Board</a>
+      </nav>
+    </header>
+
+    <div class="help-layout">
+      <aside class="help-toc">
+        <nav aria-label="Contents" data-testid="help-contents">
+          <div class="help-toc__groups">
+            <div class="help-toc__group">
+              <h2>Getting started</h2>
+              <ol>
+                <li><a href="#start">Start here</a></li>
+                <li><a href="#editor">The editor</a></li>
+                <li><a href="#home">Home</a></li>
+                <li><a href="#explorer">Projects and folders</a></li>
+              </ol>
+            </div>
+            <div class="help-toc__group">
+              <h2>Drawing</h2>
+              <ol>
+                <li><a href="#drawing">Drawing on the canvas</a></li>
+                <li><a href="#style">Clean and hand-drawn</a></li>
+                <li><a href="#grid-and-snap">Grid, snap and Shift</a></li>
+              </ol>
+            </div>
+            <div class="help-toc__group">
+              <h2>Sheets and PDFs</h2>
+              <ol>
+                <li><a href="#sheets">Sheets</a></li>
+                <li><a href="#title-strip">Title strip</a></li>
+                <li><a href="#identity">Title and number</a></li>
+                <li><a href="#revisions">Revisions</a></li>
+                <li><a href="#pdf">PDF output</a></li>
+                <li><a href="#insert-pdf">Insert PDF pages</a></li>
+              </ol>
+            </div>
+            <div class="help-toc__group">
+              <h2>Marking up</h2>
+              <ol>
+                <li><a href="#annotations">Dimensions, leaders, clouds, balloons</a></li>
+                <li><a href="#library">Library</a></li>
+              </ol>
+            </div>
+            <div class="help-toc__group">
+              <h2>Your work</h2>
+              <ol>
+                <li><a href="#backup">Backup and folder mirror</a></li>
+                <li><a href="#trash">Trash</a></li>
+                <li><a href="#search">Search and Go to a board</a></li>
+                <li><a href="#windows">Two windows</a></li>
+                <li><a href="#offline">Offline, install and updates</a></li>
+              </ol>
+            </div>
+            <div class="help-toc__group">
+              <h2>Reference</h2>
+              <ol>
+                <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+                <li><a href="#excalidraw">Excalidraw's own help</a></li>
+                <li><a href="#report-bugs">Report bugs</a></li>
+              </ol>
+            </div>
+          </div>
+        </nav>
+      </aside>
+
+      <main class="help-content" data-testid="help-content">
+        <h1>Triya Board help</h1>
+        <p class="help-lead">
+          Sketch an idea, put it on a sheet, freeze it as a revision and issue it as a clean PDF.
+          No account, no server: everything you draw stays on this device.
+        </p>
+
+        <!-- ================================================================ -->
+        <section id="start" aria-labelledby="start-h">
+          <h2 id="start-h">Start here</h2>
+          <p>A drawing in Triya Board is a <strong>board</strong>. A board goes through four steps:</p>
+          <ol class="help-steps">
+            <li>
+              <strong>Sketch.</strong> On Home press <span class="ui">Quick sketch</span>
+              (<kbd>Alt</kbd>+<kbd>N</kbd>), or make a board inside a project. Draw with the tools at
+              the top of the screen.
+            </li>
+            <li>
+              <strong>Place a sheet.</strong> A sheet is a page of paper (A4, A3, Letter…) laid over
+              your drawing. Whatever is inside it goes into the PDF. Press
+              <span class="ui">Add sheet</span>, or <span class="ui">Fit to drawing</span> in the Sheets
+              tab.
+            </li>
+            <li>
+              <strong>Issue a revision.</strong> <span class="ui">PDF</span> ›
+              <span class="ui">Issue revision…</span> freezes the board as Rev A, Rev B and so on,
+              and keeps the PDF that was issued.
+            </li>
+            <li>
+              <strong>Share the PDF.</strong> The issued PDF downloads to your device. Send it however
+              you like.
+            </li>
+          </ol>
+          <div class="help-note">
+            <p>
+              <strong>Not CAD.</strong> Nothing in Triya Board is measured or drawn to scale. A
+              dimension shows the value you type, not a measured length.
+            </p>
+            <p>
+              <strong>Your work lives in this browser.</strong> Nothing is uploaded, so nothing is
+              backed up for you either. Download a backup now and then, or link a folder mirror (see
+              <a href="#backup">Backup and folder mirror</a>).
+            </p>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="editor" aria-labelledby="editor-h">
+          <h2 id="editor-h">The editor</h2>
+          <p>Opening a board shows the editor: the canvas, with the controls around its edges.</p>
+          <figure>
+            <img src="/help/images/editor.webp" width="1280" height="800" loading="lazy" alt="The editor with a pump skid drawn on an A4 sheet, its parts numbered 1 to 10." />
+            <figcaption>The editor. The numbers match the list below.</figcaption>
+          </figure>
+          <ol class="help-legend" data-testid="help-editor-legend">
+            <li><span class="ui">Main menu</span>: the board, insert, output, view and help commands.</li>
+            <li>
+              The board's island: <span class="ui">Home</span>, the <span class="ui">Explorer</span>,
+              the board's number and title (press it to change them) and whether it is saved.
+            </li>
+            <li>The drawing tools. Press a number key to pick one.</li>
+            <li><span class="ui">PDF</span>: download a draft, issue a revision, see sheets and revisions.</li>
+            <li>The side panel: the <span class="ui">Library</span>, <span class="ui">Sheets</span> and <span class="ui">Revisions</span> tabs.</li>
+            <li>The annotation tools: dimension, leader, revision cloud and numbered balloon.</li>
+            <li>Zoom, undo and redo.</li>
+            <li>When you last backed up. Press it for backup and storage.</li>
+            <li>The view: <span class="ui">Clean</span> or <span class="ui">Hand-drawn</span>, <span class="ui">Grid</span> and <span class="ui">Snap</span>.</li>
+            <li><span class="ui">Help</span>: this page, the keyboard shortcuts, <span class="ui">Report bugs</span> and <span class="ui">About</span>.</li>
+          </ol>
+
+          <h3>The main menu</h3>
+          <figure class="help-part">
+            <img src="/help/images/main-menu.webp" width="251" height="718" loading="lazy" alt="The main menu, with the groups Board, Insert, Output, View and Help." />
+            <figcaption>
+              Board (Home, Quick sketch, Explorer, Go to a board…, Rename, Title and number…), Insert,
+              Output, View and Help.
+            </figcaption>
+          </figure>
+
+          <h3>Saving</h3>
+          <p>
+            There is no Save button. Every change is kept on this device as you draw. The status after
+            the title shows whether the board is saved (a green dot, or the word
+            <span class="ui">Saved</span> where there is room); press it to see where your work is
+            kept and to back it up.
+          </p>
+          <figure class="help-part">
+            <img src="/help/images/save-popover.webp" width="631" height="414" loading="lazy" alt="The board's island with its save details open below it." />
+            <figcaption>The save details under the board's title.</figcaption>
+          </figure>
+
+          <h3>Help</h3>
+          <p>
+            The <span class="ui">?</span> button in the bottom right corner opens the help menu. It
+            opens this page in a new tab, shows the keyboard shortcuts, reports a bug by email and
+            says which version you have.
+          </p>
+          <figure class="help-part">
+            <img src="/help/images/help-menu.webp" width="232" height="232" loading="lazy" alt="The help menu: Triya Board help, Keyboard shortcuts, Report bugs and About Triya Board." />
+            <figcaption>The help menu.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="home" aria-labelledby="home-h">
+          <h2 id="home-h">Home</h2>
+          <p>Home lists your boards and is where you start new ones.</p>
+          <figure>
+            <img src="/help/images/home.webp" width="1280" height="800" loading="lazy" alt="Home: the Explorer on the left, recent boards as cards on the right." />
+            <figcaption>Home, with two projects and the boards in them.</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <strong>On the left:</strong> <span class="ui">Recent</span>,
+              <span class="ui">All boards</span>, <span class="ui">New project</span>, the Explorer with
+              your projects, folders and boards, the <span class="ui">Trash</span>, and at the bottom the
+              backup status and how full the storage is.
+            </li>
+            <li>
+              <strong>At the top:</strong> search, <span class="ui">Open file…</span> (opens an
+              <code>.excalidraw</code> file as a new board), <span class="ui">Quick sketch</span> and the
+              <span class="ui">…</span> menu (theme, help, About, Report bugs and, where the browser
+              offers it, Install app).
+            </li>
+            <li>
+              <strong>The boards:</strong> each card shows a picture of the drawing, its number and
+              title, where it is filed and its state. Filter by <span class="ui">Issued</span>,
+              <span class="ui">Draft changes</span> or <span class="ui">Never issued</span>, sort, and
+              switch between <span class="ui">Grid</span> and <span class="ui">List</span>. A card's
+              <span class="ui">…</span> button has the same commands as the board in the Explorer.
+            </li>
+            <li>
+              A card marked <span class="ui">Rev A</span> was issued and has not changed since. A card
+              marked <span class="ui">Draft · since Rev A</span> was changed after its last revision.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="explorer" aria-labelledby="explorer-h">
+          <h2 id="explorer-h">Projects and folders</h2>
+          <p>
+            The Explorer is the tree on the left of Home. Open it in the editor too, from the island's
+            Explorer button or the main menu, to move between boards without going Home.
+          </p>
+          <ul>
+            <li>
+              <strong>Projects</strong> hold folders and boards. A project sets its boards' number
+              prefix (PS-001, PS-002…), the title strip on their sheets and their revision labels: A, B,
+              C…; 0, 1, 2…; P1, P2…; or your own list, such as Draft, IFR, IFC. Change them with
+              <span class="ui">Project settings…</span> in the project's menu. Boards that are in no
+              project are in <span class="ui">Unfiled</span>.
+            </li>
+            <li>
+              <strong>Choose a place</strong> by clicking a project or folder: it is highlighted, and
+              opens if it was folded. <span class="ui">New folder</span> and
+              <span class="ui">New board</span> then go into it. Clicking a board opens it.
+            </li>
+            <li>
+              <strong>Fold and unfold</strong> with the arrow beside a project or folder, or by
+              double-clicking it. Empty folders have no arrow.
+            </li>
+            <li>
+              <strong>Folders side by side:</strong> after you name a new folder, its place stays
+              chosen, so <span class="ui">New folder</span> again makes another one beside it. Click the
+              new folder first to make one inside it.
+            </li>
+            <li>
+              <strong>Move</strong> a board or folder by dragging it onto a project or folder. Dropping it
+              on a board puts it in that board's folder. Dropping it on empty space puts it at the top
+              of its own project. <span class="ui">Move to…</span> in a row's menu does the same
+              without dragging.
+            </li>
+            <li>
+              <strong>Row menus:</strong> press a row's <span class="ui">…</span> button, or right-click
+              it, for Rename (<kbd>F2</kbd>), Move to…, Duplicate, Export as zip, Move to Trash
+              (<kbd>Del</kbd>) and more. Right-click empty space for New project…, a new folder or board
+              in Unfiled, and Collapse all.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="drawing" aria-labelledby="drawing-h">
+          <h2 id="drawing-h">Drawing on the canvas</h2>
+          <p>
+            The canvas and its tools come from Excalidraw: rectangles, diamonds, ellipses, arrows,
+            lines, the pen, text, pictures and the eraser. Pick a tool at the top of the screen, or
+            press its number. Hold <kbd>Space</kbd> and drag, or use the hand tool, to move around.
+          </p>
+          <ul>
+            <li>Select a shape to change its colour, line width, fill and text in the panel that appears.</li>
+            <li>Drag a picture onto the canvas, or paste one, to place it. PDF pages come in through <a href="#insert-pdf">Insert PDF pages</a>.</li>
+            <li>
+              <span class="ui">Find on canvas</span> (<kbd>Ctrl</kbd>+<kbd>F</kbd>) finds text in the
+              drawing.
+            </li>
+            <li>
+              A new board shows <em>Start drawing anywhere. Add a sheet when you want a PDF.</em> with
+              buttons to add a sheet or insert PDF pages. It goes away once you draw.
+            </li>
+          </ul>
+          <p>
+            Excalidraw's own guide explains its tools in depth; see
+            <a href="#excalidraw">Excalidraw's own help</a>.
+          </p>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="style" aria-labelledby="style-h">
+          <h2 id="style-h">Clean and hand-drawn</h2>
+          <p>
+            The <span class="ui">Clean</span> and <span class="ui">Hand-drawn</span> buttons in the
+            bottom right corner set how shapes look.
+          </p>
+          <figure>
+            <img src="/help/images/styles.webp" width="1200" height="323" loading="lazy" alt="The same tank, valve and pump drawn twice: clean on the left, hand-drawn on the right." />
+            <figcaption>The same sketch in each style.</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <strong>Clean:</strong> crisp straight lines, sharp corners and a plain font (Nunito).
+            </li>
+            <li>
+              <strong>Hand-drawn:</strong> sketchy lines, rounded corners and a handwritten font
+              (Excalifont).
+            </li>
+            <li>
+              The style applies to the shapes you draw next, <strong>and</strong> to whatever is
+              selected when you press it. It does not change the whole board by itself: to convert a
+              drawing, select everything (<kbd>Ctrl</kbd>+<kbd>A</kbd>) first.
+            </li>
+            <li>Sheets, title strips and annotations always stay clean.</li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="grid-and-snap" aria-labelledby="grid-and-snap-h">
+          <h2 id="grid-and-snap-h">Grid, snap and Shift</h2>
+          <figure class="help-part">
+            <img src="/help/images/view-group.webp" width="489" height="68" loading="lazy" alt="The view buttons: Clean, Hand-drawn, Grid and Snap switches, and the help button." />
+            <figcaption>The view buttons in the bottom right corner.</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <strong>Grid</strong> shows a grid. New shapes, moved shapes and the ends of annotations
+              land on it.
+            </li>
+            <li>
+              <strong>Snap</strong> lines things up. When you move, resize or draw a box, it lines up
+              with the edges and centres of shapes nearby, shown by red guide lines. The ends of lines,
+              arrows and the annotation tools catch on corners, the middles of sides, centres and line
+              ends within about 10 pixels on screen, shown by a small mark.
+            </li>
+            <li>Grid and Snap can be on together.</li>
+            <li>
+              <strong>Shift</strong> while drawing a line, an arrow, a dimension or a leader keeps it
+              exactly horizontal or vertical, whichever is nearer to the pointer. With Snap on as well,
+              the end still lines up with a nearby point along that line.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="sheets" aria-labelledby="sheets-h">
+          <h2 id="sheets-h">Sheets</h2>
+          <p>
+            A sheet is a page of paper laid over the drawing. Each sheet becomes one page of the PDF.
+            The drawing stays free underneath: move or resize a sheet without changing what you drew.
+          </p>
+          <div class="help-pair">
+            <figure class="help-part">
+              <img src="/help/images/sheets-tab.webp" width="340" height="712" loading="lazy" alt="The Sheets tab: Add sheet, Fit to drawing, one A4 landscape sheet, the title strip choice and the name on the strip." />
+              <figcaption>The Sheets tab in the side panel.</figcaption>
+            </figure>
+            <figure class="help-part">
+              <img src="/help/images/paper-dialog.webp" width="440" height="397" loading="lazy" alt="The Add a sheet dialog, choosing paper size and orientation." />
+              <figcaption>Choosing the paper for a new sheet.</figcaption>
+            </figure>
+          </div>
+          <ul>
+            <li>
+              <span class="ui">Add sheet</span> asks for the paper (A-sizes, Letter, Tabloid and more)
+              and its orientation, then places the sheet in view.
+            </li>
+            <li>
+              <span class="ui">Fit to drawing</span> puts a sheet around what you have drawn, or around
+              the shapes you selected.
+            </li>
+            <li>
+              In the list, each sheet shows its paper. Move sheets up and down to set the page order.
+              <span class="ui">Remove the sheet</span> takes the sheet away; its drawing stays.
+            </li>
+            <li>
+              If the smallest text would print very small on the paper you chose, Triya Board says so
+              before it places the sheet.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="title-strip" aria-labelledby="title-strip-h">
+          <h2 id="title-strip-h">Title strip</h2>
+          <p>
+            The title strip is the block along the bottom of every sheet with the board's title,
+            number, revision, date and the name of who drew it. Choose it in the Sheets tab:
+          </p>
+          <ul>
+            <li><span class="ui">None</span>: no strip.</li>
+            <li><span class="ui">Minimal</span>: project, title, number, revision, date, sheet, drawn by and scale (always NTS, not to scale).</li>
+            <li><span class="ui">With revision table</span>: the same, with a table of the past revisions.</li>
+          </ul>
+          <p>
+            A project sets the default for its boards. Choosing another strip for a board changes that
+            board only; <span class="ui">Reset to project default</span> goes back.
+          </p>
+          <p>
+            <strong>Drawn by</strong> is your name. It is kept on this device only, for every board you
+            draw here; change it under <span class="ui">Drawn by</span> in the Sheets tab.
+          </p>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="identity" aria-labelledby="identity-h">
+          <h2 id="identity-h">Title and number</h2>
+          <p>
+            Press the board's title in the island, or choose <span class="ui">Title and number…</span>
+            in the main menu. In a project, the next free number is suggested from the project's prefix.
+            The title and number go on the title strip and into the PDF's file name.
+          </p>
+          <figure class="help-part">
+            <img src="/help/images/title-and-number.webp" width="440" height="295" loading="lazy" alt="The Title and number dialog with the number PS-001 and the title Pump skid general arrangement." />
+            <figcaption>A board's title and number.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="revisions" aria-labelledby="revisions-h">
+          <h2 id="revisions-h">Revisions</h2>
+          <p>
+            Issuing a revision freezes the board as it is now, gives it the next label (Rev A, Rev B…,
+            or the labels its project uses) and keeps its PDF. An issued revision and its PDF never
+            change.
+          </p>
+          <h3>Issuing</h3>
+          <ol class="help-steps">
+            <li>Choose <span class="ui">PDF</span> › <span class="ui">Issue revision…</span>.</li>
+            <li><strong>Details:</strong> the revision (the next in the board's sequence is suggested), the date, and a change note if you like, for example "Issued for review".</li>
+            <li><strong>Preview:</strong> see every page as it will print, the file name and anything left out because it is on no sheet.</li>
+            <li><strong>Issue:</strong> press <span class="ui">Issue Rev A</span>. The PDF downloads.</li>
+          </ol>
+          <figure class="help-part">
+            <img src="/help/images/issue-dialog.webp" width="440" height="531" loading="lazy" alt="The Issue revision dialog, first step: the revision, the date and the change note." />
+            <figcaption>Step 1, the details.</figcaption>
+          </figure>
+          <figure>
+            <img src="/help/images/issue-preview.webp" width="1280" height="1160" loading="lazy" alt="Step 2, the preview: the sheet as it will print, with its file name." />
+            <figcaption>Step 2, the preview of the PDF itself.</figcaption>
+          </figure>
+
+          <h3>After issuing</h3>
+          <p>
+            Keep drawing: the board is now a working draft. Once it changes, the save status after the
+            title turns orange and the Revisions tab says <span class="ui">Draft · since Rev A</span>
+            (so does the island, where there is room), so you know the PDF you sent is older than the
+            board.
+          </p>
+          <figure class="help-part">
+            <img src="/help/images/revisions-tab.webp" width="340" height="439" loading="lazy" alt="The Revisions tab: the working draft, changed since Rev A, and Rev A with its PDF." />
+            <figcaption>The Revisions tab: the working draft, then each revision issued.</figcaption>
+          </figure>
+          <p>
+            Each revision in the Revisions tab has <span class="ui">Download issued PDF</span>,
+            <span class="ui">Open</span> (the board as it was issued, read-only) and a menu with:
+          </p>
+          <ul>
+            <li><span class="ui">Correct the change note…</span>: the one thing about an issued revision you can change.</li>
+            <li><span class="ui">Restore into this board…</span>: the canvas goes back to that revision; the current draft goes to the Trash for 30 days.</li>
+            <li><span class="ui">Open as a new board</span>: a copy of the board as it was issued.</li>
+            <li><span class="ui">Withdraw…</span>: the revision and its PDF go to the Trash for 30 days, and its label is free again.</li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="pdf" aria-labelledby="pdf-h">
+          <h2 id="pdf-h">PDF output</h2>
+          <figure class="help-part">
+            <img src="/help/images/pdf-menu.webp" width="232" height="241" loading="lazy" alt="The PDF menu: Download draft PDF, Issue revision, Sheets and Revisions." />
+            <figcaption>The PDF menu.</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <span class="ui">Download draft PDF</span> makes a PDF of the board as it is, with every page
+              marked DRAFT. Nothing is recorded.
+            </li>
+            <li>
+              <span class="ui">Issue revision…</span> makes the PDF and records it (see
+              <a href="#revisions">Revisions</a>). While the board is unchanged since, the menu
+              downloads that issued PDF again, exactly as it was. Every revision's PDF is in the
+              Revisions tab.
+            </li>
+            <li>
+              A board with no sheet makes one page around what you have drawn.
+            </li>
+            <li>
+              PDFs match the canvas, keep text as real text you can search and copy, and are always
+              light on white, even in dark mode.
+            </li>
+            <li>
+              <span class="ui">Export image…</span> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>) in the
+              main menu saves a PNG or SVG picture instead.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="insert-pdf" aria-labelledby="insert-pdf-h">
+          <h2 id="insert-pdf-h">Insert PDF pages</h2>
+          <p>
+            Bring in an existing drawing to mark it up: <span class="ui">Insert PDF pages…</span> in the
+            main menu or the Sheets tab, then choose a PDF or drop one into the dialog. The PDF is read
+            on this device and never sent anywhere.
+          </p>
+          <figure>
+            <img src="/help/images/insert-pdf.webp" width="1180" height="550" loading="lazy" alt="The Insert PDF pages dialog with two pages to choose from." />
+            <figcaption>Choose pages, then how they are placed.</figcaption>
+          </figure>
+          <ul>
+            <li>Tap pages to choose them.</li>
+            <li>
+              <span class="ui">Sheet background</span> places each page as a sheet of its own size, ready
+              to mark up and issue. <span class="ui">Reference image</span> places it as a picture on the
+              canvas.
+            </li>
+            <li><span class="ui">Crop…</span> takes only a region of one page.</li>
+          </ul>
+          <figure>
+            <img src="/help/images/insert-crop.webp" width="1180" height="659" loading="lazy" alt="Cropping a region of a PDF page before inserting it." />
+            <figcaption>Cropping a region of a page.</figcaption>
+          </figure>
+          <p>
+            An inserted page carries a small stamp with its revision, the date and MARKED-UP, so the
+            print shows it is a marked-up copy.
+          </p>
+          <figure>
+            <img src="/help/images/marked-up-sheet.webp" width="1280" height="800" loading="lazy" alt="An inserted plant room layout with a revision cloud around one boiler and a leader note." />
+            <figcaption>An inserted page, marked up with a revision cloud and a leader.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="annotations" aria-labelledby="annotations-h">
+          <h2 id="annotations-h">Dimensions, leaders, clouds and balloons</h2>
+          <p>
+            The four annotation tools are on the right of the screen. Each one shows a line of
+            instructions while you use it; <kbd>Esc</kbd> cancels.
+          </p>
+          <figure>
+            <img src="/help/images/annotation-tools.webp" width="1280" height="800" loading="lazy" alt="The annotation tools on the right, with the dimension tool's instruction line." />
+            <figcaption>The dimension tool, with its instruction line.</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr><th scope="col">Tool</th><th scope="col">Key</th><th scope="col">How to use it</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Dimension line</td>
+                <td><kbd>Shift</kbd>+<kbd>D</kbd></td>
+                <td>Drag from the first point to the second, then type the value. The value is what you type: the sketch is not to scale.</td>
+              </tr>
+              <tr>
+                <td>Leader</td>
+                <td><kbd>Shift</kbd>+<kbd>L</kbd></td>
+                <td>Drag from the thing you point at to where the note goes, then type the note.</td>
+              </tr>
+              <tr>
+                <td>Revision cloud</td>
+                <td><kbd>Shift</kbd>+<kbd>C</kbd></td>
+                <td>Drag a box around the change.</td>
+              </tr>
+              <tr>
+                <td>Numbered balloon</td>
+                <td><kbd>Shift</kbd>+<kbd>B</kbd></td>
+                <td>Click where it goes. It takes the next free number; <span class="ui">Renumber balloons</span> beside the tools closes the gaps.</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>Annotations are ordinary shapes: select, move, copy and delete them like any other.</p>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="library" aria-labelledby="library-h">
+          <h2 id="library-h">Library</h2>
+          <p>
+            The library holds shapes you use again and again. Open it from
+            <span class="ui">Library</span> in the top right corner and drag an item onto the canvas.
+          </p>
+          <figure class="help-part">
+            <img src="/help/images/library-tab.webp" width="340" height="800" loading="lazy" alt="The Library tab with the starter items: north arrow, section and detail markers, centerline, break line, flow arrow, scale bar and stamps." />
+            <figcaption>The Library tab.</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <strong>Starter</strong> comes with Triya Board: a north arrow, section and detail markers,
+              a centerline, a break line, a flow arrow, a scale bar (NTS) and HOLD and PRELIMINARY stamps.
+              <span class="ui">Copy to My library</span> makes a copy you can change.
+            </li>
+            <li>
+              <strong>My library</strong> is yours. Select shapes and press
+              <span class="ui">Add selection</span>. <span class="ui">Import</span> and
+              <span class="ui">Export</span> move items as <code>.excalidrawlib</code> files.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="backup" aria-labelledby="backup-h">
+          <h2 id="backup-h">Backup and folder mirror</h2>
+          <p>
+            Your boards are stored in this browser on this device. If the browser's data is cleared, or
+            the device is lost, they are gone. Keep a copy elsewhere.
+          </p>
+          <figure class="help-part">
+            <img src="/help/images/backup-dialog.webp" width="482" height="573" loading="lazy" alt="The Backup and mirror dialog: the backup summary, the folder mirror, Import backup and Download backup ZIP." />
+            <figcaption>Backup and mirror, from the backup status at the bottom of the screen.</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <span class="ui">Download backup ZIP</span> saves one ZIP file with all your projects,
+              boards, revisions and their PDFs. Triya Board reminds you when it has been a while.
+            </li>
+            <li>
+              The <strong>folder mirror</strong> (Chrome and Edge) keeps an up-to-date copy of everything
+              in a folder on this computer, for example one that your own cloud drive syncs. Link a
+              folder under <span class="ui">Backup and mirror…</span>.
+            </li>
+            <li>
+              <span class="ui">Import backup</span> brings a ZIP file or a mirrored folder back in, as a
+              copy. Nothing on this device is replaced, changed or merged.
+            </li>
+            <li>
+              A single board, folder or project can be saved with <span class="ui">Export as zip</span>
+              from its menu in the Explorer.
+            </li>
+            <li>
+              The bar beside the status shows how full the browser's storage is. Triya Board warns you
+              when it is getting full.
+            </li>
+          </ul>
+          <div class="help-note">
+            <p>
+              <strong>On an iPad,</strong> add Triya Board to the Home Screen (Safari's Share button, then
+              Add to Home Screen). Safari can clear the storage of websites that are not installed when
+              they have not been used for a while; an installed app keeps it.
+            </p>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="trash" aria-labelledby="trash-h">
+          <h2 id="trash-h">Trash</h2>
+          <p>
+            Nothing you made is deleted straight away. Boards, folders, projects and withdrawn
+            revisions go to the Trash and stay there for 30 days, each with a
+            <span class="ui">Restore</span> button. After 30 days they are removed for good.
+            <span class="ui">Empty Trash</span> removes everything in it now, after asking.
+          </p>
+          <figure>
+            <img src="/help/images/trash.webp" width="1280" height="260" loading="lazy" alt="The Trash with one board in it, 30 days left, and a Restore button." />
+            <figcaption>The Trash, from the bottom of Home's left side.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="search" aria-labelledby="search-h">
+          <h2 id="search-h">Search and Go to a board</h2>
+          <p>
+            Home's search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) finds boards by title, by number and by the text
+            in their drawings. It searches only this device.
+          </p>
+          <figure>
+            <img src="/help/images/search.webp" width="1280" height="800" loading="lazy" alt="Searching for flange finds the board Suction header, whose drawing says weld neck flange." />
+            <figcaption>A search finds words inside drawings too.</figcaption>
+          </figure>
+          <p>
+            In the editor, <span class="ui">Go to a board…</span> (<kbd>Ctrl</kbd>+<kbd>P</kbd>) opens
+            any board by typing part of its number or title.
+          </p>
+          <figure class="help-part">
+            <img src="/help/images/quick-open.webp" width="600" height="236" loading="lazy" alt="Go to a board, with PS typed and three Pump Station boards listed." />
+            <figcaption>Go to a board.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="windows" aria-labelledby="windows-h">
+          <h2 id="windows-h">Two windows</h2>
+          <p>
+            A board can be open in two tabs or windows, but only one of them edits it, so neither
+            overwrites the other. The other shows <span class="ui">Read-only</span>. Press
+            <span class="ui">Take over editing here</span> to edit in that one instead.
+          </p>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="offline" aria-labelledby="offline-h">
+          <h2 id="offline-h">Offline, install and updates</h2>
+          <ul>
+            <li>
+              After the first visit Triya Board works with no connection at all, this help page
+              included.
+            </li>
+            <li>
+              <strong>Install it</strong> to open it like an app: <span class="ui">Install app</span> in
+              Home's <span class="ui">…</span> menu in Chrome and Edge, or Share › Add to Home Screen in
+              Safari on an iPad.
+            </li>
+            <li>
+              When a new version is ready, a message says so. Press
+              <span class="ui">Reload to update</span> when it suits you; your work is saved first.
+            </li>
+            <li>
+              Triya Board is made for computers and tablets. On a phone it asks for a bigger screen.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="shortcuts" aria-labelledby="shortcuts-h">
+          <h2 id="shortcuts-h">Keyboard shortcuts</h2>
+          <p>
+            On a Mac, use <kbd>Cmd</kbd> where this says <kbd>Ctrl</kbd>. Excalidraw's own shortcuts for
+            drawing, selecting and zooming are listed by <kbd>?</kbd> in the editor.
+          </p>
+          <table>
+            <thead>
+              <tr><th scope="col">Keys</th><th scope="col">What they do</th><th scope="col">Where</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd>Alt</kbd>+<kbd>N</kbd></td><td>Quick sketch: a new board</td><td>Home and editor</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Search boards</td><td>Home</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Go to a board</td><td>Editor</td></tr>
+              <tr><td><kbd>F2</kbd></td><td>Rename the chosen row</td><td>Explorer</td></tr>
+              <tr><td><kbd>Del</kbd></td><td>Move the chosen row to the Trash</td><td>Explorer</td></tr>
+              <tr><td><kbd>Shift</kbd>+<kbd>D</kbd></td><td>Dimension line</td><td>Editor</td></tr>
+              <tr><td><kbd>Shift</kbd>+<kbd>L</kbd></td><td>Leader</td><td>Editor</td></tr>
+              <tr><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Revision cloud</td><td>Editor</td></tr>
+              <tr><td><kbd>Shift</kbd>+<kbd>B</kbd></td><td>Numbered balloon</td><td>Editor</td></tr>
+              <tr><td><kbd>Shift</kbd> while drawing</td><td>Keep a line, arrow, dimension or leader horizontal or vertical</td><td>Editor</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Find on canvas</td><td>Editor</td></tr>
+              <tr><td><kbd>Shift</kbd>+<kbd>1</kbd></td><td>Zoom to see everything</td><td>Editor</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Export image</td><td>Editor</td></tr>
+              <tr><td><kbd>?</kbd></td><td>All of Excalidraw's keyboard shortcuts</td><td>Editor</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Cancel the current tool or close a dialog</td><td>Everywhere</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="excalidraw" aria-labelledby="excalidraw-h">
+          <h2 id="excalidraw-h">Excalidraw's own help</h2>
+          <p>
+            Triya Board is built on <strong>Excalidraw</strong>, an open-source whiteboard. The canvas,
+            the drawing tools, selecting, grouping, aligning and most shortcut keys are Excalidraw's.
+            Sheets, title strips, revisions, PDFs, annotations, the library's starter items, projects and
+            backups are Triya Board's.
+          </p>
+          <p>
+            For reference only, Excalidraw's documentation is on its own website. It describes
+            Excalidraw itself, not Triya Board, and it is the one link on this page that goes to the
+            internet:
+          </p>
+          <p>
+            <a class="help-action" href="https://docs.excalidraw.com" target="_blank" rel="noopener noreferrer" data-testid="help-excalidraw-docs">Excalidraw documentation (opens a new tab)</a>
+          </p>
+          <p>
+            <span class="ui">Keyboard shortcuts</span> in the help menu opens Excalidraw's own help
+            window. Its links (documentation, blog, "Found an issue?") go to Excalidraw's websites.
+            Report problems with Triya Board as below instead.
+          </p>
+        </section>
+
+        <!-- ================================================================ -->
+        <section id="report-bugs" aria-labelledby="report-bugs-h">
+          <h2 id="report-bugs-h">Report bugs</h2>
+          <p>
+            Found something that does not work, or have an idea? <span class="ui">Report bugs</span> in
+            the help menu opens an email with the version number filled in. Say what you did, what
+            happened and what you expected. Attach a screenshot, or the board itself
+            (<span class="ui">Export as zip</span>), only if you are happy to share it: nothing is sent
+            unless you send the email yourself.
+          </p>
+          <!-- triya:report-bugs -->
+        </section>
+
+        <footer class="help-footer">
+          <p>
+            Triya Board keeps everything on this device. This page is part of the app and works offline.
+          </p>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

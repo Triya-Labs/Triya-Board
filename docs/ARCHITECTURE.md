@@ -1022,9 +1022,20 @@ Built in Phase 11 (D-040).
 - **Background services** (`src/app/background.tsx`): the update prompt, the About panel, the
   persistent-storage request and the daily Trash expiry. One lazy chunk, fetched once start-up has
   settled, or at once when About is opened (D-041).
-- **About and feedback** (PRV-3). About (`src/features/about`) opens from the canvas menu and the
-  home screen. "Send feedback" is a `mailto:` link to the address given at build time in
-  `VITE_FEEDBACK_EMAIL`, opened through an anchor; without an address it is not shown.
+- **About and Report bugs** (PRV-3). About (`src/features/about`) opens from the canvas menu, the
+  help button and the home screen. "Report bugs" (named "Send feedback" before D-101) is a
+  `mailto:` link to the address given at build time in `VITE_FEEDBACK_EMAIL`, opened through an
+  anchor; without an address it is not shown.
+- **Help** (HELP-1, HELP-2, D-100, D-101). Triya Board's own help is a second page of the build,
+  `help/index.html` → `/help/`: plain HTML with `src/help/help.css` (from the tokens) and
+  `public/help-theme.js`, no app code, precached with the app so it works offline. Its pictures
+  are WebP files in `help/images/`, made by `npm run help:shots` (D-102). The app opens it in a
+  new tab (`openHelp()` in `src/ui/help.ts`; section ids in `src/core/help.ts`). The editor's
+  help button (`src/features/board/HelpButton.tsx`, in the bottom row after the view group)
+  replaces Excalidraw's hidden "?" and offers the help page, "Keyboard shortcuts" (Excalidraw's
+  own help dialog, `CanvasApi.openShortcuts()`), Report bugs and About; the canvas menu's Help
+  group has the same items. A build-time plugin in `vite.config.ts` writes the Report bugs link
+  into the page.
 - **Install.** `src/ui/install.ts` keeps the browser's install offer from start-up and the home
   screen and About offer it; on an iPad About explains "Add to Home Screen". The manifest is
   `config/manifest.ts`: PNG icons from 48 to 512 px, maskable 192 and 512, Apple touch icons,
