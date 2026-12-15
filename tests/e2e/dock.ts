@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { press } from "./fixtures.ts";
+import { storedRows } from "./home.ts";
 
 /**
  * Helpers for the dock (UI-11, Phase 15): Excalidraw's right-hand sidebar with the tabs Library,
@@ -47,4 +48,20 @@ export async function pinDock(page: Page, pinned: boolean): Promise<void> {
 /** How the dock is shown, as the canvas says: closed, over the canvas, or beside it. */
 export async function dockMode(page: Page): Promise<string> {
   return page.evaluate(() => window.__triyaCanvas?.dockMode() ?? "none");
+}
+
+/**
+ * Waits until storage remembers the dock's tab and pin. The dock shows a change at once and
+ * writes it a moment later, so a test that changes the dock and then reloads waits for this.
+ */
+export async function waitForStoredDock(
+  page: Page,
+  memory: { tab: DockTab; pinned: boolean },
+): Promise<void> {
+  await expect
+    .poll(
+      async () => (await storedRows(page, "settings")).find((row) => row.key === "dock")?.value,
+      { message: "the dock's tab and pin are stored" },
+    )
+    .toEqual(memory);
 }
