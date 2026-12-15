@@ -72,6 +72,15 @@ Since 2026-12-13 hosting is Cloudflare Workers (DECISIONS D-042, [DEPLOY.md](DEP
 - Shubham decided on 2026-12-05 that missing deploys do not hold up any phase. Until the secrets
   are set, a gate checklist can be walked on a local build (`npm run build && npm run preview`).
 
+## Fixes from hands-on use
+
+Small fixes between phases (AUTODRIVE §6). They do not change a phase's status.
+
+- 2026-12-15, from Shubham's staging check: Snap catches line, arrow and annotation ends on the
+  shapes nearby with a mark (D-110); Shift holds lines, arrows, dimensions and leaders exactly
+  level or upright (D-111); Clean and Hand-drawn also set corners and restyle the selection
+  (D-112); the view group's controls have tooltips that say what they do (D-113).
+
 ## Blocked
 
 Nothing.

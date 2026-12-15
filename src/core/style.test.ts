@@ -3,14 +3,19 @@ import { pickPersistedAppState } from "./appState";
 import { isStyleMode, styleAppState, styleModeOf, toggleStyleMode } from "./style";
 
 describe("style modes (CAN-2)", () => {
-  it("clean means no roughness and the clean font", () => {
-    expect(styleAppState("clean")).toEqual({ currentItemRoughness: 0, currentItemFontFamily: 6 });
+  it("clean means no roughness, sharp corners and the clean font", () => {
+    expect(styleAppState("clean")).toEqual({
+      currentItemRoughness: 0,
+      currentItemFontFamily: 6,
+      currentItemRoundness: "sharp",
+    });
   });
 
-  it("hand-drawn means Excalidraw's sketchy look", () => {
+  it("hand-drawn means Excalidraw's sketchy look, with round corners", () => {
     expect(styleAppState("hand-drawn")).toEqual({
       currentItemRoughness: 1,
       currentItemFontFamily: 5,
+      currentItemRoundness: "round",
     });
   });
 

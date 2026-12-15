@@ -129,11 +129,19 @@ describe("createCanvasApi", () => {
     const canvas = createCanvasApi(fake.api);
     canvas.setStyle("hand-drawn");
     expect(updateScene).toHaveBeenCalledWith({
-      appState: { currentItemRoughness: 1, currentItemFontFamily: 5 },
+      appState: {
+        currentItemRoughness: 1,
+        currentItemFontFamily: 5,
+        currentItemRoundness: "round",
+      },
     });
     canvas.setStyle("clean");
     expect(updateScene).toHaveBeenLastCalledWith({
-      appState: { currentItemRoughness: 0, currentItemFontFamily: 6 },
+      appState: {
+        currentItemRoughness: 0,
+        currentItemFontFamily: 6,
+        currentItemRoundness: "sharp",
+      },
     });
   });
 
