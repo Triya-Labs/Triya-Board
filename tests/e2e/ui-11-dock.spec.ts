@@ -1,7 +1,16 @@
 import type { Page } from "@playwright/test";
 import { chooseFromMainMenu, drawShape, openEditor } from "./canvas.ts";
 import type { DockTab } from "./dock.ts";
-import { closeDock, dock, dockLauncher, dockMode, dockTab, openDockTab, pinDock } from "./dock.ts";
+import {
+  closeDock,
+  dock,
+  dockLauncher,
+  dockMode,
+  dockTab,
+  openDockTab,
+  pinDock,
+  waitForStoredDock,
+} from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
 import { addSelection, itemNames, libraryPanel, openLibrary, selectAll } from "./library.ts";
 import { placeSheet, waitForStoredSheets } from "./sheets.ts";
@@ -131,11 +140,14 @@ test.describe("UI-11: the dock shows one view at a time", () => {
 
     await cycle(page);
     await press(page, dockTab(page, "library"));
+    await expect(dockTab(page, "library")).toHaveAttribute("data-state", "active");
     await page.keyboard.press("Escape");
     await expect(dock(page)).toBeVisible();
     expect(await dockMode(page)).toBe("docked");
 
-    // The pin and the tab are remembered: a reload opens the dock where it was.
+    // The pin and the tab are remembered: a reload opens the dock where it was. They are
+    // written a moment after they show, so the reload waits for that.
+    await waitForStoredDock(page, { tab: "library", pinned: true });
     await page.reload();
     await openEditor(page, new URL(page.url()).pathname);
     await press(page, dockLauncher(page));
