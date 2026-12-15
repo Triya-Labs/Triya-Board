@@ -3,6 +3,7 @@ import { chooseFromMainMenu, drawShape, openEditor } from "./canvas.ts";
 import type { DockTab } from "./dock.ts";
 import { closeDock, dock, dockLauncher, dockMode, dockTab, openDockTab, pinDock } from "./dock.ts";
 import { expect, press, test } from "./fixtures.ts";
+import { storedRows } from "./home.ts";
 import { addSelection, itemNames, libraryPanel, openLibrary, selectAll } from "./library.ts";
 import { placeSheet, waitForStoredSheets } from "./sheets.ts";
 
@@ -135,7 +136,15 @@ test.describe("UI-11: the dock shows one view at a time", () => {
     await expect(dock(page)).toBeVisible();
     expect(await dockMode(page)).toBe("docked");
 
-    // The pin and the tab are remembered: a reload opens the dock where it was.
+    // The pin and the tab are remembered: a reload opens the dock where it was. The device
+    // stores them a moment after the press, so the reload waits for that write; reloading
+    // before it lands reopens the dock on the tab stored before (Find).
+    await expect
+      .poll(
+        async () => (await storedRows(page, "settings")).find((row) => row.key === "dock")?.value,
+        { message: "the dock's tab and pin are stored" },
+      )
+      .toEqual({ tab: "library", pinned: true });
     await page.reload();
     await openEditor(page, new URL(page.url()).pathname);
     await press(page, dockLauncher(page));
