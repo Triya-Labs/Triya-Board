@@ -257,7 +257,8 @@ test.describe("Triya Board's own screens by finger and pencil (PRD §2)", () => 
       // and under the canvas itself, so it covers nothing of the drawing.
       for (const row of [island, page.getByTestId("pdf-menu")]) {
         const box = await row.boundingBox();
-        const help = await page.locator(".help-icon").boundingBox();
+        const help = await page.getByTestId("help-button").boundingBox();
+        expect(help, "the help button is on screen").not.toBeNull();
         const canvas = await page.getByTestId("board-canvas").boundingBox();
         expect(box?.y ?? 0).toBeGreaterThanOrEqual((help?.y ?? 0) + (help?.height ?? 0));
         expect(box?.y ?? 0).toBeGreaterThanOrEqual((canvas?.y ?? 0) + (canvas?.height ?? 0));

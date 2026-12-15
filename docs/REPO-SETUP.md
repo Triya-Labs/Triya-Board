@@ -87,7 +87,7 @@ Release**.
 ## 6. Later, not needed to start
 
 - [ ] Before Phase 12: Settings → Secrets and variables → Actions → **Variables** →
-      `VITE_FEEDBACK_EMAIL`, the address the "Send feedback" link should open (PRV-3).
+      `VITE_FEEDBACK_EMAIL`, the address the "Report bugs" link should open (PRV-3).
 - [ ] Repository "About": description, website `https://triya-board.openengtools.com`, topics.
 
 ## How to check it worked

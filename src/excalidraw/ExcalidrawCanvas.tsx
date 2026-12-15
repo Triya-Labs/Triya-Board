@@ -278,10 +278,10 @@ function builtInItems(group: CanvasMenuGroup) {
           <MainMenu.DefaultItems.ChangeCanvasBackground />
         </>
       );
-    case "help":
-      return <MainMenu.DefaultItems.Help />;
     default:
-      // "Reset the canvas" is not offered: it wipes a draft outside the Trash (REDESIGN Q7).
+      // Excalidraw's own "Help" is not offered: Triya Board's help comes first and opens
+      // Excalidraw's, its keyboard shortcuts, as "Keyboard shortcuts" (HELP-2). "Reset the
+      // canvas" is not offered: it wipes a draft outside the Trash (REDESIGN Q7).
       return null;
   }
 }

@@ -120,7 +120,7 @@ Repository → **Settings**.
 
 | Name | Value |
 | --- | --- |
-| `VITE_FEEDBACK_EMAIL` | The address "Send feedback" opens (PRV-3). Without it the app hides feedback. |
+| `VITE_FEEDBACK_EMAIL` | The address "Report bugs" opens (PRV-3), in the app and on the help page. Without it the app hides Report bugs. |
 
 ### 4.3 Environments (Settings → **Environments**)
 

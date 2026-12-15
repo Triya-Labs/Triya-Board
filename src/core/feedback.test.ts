@@ -32,12 +32,12 @@ describe("feedback (PRV-3)", () => {
   it("opens the user's own email program with a subject that names the version", () => {
     const link = feedbackLink("someone@example.com", "1.2.3");
     expect(link).toBe(
-      "mailto:someone@example.com?subject=Triya%20Board%20feedback%20(version%201.2.3)",
+      "mailto:someone@example.com?subject=Triya%20Board%20bug%20report%20(version%201.2.3)",
     );
     const url = new URL(link);
     expect(url.protocol).toBe("mailto:");
     expect(url.pathname).toBe("someone@example.com");
-    expect(url.searchParams.get("subject")).toBe("Triya Board feedback (version 1.2.3)");
+    expect(url.searchParams.get("subject")).toBe("Triya Board bug report (version 1.2.3)");
     expect([...url.searchParams.keys()]).toEqual(["subject"]);
   });
 });

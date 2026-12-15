@@ -63,10 +63,10 @@ test.describe("UI-6: the PDF menu and the view group", () => {
   }) => {
     await openEditor(page);
     const group = page.getByTestId("view-group");
-    const help = await page.locator(".layer-ui__wrapper__footer-right").boundingBox();
+    const help = await page.getByTestId("help-button").boundingBox();
     const box = await group.boundingBox();
     if (!help || !box) throw new Error("Not on screen");
-    // At the right of the bottom row, before help.
+    // At the right of the bottom row, before help (HELP-2).
     expect(box.x + box.width).toBeLessThanOrEqual(help.x);
     expect(help.x - (box.x + box.width)).toBeLessThan(40);
 

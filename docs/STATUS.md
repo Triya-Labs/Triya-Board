@@ -41,6 +41,18 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | 21 | [Explorer in the editor, quick open](phases/phase-21-explorer-in-editor.md) | done | [#41](https://github.com/Triya-Labs/Triya-Board/pull/41) | 2026-12-14 |
 | 22 | [Consistency pass and 1.1 readiness](phases/phase-22-polish.md) | not started | | |
 
+## Work outside the phases
+
+Asked for by Shubham after trying staging on 2026-12-15, each in its own pull request.
+
+| Work | Requirements | Status | PR |
+| --- | --- | --- | --- |
+| Triya Board's own help page, help button, "Report bugs" | HELP-1 to HELP-4 (D-100 to D-102) | in progress | |
+
+The help page's pictures are retaken with `npm run help:shots` (not in CI). Pictures of a screen
+that a later change alters go stale until someone retakes them; the page test checks only that
+each picture is there at the size the page says.
+
 ## Milestone gates
 
 Status values: `not reached`, `waiting` (issue open, Shubham to check), `passed`.

@@ -192,6 +192,11 @@ export interface CanvasApi {
   dockTab(): DockTab | null;
   /** How the dock is shown now: closed, over the canvas, or beside it. */
   dockMode(): DockMode;
+  /**
+   * Opens Excalidraw's own help, its keyboard shortcuts and links, as the ? key does. Triya
+   * Board's help is a page of its own (HELP-2); this one stays for reference.
+   */
+  openShortcuts(): void;
 }
 
 /** What the canvas API knows of the dock beyond Excalidraw's own state. */
@@ -634,6 +639,11 @@ export function createCanvasApi(
     dockTab() {
       const open = api.getAppState().openSidebar;
       return open?.name === DOCK_SIDEBAR ? (dockTabOf(open.tab) ?? null) : null;
+    },
+
+    openShortcuts() {
+      if (isGone()) return;
+      api.updateScene({ appState: { openDialog: { name: "help" } } });
     },
 
     dockMode() {

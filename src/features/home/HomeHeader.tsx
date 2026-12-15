@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ThemeChoice } from "@/core/theme";
 import { openAbout } from "@/ui/appEvents";
 import { feedbackHref, openFeedback } from "@/ui/feedback";
+import { openHelp } from "@/ui/help";
 import type { IconName } from "@/ui/icons";
 import { Icon } from "@/ui/icons";
 import { install } from "@/ui/install";
@@ -36,8 +37,8 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
  * Home's header, one row from 1024 px (UI-18): the brand, one search over every board, Open
- * file, and the primary Quick sketch. The theme, About, Install and Feedback are in the "…"
- * menu; the Trash and the backup status live in the left pane.
+ * file, and the primary Quick sketch. The theme, help (HELP-2), About, Install and Report bugs
+ * are in the "…" menu; the Trash and the backup status live in the left pane.
  */
 export function HomeHeader({
   query,
@@ -73,6 +74,7 @@ export function HomeHeader({
 
   const menuGroups = () => {
     const more: MenuItem[] = [
+      { id: "help", label: "Triya Board help", icon: "help", onSelect: () => openHelp() },
       { id: "about", label: "About Triya Board", icon: "about", onSelect: openAbout },
     ];
     if (canInstall) {
@@ -86,7 +88,7 @@ export function HomeHeader({
     if (feedback !== null) {
       more.push({
         id: "feedback",
-        label: "Send feedback",
+        label: "Report bugs",
         icon: "feedback",
         onSelect: () => openFeedback(feedback),
       });
@@ -182,7 +184,7 @@ export function HomeHeader({
           Quick sketch
           <kbd className="tb-home__shortcut">Alt+N</kbd>
         </button>
-        <Tooltip text="Theme, About and more">
+        <Tooltip text="Theme, help and more">
           <button
             ref={menuButton}
             type="button"

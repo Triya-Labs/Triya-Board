@@ -1,5 +1,6 @@
 import "./about.css";
 import { useSyncExternalStore } from "react";
+import { helpAddress } from "@/core/help";
 import { Dialog } from "@/ui/Dialog";
 import { isInstalled, isIpad } from "@/ui/device";
 import { feedbackHref, openFeedback } from "@/ui/feedback";
@@ -121,6 +122,15 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
         >
           Source code
         </a>
+        <a
+          className="tb-button"
+          data-testid="about-help"
+          href={helpAddress()}
+          target="_blank"
+          rel="noopener"
+        >
+          Help
+        </a>
         {feedback === null ? null : (
           <button
             type="button"
@@ -128,7 +138,7 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
             data-testid="about-feedback"
             onClick={() => openFeedback(feedback)}
           >
-            Send feedback
+            Report bugs
           </button>
         )}
         <button type="submit" className="tb-button tb-button--primary" data-testid="about-close">
