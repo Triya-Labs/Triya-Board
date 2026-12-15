@@ -617,6 +617,8 @@ export function EditorTools({
         label: "Insert PDF pages…",
         group: "insert",
         icon: "insert-pdf",
+        // Also where people look for a way to bring something in: the toolbar (D-115).
+        moreTools: true,
         onSelect: openInsertPdf,
       });
     }

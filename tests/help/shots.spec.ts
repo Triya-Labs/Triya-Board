@@ -22,7 +22,13 @@ import {
 } from "../e2e/home.ts";
 import { homeScene } from "../e2e/homeScene.ts";
 import { openLibrary } from "../e2e/library.ts";
-import { chooseMode, choosePages, confirmInsert, openInsertDialog } from "../e2e/pdfInsert.ts";
+import {
+  chooseMode,
+  choosePages,
+  confirmInsert,
+  insertDialog,
+  openMoreTools,
+} from "../e2e/pdfInsert.ts";
 import {
   changeDrawing,
   issueDialog,
@@ -265,7 +271,18 @@ test.describe("help pictures", () => {
 
   test("inserting PDF pages", async ({ page }) => {
     await openEditor(page);
-    const dialog = await openInsertDialog(page);
+    // Where to find it: the first entry of the toolbar's More tools menu (D-115).
+    const menu = await openMoreTools(page);
+    const entry = menu.getByTestId("more-tools-insert-pdf");
+    await entry.hover();
+    await picture(
+      page,
+      "insert-pdf-toolbar",
+      await around(page, [page.locator(".App-toolbar"), menu]),
+    );
+    await press(page, entry);
+    const dialog = insertDialog(page);
+    await expect(dialog).toBeVisible();
     await page.getByTestId("insert-file").setInputFiles({
       name: "plant-room-existing.pdf",
       mimeType: "application/pdf",

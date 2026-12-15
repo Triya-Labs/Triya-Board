@@ -39,6 +39,8 @@ import { DOCK_SIDEBAR, sidebarTab } from "./dock";
 import { storedFileToCanvasFile } from "./files";
 import { createLibraryHub } from "./library";
 import { LOCKDOWN_PROPS } from "./lockdown";
+import { MoreTools } from "./MoreTools";
+import { moreToolsItems } from "./moreToolsMenu";
 import type { PrintRuntime } from "./printTools";
 import { exposeCanvasToTests, hideCanvasFromTests } from "./testHook";
 import type { MeasuredText } from "./textMeasurer";
@@ -451,6 +453,10 @@ export default function ExcalidrawCanvas({
     [],
   );
 
+  // The canvas menu's items that the toolbar's More tools menu also offers (D-115).
+  const root = useRef<HTMLDivElement>(null);
+  const moreTools = useMemo(() => moreToolsItems(menuItems), [menuItems]);
+
   // Excalidraw renders its menu button without a name; it gets one after every render (UI-8).
   useLayoutEffect(() => nameMenuButton());
 
@@ -516,7 +522,7 @@ export default function ExcalidrawCanvas({
   );
 
   return (
-    <div className="triya-canvas" data-testid="board-canvas">
+    <div ref={root} className="triya-canvas" data-testid="board-canvas">
       <Excalidraw
         {...LOCKDOWN_PROPS}
         UIOptions={UI_OPTIONS}
@@ -536,6 +542,7 @@ export default function ExcalidrawCanvas({
           ))}
         </MainMenu>
         {footer ? <Footer>{footer}</Footer> : null}
+        <MoreTools items={moreTools} root={root} />
         {canvasLayer}
         <Dock content={dock} />
       </Excalidraw>
