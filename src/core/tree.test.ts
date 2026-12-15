@@ -138,6 +138,33 @@ describe("the project tree (ORG-1)", () => {
     expect(rows.find((row) => row.id === "a")).toMatchObject({ expanded: true, boardCount: 1 });
   });
 
+  it("marks a project or folder with nothing inside as empty, filtered or not", () => {
+    const input = {
+      projects: [pump, project("bare", "Bare")],
+      folders: [
+        folder("a", "pump", null),
+        folder("b", "pump", "a"),
+        folder("c", "pump", null),
+        folder("d", "pump", null),
+      ],
+      boards: [board("x", "pump", "d")],
+    };
+    const empty = (rows: readonly TreeRow[]) =>
+      rows.flatMap((row) => (row.kind !== "board" && row.empty ? [row.id] : []));
+    // "a" holds only a folder and "d" only a board: neither is empty. "b" and "c" hold nothing.
+    expect(empty(buildTreeRows(input, new Set()))).toEqual(["bare", "b", "c"]);
+    // Folded, a folder still says whether it has anything to unfold.
+    expect(empty(buildTreeRows(input, new Set(["a", "d"])))).toEqual(["bare", "c"]);
+    // With a filter, what is shown of a folder does not decide it: "Bare" and "b" match.
+    expect(empty(buildTreeRows(input, new Set(), { filter: "b" }))).toEqual(["bare", "b"]);
+    expect(buildTreeRows(input, new Set(), { filter: "b" }).map((row) => row.id)).toEqual([
+      "bare",
+      "pump",
+      "a",
+      "b",
+    ]);
+  });
+
   it("orders names without regard to case and by the numbers in them", () => {
     expect(["Sheet 10", "sheet 2", "Alpha", "beta"].sort(compareNames)).toEqual([
       "Alpha",

@@ -1846,3 +1846,50 @@ prompt guards against it instead of relying on one message: after pressing, the 
 take over, reloads if the new worker is active but the hand-over event was missed, and after four
 tries (`UPDATE_NUDGE_TRIES`) reloads anyway. Everything is saved before the first request, so a
 reload that still finds the update waiting loses nothing and offers it again.
+
+### D-048 · 2026-12-15 · The Explorer follows a desktop file explorer's rules (TREE-1, TREE-2, TREE-7, TREE-9)
+
+Shubham tried the Explorer on staging at gate U2 and found it the buggiest feature: New folder
+made only nested folders, a board dragged to a folder looked as if it were still in the folder
+above it, and folders could not be dragged out of their parent. He asked for "a native desktop
+like folder tree feel". All three were rules, not crashes: after a new folder was made, the
+keyboard and the selection moved onto it, so the toolbar's next New folder went inside it; an
+empty folder was drawn open with its chevron turned down and nothing under it, so the next row
+(a board one level up, 16 px to the left) read as its content; and the only way out of a parent
+was a drop on the project's own row. The rules now are those of Windows Explorer's and Finder's
+trees, with VS Code's indent guides:
+
+- **Where New goes.** The chosen row decides, as before: into a chosen project or folder, beside
+  a chosen board, into Unfiled when nothing is chosen. After a folder is named, the place it went
+  into stays chosen and keeps the keyboard, so New folder again makes a sibling; the new folder is
+  marked for a moment (`data-flash`, 1.6 s) and scrolled into view. The field says where the item
+  goes ("in Unfiled / Area 1") for folders as it did for boards.
+- **A click chooses; the chevron folds.** A click or tap on a project or folder chooses it (and
+  Home shows it) and opens it if it was folded; it never folds it, so the place for a New can be
+  chosen without hiding what is in it. The chevron (`tree-fold`) folds and unfolds and leaves the
+  choice alone; a double-click folds and unfolds too, except that the double-click whose first
+  click has just opened a folder leaves it open. ← / → and Enter are unchanged. The main button
+  (`tree-toggle`) keeps its test id and name, and loses `aria-expanded`, which the row carries.
+- **What is inside what.** A project or folder with nothing in it has no chevron, is drawn shut
+  and has no `aria-expanded` (`TreeRow.empty`, `data-empty`). Every row has one indent step per
+  level (20 px, 24 px by touch, up from 16) with a guide line down from the chevron of each place
+  above it, drawn by CSS from the row's own indent (`.tb-explorer__guide`), so windowed rows need
+  nothing from their neighbours. Select mode's check box now comes before the indent.
+- **The empty space under the rows** (`tree-tail`) belongs to the tree: a click there chooses
+  nothing; a right-click offers New project…, New folder in Unfiled, New board in Unfiled and
+  Collapse all; a drag dropped there goes to the top of the project the items are in (several
+  projects: no target). Edge scrolling during a drag stops at the last row, not at the end of
+  that space.
+- **After a move** (drag, paste, Move to…) what moved is chosen, focused, marked and in view.
+  Duplicate marks its copy the same way.
+- **Right-click** opens a row's menu where the pointer is (`point` on the kit's Menu and
+  Popover, an addition; the anchor still gets the keyboard back). The "…" button, Shift+F10 and a
+  long press open it at the "…" as before.
+- **A folder let go over its own row** stays where it is without a "Nothing was moved" toast: its
+  row then stands for the place it is in, as a board's row does. Into a folder inside it is still
+  refused, with the reason.
+
+No stored format changes. Older specs that folded by clicking the row now press the chevron, and
+the keyboard walk in `tree-2-inline` steps down onto the new folder before making one inside it.
+Moving board cards from Home's main pane onto the tree, and turning a folder into a project, were
+not part of this change.

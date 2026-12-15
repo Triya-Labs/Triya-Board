@@ -4,7 +4,9 @@ The single place that says where development stands. Every phase PR updates this
 
 **Next:** Phase 20 (output and safety), then Phase 22 ([REDESIGN.md](REDESIGN.md) §7). Phases 13 to
 19 and 21 have landed; Phase 15 (the dock) and Phase 17 end at gate U2, which is waiting for
-Shubham's look (it does not pause anything).
+Shubham's look (it does not pause anything). From his first look at U2 (2026-12-15), the
+Explorer now follows a desktop file explorer's rules (D-048): New folder makes siblings, a click
+chooses and the chevron folds, indent guides, drops on the open space under the tree.
 
 Before that cycle: gate M4, the hands-on check before the private trial
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has

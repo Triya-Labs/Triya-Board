@@ -23,6 +23,12 @@ export type TreeRow =
       readonly expanded: boolean;
       /** Boards anywhere inside. */
       readonly boardCount: number;
+      /**
+       * Nothing is inside: no folder and no board, filter or not. Drawn without a chevron and
+       * closed, as a file explorer draws an empty folder, so the row under it never looks as
+       * if it were inside (DECISIONS D-048).
+       */
+      readonly empty: boolean;
     }
   | {
       readonly kind: "folder";
@@ -31,6 +37,7 @@ export type TreeRow =
       readonly folder: FolderRecord;
       readonly expanded: boolean;
       readonly boardCount: number;
+      readonly empty: boolean;
     }
   | {
       readonly kind: "board";
@@ -235,6 +242,7 @@ export function buildTreeRows(
   const filtering = query !== "";
   const found = filtering ? placesWithMatches(input, index, query) : undefined;
   const rows: TreeRow[] = [];
+  const isEmpty = (key: string) => !index.foldersIn.has(key) && !index.boardsIn.has(key);
 
   type Pending =
     | { readonly folder: FolderRecord; readonly depth: number; readonly all: boolean }
@@ -265,6 +273,7 @@ export function buildTreeRows(
       project,
       expanded,
       boardCount: index.counts.get(project.id) ?? 0,
+      empty: isEmpty(project.id),
     });
     if (!expanded) continue;
     const stack = contents(project.id, 1, filtering && matches(project.name, query));
@@ -281,6 +290,7 @@ export function buildTreeRows(
         folder: item.folder,
         expanded: open,
         boardCount: index.counts.get(item.folder.id) ?? 0,
+        empty: isEmpty(item.folder.id),
       });
       if (!open) continue;
       const all = item.all || (filtering && matches(item.folder.name, query));

@@ -52,6 +52,10 @@ test.describe("TREE-2: inline create and rename", () => {
     await expect(newItemField(page)).toBeFocused();
     await page.keyboard.type("Sketches");
     await page.keyboard.press("Enter");
+    // The keyboard stays on the place the folder went into, so the next New makes another
+    // beside it (D-048); the new folder is the row below.
+    await expect.poll(() => focusedRow(page)).toBe("project:Pump Station");
+    await page.keyboard.press("ArrowDown");
     await expect.poll(() => focusedRow(page)).toBe("folder:Sketches");
 
     await page.keyboard.press("Shift+F10");
@@ -59,6 +63,8 @@ test.describe("TREE-2: inline create and rename", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type("Piping");
     await page.keyboard.press("Enter");
+    await expect.poll(() => focusedRow(page)).toBe("folder:Sketches");
+    await page.keyboard.press("ArrowDown");
     await expect.poll(() => focusedRow(page)).toBe("folder:Piping");
 
     // New board is the first item. The board opens once it is named.
