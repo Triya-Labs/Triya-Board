@@ -133,6 +133,11 @@
   --tb-highlight: rgb(105 101 219 / 15%);
   --tb-crossing: #d93025;
   --tb-crossing-fill: rgb(217 48 37 / 12%);
+  /*
+   * The mark on a key point a line's end has caught on (ANN-2): Excalidraw's own snap colour.
+   * Drawn on the annotation preview, which dark mode inverts, so it has no dark value.
+   */
+  --tb-snap-mark: #ff6b6b;
   /* A light picture of a board as the theme shows it: as it is in light mode, through
      Excalidraw's own dark filter in dark mode (UI-19). */
   --tb-picture-filter: none;

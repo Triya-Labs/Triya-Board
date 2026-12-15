@@ -460,3 +460,10 @@ export const THUMBNAIL_BACKFILL_DELAY_MS = 1_500;
  * own rule for its sidebar (`dockedSidebarBreakpoint`), set here so that both agree.
  */
 export const DOCK_MIN_CANVAS_WIDTH_PX = 1229;
+
+/**
+ * With Snap on, the end of a line, an arrow or an annotation catches on a key point of another
+ * shape (a corner, the middle of a side, a centre, a line's end) this near to the pointer, in CSS
+ * pixels on the screen (ANN-2, DECISIONS D-110).
+ */
+export const SNAP_RADIUS_PX = 10;

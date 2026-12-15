@@ -31,7 +31,7 @@ import type {
   CanvasMenuItem,
   InitialScene,
 } from "./BoardCanvas";
-import type { CanvasApi, CanvasTools, SheetPicture } from "./canvasApi";
+import type { CanvasApi, CanvasTools, SheetPicture, TextRestyler } from "./canvasApi";
 import { createCanvasApi } from "./canvasApi";
 import type { DockWatch } from "./Dock";
 import { Dock, watchDock } from "./Dock";
@@ -45,7 +45,7 @@ import type { MeasuredText } from "./textMeasurer";
 import { createTextMeasurer } from "./textMeasurer";
 import { renderStoredThumbnail, renderThumbnail } from "./thumbnail";
 import { focusMenuButton, nameMenuButton } from "./topRow";
-import type { BinaryFiles } from "./types";
+import type { BinaryFiles, ExcalidrawElement } from "./types";
 
 /** Board thumbnails (Phase 18), reached through `loadThumbnailPainter` in the loader. */
 export const thumbnails = { renderThumbnail, renderStoredThumbnail };
@@ -87,6 +87,100 @@ function layOutCleanText(text: string, fontSize: number): MeasuredText {
   if (element?.type !== "text") throw new Error("Excalidraw did not lay the text out");
   return { width: element.width, height: element.height, lineHeight: element.lineHeight };
 }
+
+/** The name the browser knows one of Excalidraw's fonts by. */
+function fontName(fontFamily: number): string | undefined {
+  return Object.entries(FONT_FAMILY).find(([, id]) => id === fontFamily)?.[0];
+}
+
+type Skeleton = Parameters<typeof convertToExcalidrawElements>[0];
+
+/**
+ * Text in another font (D-112), laid out by Excalidraw itself, as its own font picker would: its
+ * conversion gives the font's line height, and for text inside a box the wrapping, the place in
+ * the box and the box's new height when the text no longer fits. Free text and an arrow's label
+ * are measured again by Excalidraw's repair, which keeps their alignment.
+ */
+const TEXT_RESTYLER: TextRestyler = {
+  async load(fontFamily, fontSize, text) {
+    const name = fontName(fontFamily);
+    if (name) await document.fonts.load(`${fontSize}px "${name}"`, text || "0");
+  },
+  refit(text, container, fontFamily) {
+    if (text.type !== "text") return undefined;
+    const source = text.originalText || text.text;
+    // The font numbers are Excalidraw's own; its types brand them, hence the casts.
+    const family = fontFamily as never;
+    const [probe] = convertToExcalidrawElements(
+      [{ type: "text", x: 0, y: 0, text: source, fontSize: text.fontSize, fontFamily: family }],
+      { regenerateIds: false },
+    );
+    if (probe?.type !== "text") return undefined;
+    const lineHeight = probe.lineHeight;
+    if (
+      container &&
+      (container.type === "rectangle" ||
+        container.type === "ellipse" ||
+        container.type === "diamond")
+    ) {
+      const laidOut = convertToExcalidrawElements(
+        [
+          {
+            type: container.type,
+            x: container.x,
+            y: container.y,
+            width: container.width,
+            height: container.height,
+            label: {
+              text: source,
+              fontSize: text.fontSize,
+              fontFamily: family,
+              textAlign: text.textAlign,
+              verticalAlign: text.verticalAlign,
+            },
+          },
+        ] as Skeleton,
+        { regenerateIds: true },
+      );
+      const box = laidOut.find((element) => element.type === container.type);
+      const label = laidOut.find((element) => element.type === "text");
+      if (!box || label?.type !== "text") return undefined;
+      return {
+        text: {
+          fontFamily,
+          lineHeight,
+          text: label.text,
+          x: label.x,
+          y: label.y,
+          width: label.width,
+          height: label.height,
+        },
+        ...(box.height === container.height ? {} : { container: { height: box.height } }),
+      };
+    }
+    const [measured] = restoreElements(
+      [
+        { ...text, fontFamily: family, lineHeight, text: source },
+        ...(container ? [container] : []),
+      ] as ExcalidrawElement[],
+      null,
+      // Excalidraw measures text again only on its repair pass, which needs both options.
+      { refreshDimensions: true, repairBindings: true },
+    );
+    if (measured?.type !== "text") return undefined;
+    return {
+      text: {
+        fontFamily,
+        lineHeight,
+        text: measured.text,
+        x: measured.x,
+        y: measured.y,
+        width: measured.width,
+        height: measured.height,
+      },
+    };
+  },
+};
 
 /** Paper is white, whatever colour the canvas has on screen (OUT-2). */
 const PAPER_COLOUR = "#ffffff";
@@ -232,6 +326,7 @@ const CANVAS_TOOLS: CanvasTools = {
   drawSheet,
   print: PRINT_RUNTIME,
   previewSvg,
+  restyleText: TEXT_RESTYLER,
 };
 
 /**

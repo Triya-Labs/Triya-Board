@@ -204,6 +204,14 @@ export async function drawShape(
   await dragOnCanvas(page, from, to);
 }
 
+/** Selects nothing, through the canvas API, so that a style change applies to new shapes only. */
+export async function selectNothing(page: Page): Promise<void> {
+  await page.evaluate(() => window.__triyaCanvas?.selectElements([]));
+  await expect
+    .poll(() => page.evaluate(() => window.__triyaCanvas?.getSelectedElementIds().length))
+    .toBe(0);
+}
+
 /** The types of the elements on the canvas, in z-order. */
 export async function elementTypes(page: Page): Promise<string[]> {
   return page.evaluate(() => {
