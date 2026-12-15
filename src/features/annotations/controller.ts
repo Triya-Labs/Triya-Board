@@ -1,4 +1,6 @@
-import { ANNOTATION_MIN_DRAG_PX, ANNOTATION_TEXT_SIZE } from "@/core/limits";
+import type { ShapedPoint, SnapSource } from "@/core/drawingAids";
+import { keyPoints, shapePoint } from "@/core/drawingAids";
+import { ANNOTATION_MIN_DRAG_PX, ANNOTATION_TEXT_SIZE, SNAP_RADIUS_PX } from "@/core/limits";
 import type { Point, Rect, SceneElement } from "@/core/sheets";
 import type { CanvasApi, CanvasPointerDown, DrawingAids } from "@/excalidraw";
 import type { AnnotationElement, AnnotationKind } from "@/smart/annotations";
@@ -23,6 +25,10 @@ import {
  * showing a preview of its own. On release the annotation's elements go onto the canvas in one
  * step of the undo history. After one use the tool goes back to selecting, unless the canvas's
  * tool lock is on.
+ *
+ * The points it places follow the drawing aids (D-110, D-111): with Snap on they catch on the key
+ * points of the shapes nearby, else with the grid on they land on it; with Shift held a dimension
+ * or a leader stays horizontal or vertical.
  */
 
 export const ANNOTATION_KINDS = ["dimension", "leader", "revcloud", "balloon"] as const;
@@ -43,7 +49,12 @@ export interface Gesture {
   readonly kind: AnnotationKind;
   readonly start: Point;
   readonly end: Point;
+  /** The key point the end (or a balloon's centre) has caught on with Snap on, for a mark. */
+  readonly caught?: Point;
 }
+
+/** The tools that draw a line, which Shift keeps horizontal or vertical (D-111). */
+const LINE_KINDS: ReadonlySet<AnnotationKind> = new Set(["dimension", "leader"]);
 
 export interface AnnotationsState {
   /** The annotation tool that is active, or null. */
@@ -169,7 +180,13 @@ export function createAnnotationsController(
   /** Set once the remembered toggles have been put on the canvas: changes from then on are kept. */
   let aidsKnown = options.aids === undefined;
 
-  let gesture: (Gesture & { readonly pointerId: number }) | undefined;
+  let gesture:
+    | (Gesture & {
+        readonly pointerId: number;
+        /** The key points the gesture can catch on, with Snap on; worked out at its start. */
+        readonly snapPoints: readonly Point[] | undefined;
+      })
+    | undefined;
   const gestureChanged = () => {
     for (const listener of [...gestureListeners]) listener();
   };
@@ -250,6 +267,44 @@ export function createAnnotationsController(
     return view.gridModeEnabled ? view.gridSize : null;
   };
 
+  /**
+   * Where a point of the annotation goes for the pointer at `raw` (ANN-2, D-110, D-111): on a
+   * key point nearby with Snap on, else on the grid with the grid on; with Shift, a dimension
+   * or a leader stays horizontal or vertical from `origin`.
+   */
+  const aim = (
+    raw: Point,
+    origin: Point | undefined,
+    lockAxis: boolean,
+    snapPoints: readonly Point[] | undefined,
+  ): ShapedPoint => {
+    const zoom = canvas.getAppState().zoom.value;
+    const shaped = shapePoint(raw, {
+      origin,
+      lockAxis,
+      snap: snapPoints ? { points: snapPoints, radius: SNAP_RADIUS_PX / zoom } : undefined,
+    });
+    return shaped.caught ? shaped : { point: onGrid(shaped.point, gridStep()) };
+  };
+
+  /** The key points of everything on the canvas, when Snap is on. */
+  const snapPointsNow = (): Point[] | undefined =>
+    readAids().snap
+      ? keyPoints(canvas.getElements() as unknown as readonly SnapSource[])
+      : undefined;
+
+  /** Where the gesture's end goes for this pointer event. */
+  const endFor = (event: PointerEvent): ShapedPoint => {
+    if (!gesture) return { point: toScene(event.clientX, event.clientY) };
+    if (gesture.kind === "balloon") return { point: gesture.start, caught: gesture.caught };
+    return aim(
+      toScene(event.clientX, event.clientY),
+      gesture.start,
+      event.shiftKey && LINE_KINDS.has(gesture.kind),
+      gesture.snapPoints,
+    );
+  };
+
   const stopFollowing = () => {
     window.removeEventListener("pointermove", follow, true);
     window.removeEventListener("pointerup", release, true);
@@ -266,7 +321,8 @@ export function createAnnotationsController(
 
   function follow(event: PointerEvent) {
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    gesture = { ...gesture, end: onGrid(toScene(event.clientX, event.clientY), gridStep()) };
+    const end = endFor(event);
+    gesture = { ...gesture, end: end.point, caught: end.caught };
     gestureChanged();
   }
 
@@ -281,7 +337,7 @@ export function createAnnotationsController(
 
   function release(event: PointerEvent) {
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    const done = { ...gesture, end: onGrid(toScene(event.clientX, event.clientY), gridStep()) };
+    const done = { ...gesture, end: endFor(event).point };
     const zoom = canvas.getAppState().zoom.value;
     const dragged =
       Math.hypot(done.end[0] - done.start[0], done.end[1] - done.start[1]) * zoom >=
@@ -301,8 +357,16 @@ export function createAnnotationsController(
     const kind = kindOfTool(pointer.tool);
     if (!kind || disposed || !canWrite()) return;
     cancelGesture();
-    const start = onGrid(toScene(pointer.clientX, pointer.clientY), gridStep());
-    gesture = { kind, start, end: start, pointerId: pointer.pointerId };
+    const snapPoints = snapPointsNow();
+    const start = aim(toScene(pointer.clientX, pointer.clientY), undefined, false, snapPoints);
+    gesture = {
+      kind,
+      start: start.point,
+      end: start.point,
+      caught: start.caught,
+      pointerId: pointer.pointerId,
+      snapPoints,
+    };
     window.addEventListener("pointermove", follow, true);
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", cancel, true);

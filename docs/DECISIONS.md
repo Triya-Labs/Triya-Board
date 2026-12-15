@@ -1846,3 +1846,87 @@ prompt guards against it instead of relying on one message: after pressing, the 
 take over, reloads if the new worker is active but the hand-over event was missed, and after four
 tries (`UPDATE_NUDGE_TRIES`) reloads anyway. Everything is saved before the first request, so a
 reload that still finds the update waiting loses nothing and offers it again.
+
+### D-110 · 2026-12-15 · Snap catches line ends on key points, and marks them (ANN-2)
+
+Shubham found on staging that Snap "does not work". It did, but only where Excalidraw 0.18.1
+snaps: moving, resizing and drawing boxes (rectangle, ellipse, diamond, text, image, frame)
+against other shapes. Lines and arrows, which an engineer draws most, and the app's own
+annotation tools ignored it, and the 8 px pull on boxes is easy to miss.
+
+- **Key points** (`src/core/drawingAids.ts`, pure): a box's corners, the middles of its sides and
+  its centre; a diamond's and an ellipse's four extreme points and centre; a line's or an arrow's
+  two ends; rotated with the element. Text inside a shape and freehand strokes have none.
+- With Snap on, the end of a line, an arrow, a dimension, a leader, a cloud's corner and a
+  balloon's centre catches on the nearest key point within `SNAP_RADIUS_PX` (10 CSS px on the
+  screen). Excalidraw's own snapping of boxes is unchanged.
+- **Excalidraw's line and arrow tools** (`src/excalidraw/drawingInput.ts`). Excalidraw cannot be
+  told where a line's point goes, and is not changed. While a line or an arrow is being drawn
+  (`newElement` or `multiElement` of type line or arrow, not an elbow arrow), a pointer event that
+  the aids would move is stopped in the window's capture phase and the same event, moved, is sent
+  to the same target. Excalidraw then draws, binds and finishes the line as for a hand that moved
+  there. A line's start is caught the same way on the pointer-down, for a mouse or a pencil; a
+  finger's pointer-down is left alone, because Excalidraw captures the pointer and a sent touch
+  cannot always be captured, so by finger only the end snaps. The check costs one read of the
+  app state per move while Shift or Snap is on, and nothing more unless a line is being drawn;
+  the key points are worked out once per line, for what is on the screen.
+- **The annotation tools** follow the pointer themselves and use the same functions. A key point
+  wins over the grid; with no key point near, the grid applies as before.
+- **The mark**: a small square with a cross on the caught point, in Excalidraw's snap colour
+  (`--tb-snap-mark`), drawn on the annotation preview layer. The preview's `data-mark` names the
+  point for the tests.
+- Grid and Snap stay independent switches (Excalidraw's own shortcuts still turn one off when the
+  other goes on). For Excalidraw's lines with the grid on, Excalidraw puts the point on the grid
+  after the aids have moved the pointer, so the grid wins there.
+- Tests: `src/core/drawingAids.test.ts`, `tests/e2e/ann-2-drawing-aids.spec.ts`. The approach
+  depends on how Excalidraw 0.18.1 reads pointer events; an upgrade must keep that spec green.
+
+### D-111 · 2026-12-15 · Shift holds a line exactly horizontal or vertical
+
+Excalidraw's Shift turns a line in 15° steps, so a drag 8° off level lands on 15°, not on level;
+Shubham asked for Shift to give true horizontal or vertical for lines, arrows and dimensions, as
+an engineer expects from CAD's ortho mode.
+
+- While Shift is held, the segment being drawn by Excalidraw's line or arrow tool, or by the
+  dimension or leader tool, keeps the start's y (horizontal) or x (vertical), whichever is nearer
+  to the pointer (`lockToAxis`). The pointer is moved before Excalidraw sees it, as in D-110, so
+  its own 15° rule then finds 0° or 90° and keeps it. 45° and the other steps are not offered.
+- In a line drawn point by point, each segment is held from the point before it.
+- With Snap on as well, the end stays on the axis and lines up with a key point near it (the key
+  point's x on a horizontal, its y on a vertical).
+- Elbow arrows are left to Excalidraw. The cloud and the balloon are not lines and ignore Shift.
+
+### D-112 · 2026-12-15 · The style switch also sets corners, and restyles the selection (CAN-2)
+
+Shubham saw only the font change when switching Clean and Hand-drawn: the switch set sloppiness
+and font for new shapes only, and the sloppiness is subtle on thin strokes.
+
+- **Corners.** Clean is architect lines, sharp corners (`currentItemRoundness: "sharp"`) and
+  Nunito; hand-drawn is artist lines, round corners and Excalifont. Sharp also keeps a line drawn
+  point by point straight between its points in Clean, as CAN-2 says. `currentItemRoundness` was
+  already in the saved app state, so nothing in storage changes; the mode is still read from the
+  sloppiness alone.
+- **The selection.** Switching with shapes selected gives them the style too, as Excalidraw's own
+  shape panel does: sloppiness for boxes, ellipses, diamonds, lines and arrows, corners for
+  rectangles and diamonds (an arrow keeps its own curve), and the font for text, including the
+  label inside a selected shape. One undo step takes it back. With nothing selected, only new
+  shapes change. Locked elements and the app's own (sheets, title strips, stamps, annotations,
+  which are always clean) and their text are left alone. The plan is pure
+  (`src/core/restyle.ts`, kept out of the shell's `style.ts`).
+- **Text in another font** is laid out by Excalidraw itself (`TEXT_RESTYLER` in
+  `ExcalidrawCanvas.tsx`): its conversion gives the font's line height, and for a label in a box
+  the wrapping, the place in the box and the box's new height if the text no longer fits; free
+  text and arrow labels are measured by its repair pass (`refreshDimensions` with
+  `repairBindings`), which keeps their alignment. The font's pieces for the characters are loaded
+  first (`document.fonts.load`, bundled files).
+- The CAN-2 test "drawn shapes keep their style" now clears the selection before it switches; its
+  expectations are unchanged.
+
+### D-113 · 2026-12-15 · The view group's controls say what they do (UI-2, UI-6)
+
+Shubham asked for a tooltip on each control of the view group. Each option and switch has its
+own (`VIEW_HINTS` in `ViewGroup.tsx`), shown on hover with a mouse, on keyboard focus and on a
+long press, like every kit tooltip: Clean, Hand-drawn, Grid and Snap each say in one sentence what
+they change. The group's old tooltip "Style · Clean" is gone; the chosen option is still the
+checked radio. `RadioOption.hint` gives a kit radio option a tooltip. The help button belongs to
+the help page's own change.

@@ -4,6 +4,7 @@ import { useId, useRef } from "react";
 import type { IconName } from "@/ui/icons";
 import { Icon } from "@/ui/icons";
 import { moveIndex, rovingKey } from "./roving";
+import { Tooltip } from "./Tooltip";
 
 export interface RadioOption<Value extends string> {
   readonly value: Value;
@@ -14,6 +15,8 @@ export interface RadioOption<Value extends string> {
   readonly disabled?: boolean;
   /** The option's own test id, for the end-to-end tests. */
   readonly testId?: string;
+  /** What choosing it does, shown as the option's tooltip (UI-2). */
+  readonly hint?: string;
 }
 
 export interface RadioGroupProps<Value extends string> {
@@ -66,33 +69,42 @@ export function RadioGroup<Value extends string>({
         {label}
       </span>
       <div role="radiogroup" aria-labelledby={labelId} className="tb-radio-group__options">
-        {options.map((option, index) => (
-          // biome-ignore lint/a11y/useSemanticElements: a button with role="radio" (WAI-ARIA radio group) gives a full-size target and the segmented look.
-          <button
-            key={option.value}
-            ref={(element) => {
-              buttons.current[index] = element;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={option.value === value}
-            tabIndex={index === tabStop ? 0 : -1}
-            disabled={option.disabled}
-            className="tb-radio"
-            data-value={option.value}
-            data-testid={option.testId}
-            onClick={() => onChange(option.value)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-          >
-            {option.icon ? <Icon name={option.icon} /> : null}
-            <span className="tb-radio__text">
-              <span>{option.label}</span>
-              {option.detail && look === "list" ? (
-                <span className="tb-radio__detail">{option.detail}</span>
-              ) : null}
-            </span>
-          </button>
-        ))}
+        {options.map((option, index) => {
+          const button = (
+            // biome-ignore lint/a11y/useSemanticElements: a button with role="radio" (WAI-ARIA radio group) gives a full-size target and the segmented look.
+            <button
+              key={option.value}
+              ref={(element) => {
+                buttons.current[index] = element;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={option.value === value}
+              tabIndex={index === tabStop ? 0 : -1}
+              disabled={option.disabled}
+              className="tb-radio"
+              data-value={option.value}
+              data-testid={option.testId}
+              onClick={() => onChange(option.value)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+            >
+              {option.icon ? <Icon name={option.icon} /> : null}
+              <span className="tb-radio__text">
+                <span>{option.label}</span>
+                {option.detail && look === "list" ? (
+                  <span className="tb-radio__detail">{option.detail}</span>
+                ) : null}
+              </span>
+            </button>
+          );
+          return option.hint ? (
+            <Tooltip key={option.value} text={option.hint}>
+              {button}
+            </Tooltip>
+          ) : (
+            button
+          );
+        })}
       </div>
     </div>
   );
