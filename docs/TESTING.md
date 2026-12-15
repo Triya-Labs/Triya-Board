@@ -14,6 +14,7 @@ collected at the four gates in [MILESTONES.md](MILESTONES.md).
 | `npm run e2e -- --project=webkit-ipad` | one browser project |
 | `npm run golden` | PDF fidelity suite: builds the app, then compares every corpus scene's PDF with the canvas |
 | `npm run golden:corpus` | writes the corpus files again after a change to `tests/golden/scenes.ts` |
+| `npm run help:shots` | takes the help page's pictures again (`help/images/`, not in CI; see "The help page") |
 
 CI runs `check` in the `verify` job, and `e2e` followed by the PDF fidelity suite in the `e2e`
 job. Both jobs are required to merge.
@@ -538,6 +539,24 @@ prefix needs its dash ("PS-").
   audit.
 - `prv-3-about.spec.ts`: feedback, About, the install offer and the iPad install guidance.
 - `scripts/notices.test.ts` fails when `THIRD-PARTY-NOTICES.md` no longer matches the lockfile.
+
+### The help page (HELP-1 to HELP-4)
+
+- `src/ui/helpPage.test.ts` reads `help/index.html` as text: its sections are `HELP_SECTIONS`
+  (`src/core/help.ts`) in order, its contents list them, every `#` link lands, the only link
+  away is Excalidraw's documentation (new tab, `noopener noreferrer`), nothing loads from another
+  origin, the only script is `public/help-theme.js`, and every picture in `help/images/` is shown
+  with `width` and `height` at half its pixel size.
+- `tests/e2e/help-1-page.spec.ts`: the help button and its menu, Excalidraw's "?" hidden,
+  "Keyboard shortcuts" and the ? key, the new tab from the editor, the canvas menu, Home and
+  About, every picture loading, the theme, offline after one visit, and the Report bugs link
+  against `VITE_FEEDBACK_EMAIL` (CI builds with it set; a local build has none).
+- **Retaking the pictures:** `PW_CHROMIUM_EXECUTABLE=… npm run help:shots` builds the app and runs
+  `tests/help/shots.spec.ts` with `playwright.help.config.ts` (Chromium only, 1280×800 at 2×, the
+  issue preview at 1280×1160). It reuses the e2e helpers to make the scenes, so it breaks when a
+  flow changes, as a test would. Afterwards set each changed picture's size on the page; the unit
+  test says which. Check the pictures by eye: a toast or tooltip can land in one
+  (`clearToasts`, `still`).
 
 ## What cannot be automated
 

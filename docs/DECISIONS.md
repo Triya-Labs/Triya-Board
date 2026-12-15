@@ -1977,3 +1977,55 @@ long press, like every kit tooltip: Clean, Hand-drawn, Grid and Snap each say in
 they change. The group's old tooltip "Style · Clean" is gone; the chosen option is still the
 checked radio. `RadioOption.hint` gives a kit radio option a tooltip. The help button belongs to
 the help page's own change.
+
+### D-100 · 2026-12-15 · Triya Board's help is a page of its own, beside the app (HELP-1)
+
+Shubham, after trying staging: "Build our own help docs page - open in new tab with screenshots
+& all" and "Add excalidraw help only for reference".
+
+- **A second page of the same build.** `help/index.html` is a second Vite entry, served at
+  `/help/` from the app's own origin. It is plain HTML and CSS (`src/help/help.css`, from the
+  tokens) with no script but `public/help-theme.js`, which applies the app's theme copy (or the
+  device's) before the first paint. The app shell does not change: 84.9 of 85 kB as before. The
+  start-up preloads are added only to the app's page.
+- **Offline.** The page and its pictures are precached with the app (`webp` joins the precache
+  patterns), so help opens with no connection after the first visit, like the rest (PRV-2).
+- **Opened in a new tab** with `target="_blank"`, so a board stays open beside it. Sections have
+  stable ids (`HELP_SECTIONS` in `src/core/help.ts`) that the app may link to.
+- **Excalidraw's documentation** is one link in the "Excalidraw's own help" section, for
+  reference, followed only when the user presses it. The page itself requests nothing from
+  another origin; `src/ui/helpPage.test.ts` checks every link, picture and script on it.
+- **Report bugs on the page** is a `mailto:` link written in at build time from
+  `VITE_FEEDBACK_EMAIL` (the same address and subject as the app's own; a build without an
+  address says so), since the page runs no code.
+- Revisit if the help grows past one page, or needs search: then it becomes a small lazy
+  feature of the app rather than a document.
+
+### D-101 · 2026-12-15 · One help button, Triya Board's; Excalidraw's help becomes "Keyboard shortcuts" (HELP-2)
+
+- Excalidraw's own "?" button in the footer is hidden (CSS, as for its other replaced parts) and
+  Triya Board's help button takes its corner, after the view group. It opens a kit menu: "Triya
+  Board help" (the help page), "Keyboard shortcuts" (Excalidraw's own help dialog, as the ? key
+  opens it, through `CanvasApi.openShortcuts()`), "Report bugs" (only when the build has an
+  address) and "About Triya Board".
+- The canvas menu's Help group holds the same four items, and Excalidraw's own "Help" item is no
+  longer offered there. Home's "…" menu starts with "Triya Board help"; About has a Help link.
+- **"Send feedback" is "Report bugs"** everywhere (Shubham: "instead of send feedback - report
+  bugs"), and the email's subject is "Triya Board bug report (version …)". PRV-3 is otherwise
+  unchanged: the user's own email program, nothing sent by the app.
+- Excalidraw's help dialog still links to Excalidraw's documentation, blog and issue tracker: they
+  are Excalidraw's and stay as they are (no patching). The help page says those links are
+  Excalidraw's, and where to report Triya Board's bugs instead.
+
+### D-102 · 2026-12-15 · The help page's pictures are taken by a script (HELP-4)
+
+- `npm run help:shots` builds the app and runs `playwright.help.config.ts`
+  (`tests/help/shots.spec.ts`): it draws a made-up pump skid and plant room, places sheets,
+  issues Rev A and so on through the app's own e2e helpers, and saves each picture to
+  `help/images/*.webp` (Chromium, 1280×800 at 2×, encoded to WebP in the browser). Numbered marks
+  on the editor's picture are drawn by the script in `--tb-help-mark`.
+- It is not part of CI: pictures change only when someone retakes them on purpose. After a change
+  to a screen the help shows, run it and set each changed picture's `width` and `height` on the
+  page to half its pixel size; `src/ui/helpPage.test.ts` fails until they match.
+- The Explorer and the bottom row were being changed by parallel threads when the pictures were
+  taken: whichever merges second retakes the pictures it changes.

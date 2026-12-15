@@ -59,7 +59,8 @@ test.describe("PRV-1: nothing leaves the device", () => {
 
     // Open the panels a user would open: the menu, the help dialog and the library.
     await openMainMenu(page);
-    await press(page, page.getByTestId("help-menu-item"));
+    // Excalidraw's own help, its shortcuts, is "Keyboard shortcuts" (HELP-2).
+    await press(page, page.getByTestId("menu-shortcuts"));
     await expect(page.locator(".HelpDialog")).toBeVisible();
     // The dialog takes the keyboard a moment after it appears, and Escape only closes it once
     // it has. Pressing earlier sends the key to the page and leaves the dialog open.

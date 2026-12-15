@@ -40,7 +40,7 @@ open board is saved before the reload.
 Nothing you make leaves your device. There are no accounts, no analytics, no error reporting and no
 remote fonts. The app talks to no server except the one it is loaded from, and once loaded it
 does not need that either. A Content Security Policy enforces this in the browser, and a test
-fails if any request leaves the app's own origin. "Send feedback" opens your own email program
+fails if any request leaves the app's own origin. "Report bugs" opens your own email program
 with an empty message; the app sends nothing itself.
 
 ## Known limits
@@ -118,13 +118,14 @@ Nothing in the build calls home. The app makes no request to any origin but the 
 from, and a test in this repository fails if that ever changes.
 
 **Feedback address (optional).** Set `VITE_FEEDBACK_EMAIL` to one plain email address when you
-build, and the app offers "Send feedback", which opens the user's own email program. Without it,
-no feedback control is shown.
+build, and the app and its help page offer "Report bugs", which opens the user's own email
+program. Without it, no Report bugs control is shown.
 
 ## Documentation
 
 | Document | What it is |
 | --- | --- |
+| [Help for users](help/index.html) | Triya Board's own help page, served at `/help/` by the app (the help button in the editor's bottom right corner) |
 | [Product requirements](<Triya Board — Product Requirements Document (v0.2) (export).md>) | What is being built, and why |
 | [Architecture](docs/ARCHITECTURE.md) | How it is built |
 | [Development plan](docs/PLAN.md) | Thirteen phases, with one file each in [docs/phases](docs/phases) |

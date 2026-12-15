@@ -23,7 +23,6 @@ const EXCALIDRAW = {
   "main menu": "[data-testid=main-menu-trigger]",
   "sidebar button": ".default-sidebar-trigger",
   "zoom and undo": ".layer-ui__wrapper__footer-left",
-  help: ".layer-ui__wrapper__footer-right",
 };
 
 /** Triya Board's own surfaces in the editor. */
@@ -32,6 +31,8 @@ const OWN = {
   "PDF menu": "[data-testid=pdf-menu]",
   "backup status": "[data-testid=backup-status]",
   "view group": "[data-testid=view-group]",
+  // In the place of Excalidraw's own "?", which is hidden while it is there (HELP-2).
+  help: "[data-testid=help-button]",
   "annotation rail": "[data-testid=annotation-tools]",
   "first-use cue": "[data-testid=first-use-cue]",
   "instruction line": "[data-testid=annotation-instruction]",
@@ -101,12 +102,13 @@ test.describe("UI-4: no surface covers another", () => {
           "PDF menu",
           "backup status",
           "view group",
+          "help",
           "annotation rail",
           "first-use cue",
         ]),
       );
       expect(names(theirs)).toEqual(
-        expect.arrayContaining(["toolbar", "main menu", "zoom and undo", "help"]),
+        expect.arrayContaining(["toolbar", "main menu", "zoom and undo"]),
       );
       expect(overlaps(own, theirs)).toEqual([]);
       expect(ownOverlaps(own)).toEqual([]);

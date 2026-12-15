@@ -6,7 +6,17 @@ import { defineConfig } from "vitest/config";
 import { CSP_META } from "./config/csp.ts";
 import { MANIFEST } from "./config/manifest.ts";
 import packageJson from "./package.json" with { type: "json" };
+import { feedbackAddress, feedbackLink } from "./src/core/feedback.ts";
 import { PHONE_MAX_SHORT_SIDE_PX } from "./src/core/limits.ts";
+
+/** The app's own page, and Triya Board's help, a static page of its own (HELP-1, D-100). */
+const PAGES = {
+  index: fileURLToPath(new URL("./index.html", import.meta.url)),
+  help: fileURLToPath(new URL("./help/index.html", import.meta.url)),
+};
+
+/** Whether a page being transformed is the app's own index.html, not the help page. */
+const isAppPage = (path: string) => path === "/index.html" || path === "/";
 
 /**
  * Adds the Content-Security-Policy meta tag to the built index.html (ARCHITECTURE §4.3). It is
@@ -51,6 +61,8 @@ function preloadStartupChunks(): Plugin {
     transformIndexHtml: {
       order: "post",
       handler(_html, context) {
+        // The help page loads none of the app (HELP-1).
+        if (!isAppPage(context.path)) return [];
         const chunks = Object.values(context.bundle ?? {}).filter((file) => file.type === "chunk");
         const byFile = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
         const find = (moduleId: string) => {
@@ -115,6 +127,31 @@ function preloadStartupChunks(): Plugin {
   };
 }
 
+/**
+ * Fills in the help page's "Report bugs" (HELP-3, PRV-3): the same `mailto:` link as the app's
+ * menus, from the address this build was given, or a sentence saying there is none. The page
+ * has no script, so this happens at build time.
+ */
+function helpReportBugs(): Plugin {
+  const MARK = "<!-- triya:report-bugs -->";
+  let configured: string | undefined;
+  return {
+    name: "triya:help-report-bugs",
+    configResolved(config) {
+      configured = config.env.VITE_FEEDBACK_EMAIL as string | undefined;
+    },
+    transformIndexHtml(html) {
+      if (!html.includes(MARK)) return html;
+      const address = feedbackAddress(configured);
+      const link =
+        address === null
+          ? '<p data-testid="help-report-bugs-none">This copy of Triya Board was built without an address for bug reports.</p>'
+          : `<p><a class="help-action" data-testid="help-report-bugs" href="${feedbackLink(address, packageJson.version)}">Report bugs by email</a></p>`;
+      return html.replace(MARK, link);
+    },
+  };
+}
+
 export default defineConfig({
   // Written into every export's triya.json (DATA-FORMAT.md).
   define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
@@ -122,6 +159,7 @@ export default defineConfig({
     react(),
     cspMetaTag(),
     preloadStartupChunks(),
+    helpReportBugs(),
     VitePWA({
       // The user decides when to reload into a new version (ARCHITECTURE §11).
       registerType: "prompt",
@@ -132,8 +170,9 @@ export default defineConfig({
         // Precache every build output, including lazy chunks and all Excalidraw fonts, so the
         // app is fully usable offline after the first load (PRV-2). The pdf.js files (character
         // maps, standard fonts, decoders) are there for inserting PDF pages offline (IN-1).
+        // The help page and its pictures are precached too, so help works offline (HELP-1).
         globPatterns: [
-          "**/*.{js,css,html,svg,png,ico,woff2,webmanifest}",
+          "**/*.{js,css,html,svg,png,webp,ico,woff2,webmanifest}",
           "pdfjs/**/*.{bcmap,pfb,ttf,wasm}",
         ],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
@@ -165,6 +204,7 @@ export default defineConfig({
     // Excalidraw is one large lazy chunk by nature. The budget that matters is the initial
     // chunk, checked by scripts/check-size.ts.
     chunkSizeWarningLimit: 4000,
+    rollupOptions: { input: PAGES },
   },
   preview: {
     port: 4173,

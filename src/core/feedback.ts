@@ -4,8 +4,8 @@
  * and no request.
  */
 
-/** What a feedback email starts with. */
-export const FEEDBACK_SUBJECT = "Triya Board feedback";
+/** What a feedback email starts with: the app's menus call it "Report bugs" (HELP-2). */
+export const FEEDBACK_SUBJECT = "Triya Board bug report";
 
 /**
  * The address feedback goes to, from the build-time constant `VITE_FEEDBACK_EMAIL`, or `null`

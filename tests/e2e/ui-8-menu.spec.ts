@@ -14,7 +14,8 @@ const GROUPS = {
   Insert: ["sheets", "insert-pdf"],
   Output: ["export-pdf", "issue-revision", "revisions"],
   View: ["toggle-style", "toggle-theme"],
-  Help: ["about"],
+  // Triya Board's help, Excalidraw's shortcuts for reference, then About (HELP-2).
+  Help: ["help", "shortcuts", "about"],
 };
 
 test.describe("UI-8: the canvas menu", () => {
@@ -38,9 +39,10 @@ test.describe("UI-8: the canvas menu", () => {
       const own = await group
         .locator(".triya-menu-item")
         .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")));
-      // "Send feedback" is there only when the build has an address for it (PRV-3).
+      // "Report bugs" is there, before About, only when the build has an address for it (PRV-3).
       const hasFeedback = (await menu.getByTestId("menu-feedback").count()) > 0;
-      const expected = title === "Help" && hasFeedback ? [...ids, "feedback"] : ids;
+      const expected =
+        title === "Help" && hasFeedback ? [...ids.slice(0, -1), "feedback", "about"] : ids;
       expect(own, title).toEqual(expected.map((id) => `menu-${id}`));
       for (const id of ids) {
         await expect(menu.getByTestId(`menu-${id}`).locator("svg").first(), id).toBeVisible();

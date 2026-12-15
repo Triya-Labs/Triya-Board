@@ -82,6 +82,13 @@ Small fixes between phases (AUTODRIVE §6). They do not change a phase's status.
   shapes nearby with a mark (D-110); Shift holds lines, arrows, dimensions and leaders exactly
   level or upright (D-111); Clean and Hand-drawn also set corners and restyle the selection
   (D-112); the view group's controls have tooltips that say what they do (D-113).
+- 2026-12-15, from the same check: Triya Board's own help page at `/help/`, opened in a new tab
+  from the editor's help button, the canvas menu, Home and About, with pictures of the app; it
+  works offline. Excalidraw's own help stays as "Keyboard shortcuts" and a reference link, and
+  "Send feedback" is "Report bugs" (HELP-1 to HELP-4, D-100 to D-102, PR
+  [#49](https://github.com/Triya-Labs/Triya-Board/pull/49)). Its pictures are retaken with
+  `npm run help:shots` (not in CI): a later change to a screen they show leaves them stale until
+  someone does.
 
 ## Blocked
 

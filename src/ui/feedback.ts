@@ -2,7 +2,7 @@ import { feedbackAddress, feedbackLink } from "@/core/feedback";
 
 declare global {
   interface ImportMetaEnv {
-    /** Where "Send feedback" writes to (PRV-3). Set at build time; without it there is no item. */
+    /** Where "Report bugs" writes to (PRV-3). Set at build time; without it there is no item. */
     readonly VITE_FEEDBACK_EMAIL?: string;
   }
   interface Window {
@@ -12,7 +12,7 @@ declare global {
 }
 
 /**
- * The `mailto:` link of "Send feedback" (PRV-3), or `null` when this build was made without a
+ * The `mailto:` link of "Report bugs" (PRV-3), or `null` when this build was made without a
  * feedback address, in which case the item is not shown.
  */
 export function feedbackHref(): string | null {

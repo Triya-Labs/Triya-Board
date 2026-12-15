@@ -25,6 +25,7 @@ import type { BoardRole, Storage } from "@/storage";
 import { openAbout } from "@/ui/appEvents";
 import type { BoardDetails } from "@/ui/BoardDetailsDialog";
 import { feedbackHref, openFeedback } from "@/ui/feedback";
+import { openHelp } from "@/ui/help";
 import { Icon } from "@/ui/icons";
 import { InlineEdit } from "@/ui/kit/InlineEdit";
 import type { SaveStatus } from "./DocumentIsland";
@@ -33,6 +34,7 @@ import { sideHost } from "./EditorSide";
 import { revealPlace, setQuickOpen, toggleExplorer, useEditorExplorer } from "./editorExplorer";
 import { FirstUseCue } from "./FirstUseCue";
 import { goToShortcut } from "./goTo";
+import { HelpButton } from "./HelpButton";
 import { PdfMenu } from "./PdfMenu";
 import { StatusPopover } from "./StatusPopover";
 import { TitleDialog } from "./TitleDialog";
@@ -514,6 +516,47 @@ export function EditorTools({
     [revisions],
   );
 
+  // Help (HELP-2): in the canvas menu's Help group and behind the bottom row's help button.
+  // Triya Board's own help page comes first; Excalidraw's help, its keyboard shortcuts, stays
+  // for reference.
+  const helpItems = useMemo<CanvasMenuItem[]>(() => {
+    const items: CanvasMenuItem[] = [
+      {
+        id: "help",
+        label: "Triya Board help",
+        group: "help",
+        icon: "help",
+        onSelect: () => openHelp(),
+      },
+      {
+        id: "shortcuts",
+        label: "Keyboard shortcuts",
+        group: "help",
+        icon: "keyboard",
+        shortcut: "?",
+        onSelect: () => canvas.openShortcuts(),
+      },
+    ];
+    const feedback = feedbackHref();
+    if (feedback !== null) {
+      items.push({
+        id: "feedback",
+        label: "Report bugs",
+        group: "help",
+        icon: "feedback",
+        onSelect: () => openFeedback(feedback),
+      });
+    }
+    items.push({
+      id: "about",
+      label: "About Triya Board",
+      group: "help",
+      icon: "about",
+      onSelect: openAbout,
+    });
+    return items;
+  }, [canvas]);
+
   // The canvas menu (UI-8). Excalidraw's own items join their groups (src/excalidraw).
   const menuItems = useMemo<CanvasMenuItem[]>(() => {
     const items: CanvasMenuItem[] = [
@@ -622,26 +665,11 @@ export function EditorTools({
         icon: theme === "dark" ? "theme-light" : "theme-dark",
         onSelect: onToggleTheme,
       },
-      {
-        id: "about",
-        label: "About Triya Board",
-        group: "help",
-        icon: "about",
-        onSelect: openAbout,
-      },
+      ...helpItems,
     );
-    const feedback = feedbackHref();
-    if (feedback !== null) {
-      items.push({
-        id: "feedback",
-        label: "Send feedback",
-        group: "help",
-        icon: "feedback",
-        onSelect: () => openFeedback(feedback),
-      });
-    }
     return items;
   }, [
+    helpItems,
     explorerOpen,
     onHome,
     onQuickSketch,
@@ -682,7 +710,7 @@ export function EditorTools({
         />
       ),
       // The bottom row: the backup status on the left, always on screen (STO-3), and the view
-      // group on the right, before Excalidraw's help.
+      // group on the right, then the help button in the place of Excalidraw's "?" (HELP-2).
       footer: (
         <div className="tb-footer-row" data-testid="board-bar">
           {backupModule ? <backupModule.BackupStatus compact /> : <span />}
@@ -692,6 +720,7 @@ export function EditorTools({
             readOnly={readOnly}
             annotations={annotationTools}
           />
+          <HelpButton items={helpItems} />
         </div>
       ),
       canvasLayer:
@@ -750,6 +779,7 @@ export function EditorTools({
     explorer,
     onView,
     menuItems,
+    helpItems,
     readOnly,
     downloadDraft,
     issue,

@@ -51,7 +51,7 @@ async function openAboutFromMenu(page: Page): Promise<void> {
 }
 
 test.describe("PRV-3: feedback opens the user's own email program", () => {
-  test("'Send feedback' in the canvas menu hands a mailto: link to the email program and makes no request", async ({
+  test("'Report bugs' in the canvas menu hands a mailto: link to the email program and makes no request", async ({
     page,
   }) => {
     await withFeedbackAddress(page, ADDRESS);
@@ -61,7 +61,7 @@ test.describe("PRV-3: feedback opens the user's own email program", () => {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await openMainMenu(page);
     const item = page.getByTestId("menu-feedback");
-    await expect(item).toHaveText("Send feedback");
+    await expect(item).toHaveText("Report bugs");
 
     const requests = requestsFrom(page);
     await press(page, item);
@@ -72,7 +72,7 @@ test.describe("PRV-3: feedback opens the user's own email program", () => {
     expect(url.protocol).toBe("mailto:");
     expect(url.pathname).toBe(ADDRESS);
     expect(url.searchParams.get("subject")).toBe(
-      `Triya Board feedback (version ${packageJson.version})`,
+      `Triya Board bug report (version ${packageJson.version})`,
     );
     // No form and no request: the app hands over a link and that is all.
     expect(requests).toEqual([]);
@@ -88,6 +88,7 @@ test.describe("PRV-3: feedback opens the user's own email program", () => {
 
     await homeMenuAction(page, "about");
     await expect(aboutDialog(page)).toBeVisible();
+    await expect(aboutDialog(page).getByTestId("about-feedback")).toHaveText("Report bugs");
     await press(page, aboutDialog(page).getByTestId("about-feedback"));
     await expect.poll(() => openedLinks(page)).toHaveLength(2);
     expect(new Set(await openedLinks(page)).size).toBe(1);

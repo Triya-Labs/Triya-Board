@@ -1,0 +1,382 @@
+/*
+ * Triya Board's help page (HELP-1, DECISIONS D-100): help/index.html. A plain document with no
+ * script of its own, in the app's tokens and theme. Look values come from tokens.css only.
+ */
+@import "../ui/tokens.css";
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--help-top-h) + var(--tb-space-4));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+:root {
+  --help-top-h: 56px;
+  --help-toc-w: 260px;
+  --help-text-w: 760px;
+}
+
+body {
+  height: auto;
+  min-height: 100%;
+  overscroll-behavior: auto;
+}
+
+/* ---- The bar at the top ---- */
+.help-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-3);
+  box-sizing: border-box;
+  height: var(--help-top-h);
+  padding: 0 var(--tb-space-5);
+  border-bottom: 1px solid var(--tb-border);
+  background: var(--tb-bg);
+}
+
+.help-top__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--tb-space-2);
+  margin: 0;
+  font-size: var(--tb-text-lg);
+  line-height: var(--tb-leading-lg);
+  font-weight: var(--tb-weight-bold);
+}
+
+.help-top__brand img {
+  width: 28px;
+  height: 28px;
+}
+
+.help-top__links {
+  display: flex;
+  gap: var(--tb-space-2);
+  margin-inline-start: auto;
+}
+
+.help-action {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--tb-control-h);
+  padding: 0 var(--tb-space-3);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-sm);
+  color: var(--tb-text);
+  font-size: var(--tb-text-sm);
+  font-weight: var(--tb-weight-strong);
+  text-decoration: none;
+}
+
+.help-action:hover {
+  background: var(--tb-surface-hover);
+}
+
+/* ---- Contents beside the text ---- */
+.help-layout {
+  display: grid;
+  grid-template-columns: var(--help-toc-w) minmax(0, 1fr);
+  gap: var(--tb-space-5);
+  max-width: calc(var(--help-toc-w) + var(--help-text-w) + 3 * var(--tb-space-5));
+  margin: 0 auto;
+  padding: 0 var(--tb-space-5);
+}
+
+.help-toc {
+  position: sticky;
+  top: var(--help-top-h);
+  align-self: start;
+  max-height: calc(100vh - var(--help-top-h));
+  overflow-y: auto;
+  padding: var(--tb-space-5) 0;
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+.help-toc h2 {
+  margin: var(--tb-space-4) 0 var(--tb-space-1);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-xs);
+  line-height: var(--tb-leading-xs);
+  font-weight: var(--tb-weight-strong);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.help-toc__group:where(:first-child) h2 {
+  margin-top: 0;
+}
+
+.help-toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-toc a {
+  display: block;
+  padding: 6px var(--tb-space-2);
+  border-radius: var(--tb-radius-sm);
+  color: var(--tb-text);
+  text-decoration: none;
+}
+
+.help-toc a:where(:hover) {
+  background: var(--tb-surface-hover);
+}
+
+/* ---- The text ---- */
+.help-content {
+  max-width: var(--help-text-w);
+  padding: var(--tb-space-5) 0 calc(4 * var(--tb-space-5));
+  font-size: var(--tb-text-md);
+  line-height: var(--tb-leading-md);
+}
+
+.help-content h1 {
+  margin: 0 0 var(--tb-space-2);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: var(--tb-weight-bold);
+}
+
+.help-content .help-lead {
+  margin: 0 0 var(--tb-space-5);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-lg);
+  line-height: 28px;
+}
+
+.help-content section {
+  padding-top: var(--tb-space-5);
+  border-top: 1px solid var(--tb-border);
+  margin-top: var(--tb-space-5);
+}
+
+.help-content h2 {
+  margin: 0 0 var(--tb-space-3);
+  font-size: var(--tb-text-xl);
+  line-height: var(--tb-leading-xl);
+  font-weight: var(--tb-weight-bold);
+}
+
+.help-content h3 {
+  margin: var(--tb-space-5) 0 var(--tb-space-2);
+  font-size: var(--tb-text-lg);
+  line-height: var(--tb-leading-lg);
+  font-weight: var(--tb-weight-strong);
+}
+
+.help-content p,
+.help-content ul,
+.help-content ol {
+  margin: 0 0 var(--tb-space-3);
+}
+
+.help-content li {
+  margin-bottom: var(--tb-space-1);
+}
+
+.help-content a {
+  color: var(--tb-accent-text);
+}
+
+.help-content strong {
+  font-weight: var(--tb-weight-strong);
+}
+
+.help-content kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 6px;
+  border: 1px solid var(--tb-border);
+  border-bottom-width: 2px;
+  border-radius: var(--tb-radius-xs);
+  background: var(--tb-surface-mid);
+  font-family: var(--tb-font-mono);
+  font-size: 0.85em;
+  line-height: 1.6;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The name of a button or menu item, as the app spells it. */
+.help-content .ui {
+  font-weight: var(--tb-weight-strong);
+}
+
+/* ---- Pictures ---- */
+.help-content figure {
+  margin: var(--tb-space-4) 0 var(--tb-space-5);
+}
+
+.help-content figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  box-shadow: var(--tb-paper-shadow);
+  background: var(--tb-paper);
+}
+
+/* A picture of a small part of the screen, a menu or a dialog, is shown at its own size (its
+   width and height attributes, half its pixels), never stretched to the column. */
+.help-content figure.help-part {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.help-content figcaption {
+  margin-top: var(--tb-space-2);
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+/* Two pictures side by side where there is room. */
+.help-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tb-space-4);
+  align-items: flex-start;
+}
+
+.help-pair figure {
+  flex: 1 1 280px;
+  margin-top: 0;
+}
+
+/* ---- The numbered parts of a picture ---- */
+.help-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--tb-space-2) var(--tb-space-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: help-mark;
+}
+
+.help-legend li {
+  position: relative;
+  min-height: 28px;
+  padding-inline-start: 40px;
+  counter-increment: help-mark;
+}
+
+.help-legend li::before {
+  content: counter(help-mark);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--tb-radius-round);
+  background: var(--tb-help-mark);
+  color: var(--tb-on-help-mark);
+  font-size: var(--tb-text-sm);
+  line-height: 26px;
+  font-weight: var(--tb-weight-bold);
+  text-align: center;
+}
+
+/* ---- Notes and tables ---- */
+.help-note {
+  margin: var(--tb-space-4) 0;
+  padding: var(--tb-space-3) var(--tb-space-4);
+  border-inline-start: 4px solid var(--tb-accent);
+  border-radius: var(--tb-radius-sm);
+  background: var(--tb-surface-mid);
+}
+
+.help-note p:last-child {
+  margin-bottom: 0;
+}
+
+.help-steps {
+  padding-inline-start: var(--tb-space-5);
+}
+
+.help-content table {
+  width: 100%;
+  margin: var(--tb-space-3) 0 var(--tb-space-4);
+  border-collapse: collapse;
+  font-size: var(--tb-text-sm);
+  line-height: var(--tb-leading-sm);
+}
+
+.help-content th,
+.help-content td {
+  padding: var(--tb-space-2) var(--tb-space-3);
+  border-bottom: 1px solid var(--tb-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.help-content th {
+  color: var(--tb-text-muted);
+  font-weight: var(--tb-weight-strong);
+}
+
+.help-footer {
+  margin-top: calc(2 * var(--tb-space-5));
+  color: var(--tb-text-muted);
+  font-size: var(--tb-text-sm);
+}
+
+/* ---- Focus, after every rule it must win over ---- */
+.help-action:focus-visible,
+.help-toc a:focus-visible,
+.help-content a:focus-visible {
+  outline: var(--tb-focus-width) solid var(--tb-focus);
+  outline-offset: var(--tb-focus-gap);
+}
+
+/* ---- Narrower windows: an iPad held upright ---- */
+@media (max-width: 960px) {
+  .help-layout {
+    display: block;
+  }
+
+  .help-toc {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+
+  .help-toc .help-toc__groups {
+    columns: 2;
+    column-gap: var(--tb-space-5);
+  }
+
+  /* In columns, a group may start either column: space below each instead of above. */
+  .help-toc__group {
+    break-inside: avoid;
+    padding-bottom: var(--tb-space-4);
+  }
+
+  .help-toc .help-toc__group h2 {
+    margin-top: 0;
+  }
+}
+
+@media print {
+  .help-top,
+  .help-toc {
+    display: none;
+  }
+
+  .help-layout {
+    display: block;
+  }
+}
