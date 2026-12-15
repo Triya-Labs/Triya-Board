@@ -12,6 +12,12 @@
   height: var(--tb-target);
 }
 
+/* The toolbar's More tools menu, once Triya Board's entries are at its top (D-115): every row
+   has the same height, as in the canvas menu. */
+.excalidraw .App-toolbar__extra-tools-dropdown:has(.triya-more-tools) .dropdown-menu-item {
+  height: var(--tb-target);
+}
+
 /*
  * A layer of Triya Board's own over the drawing (BoardCanvas `canvasLayer`). Excalidraw puts its
  * static canvas at z-index 1, the canvas that takes input at 2 and its toolbars at 4. The layer

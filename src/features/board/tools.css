@@ -117,6 +117,12 @@
   transform: translateX(-50%);
 }
 
+/* The toolbar's More tools menu opens over the place the cue has: the cue steps aside for it
+   (src/excalidraw/MoreTools.tsx sets the mark while the menu is open). */
+:root[data-more-tools="open"] .tb-first-use {
+  visibility: hidden;
+}
+
 .tb-first-use__text {
   flex: 1 1 auto;
   min-width: 0;

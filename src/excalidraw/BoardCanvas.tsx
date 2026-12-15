@@ -24,6 +24,8 @@ export interface CanvasMenuItem {
   readonly icon: IconName;
   /** Shown in the shortcut column, like Excalidraw's: "Shift+D". */
   readonly shortcut?: string;
+  /** Also offered at the top of the toolbar's More tools menu (D-115). */
+  readonly moreTools?: boolean;
   readonly onSelect: () => void;
 }
 

@@ -1061,7 +1061,9 @@ Built in Phase 11 (D-040).
   instruction line above the bottom row while a tool is active. The main menu has an icon on
   every item and the groups Board, Insert, Output, View and Help; Excalidraw's "Reset the
   canvas" is not offered (Q7). A blank board shows a first-use cue under the toolbar until the
-  first element or until dismissed (remembered per device in `settings`).
+  first element or until dismissed (remembered per device in `settings`). The toolbar's More
+  tools menu starts with the canvas menu's items marked `moreTools` (Insert PDF pages…), put
+  there from outside while the menu is open (`src/excalidraw/MoreTools.tsx`, D-115).
 - **Upright iPad.** Below 900 px wide in portrait, the document island and the PDF button sit in a
   row of their own under the canvas; Excalidraw's bottom row keeps the backup status and the
   view group. The dock carries its own copy of the backup status under every tab.

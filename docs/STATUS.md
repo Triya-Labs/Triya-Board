@@ -89,6 +89,9 @@ Small fixes between phases (AUTODRIVE §6). They do not change a phase's status.
   [#49](https://github.com/Triya-Labs/Triya-Board/pull/49)). Its pictures are retaken with
   `npm run help:shots` (not in CI): a later change to a screen they show leaves them stale until
   someone does.
+- 2026-12-15, from Shubham: "Insert PDF pages…" is also the first entry of the toolbar's More
+  tools menu, where people look for a way to bring something in; the first-use cue no longer
+  covers that menu on a blank board (IN-1, D-115). The help page says where to find it.
 
 ## Blocked
 

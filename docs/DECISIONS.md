@@ -2029,3 +2029,30 @@ Shubham, after trying staging: "Build our own help docs page - open in new tab w
   page to half its pixel size; `src/ui/helpPage.test.ts` fails until they match.
 - The Explorer and the bottom row were being changed by parallel threads when the pictures were
   taken: whichever merges second retakes the pictures it changes.
+
+### D-115 · 2026-12-15 · Insert PDF pages is also at the top of the toolbar's More tools menu (IN-1)
+
+Shubham, pointing at the toolbar's More tools menu (Frame tool, Laser pointer): "add import PDF
+pages options here. difficult to find, our hero feature". Until now it was in the canvas menu's
+Insert group, the Sheets tab, the first-use cue on a blank board and, on a blank board only, the
+PDF menu.
+
+- **The entry.** "Insert PDF pages…" is the first row of More tools, then a line, then
+  Excalidraw's own tools. A canvas menu item marked `moreTools` is offered there too
+  (`CanvasMenuItem.moreTools`), so the two always say and do the same; only Insert PDF pages is
+  marked. Read-only windows have no toolbar, so no entry. Every row of the menu then takes the
+  app's target height, as in the canvas menu (D-057).
+- **Built from outside, as D-055's island and the lockdown are.** Excalidraw 0.18.1 renders this
+  menu itself, only while it is open, and has no prop for it. `src/excalidraw/moreToolsMenu.ts`
+  watches for it: a click on the menu's button starts a `MutationObserver` on the toolbar's row
+  (child list only), which hears the menu come and go. Triya Board's rows go in a place of their
+  own at the top of the list, drawn with Excalidraw's public `MainMenu.Item` and
+  `MainMenu.Separator` through a portal (`MoreTools.tsx`). Choosing one closes the menu with its
+  own button and leaves the keyboard there, for the dialog to give back. Nothing in the library
+  is changed, and nothing runs while drawing.
+- **The first-use cue steps aside** while the menu is open (`data-more-tools` on the root): on a
+  blank board it used to cover the menu.
+- **No separate toolbar button.** Measured beside Excalidraw's toolbar, an extra button leaves
+  about 12 px before the right-hand controls on an iPad, upright and on its side, and none once
+  the Pencil's pen-mode button appears; a desktop-only button would make the iPad the odd one
+  out. Revisit if the toolbar gets room, or if Shubham wants it on wide screens only.

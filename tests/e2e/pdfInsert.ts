@@ -86,6 +86,27 @@ export async function openInsertDialog(page: Page): Promise<Locator> {
   return dialog;
 }
 
+/** The toolbar's More tools menu (D-115). */
+export const moreToolsMenu = (page: Page): Locator =>
+  page.locator(".App-toolbar__extra-tools-dropdown");
+
+/** Opens the toolbar's More tools menu. */
+export async function openMoreTools(page: Page): Promise<Locator> {
+  await press(page, page.locator(".App-toolbar__extra-tools-trigger"));
+  const menu = moreToolsMenu(page);
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Opens "Insert PDF pages…" from the toolbar's More tools menu (D-115). */
+export async function openInsertDialogFromToolbar(page: Page): Promise<Locator> {
+  const menu = await openMoreTools(page);
+  await press(page, menu.getByTestId("more-tools-insert-pdf"));
+  const dialog = insertDialog(page);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 /** Chooses a PDF in the open dialog, as the file picker would. */
 export async function choosePdf(page: Page, bytes: Buffer, name = "sample.pdf"): Promise<void> {
   await page

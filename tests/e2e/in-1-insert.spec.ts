@@ -3,13 +3,17 @@ import { openEditor } from "./canvas.ts";
 import { expect, press, test } from "./fixtures.ts";
 import {
   chooseMode,
+  choosePages,
   choosePdf,
   confirmInsert,
   damagedPdf,
   imagesOnCanvas,
   insertDialog,
   insertFromPdf,
+  moreToolsMenu,
   openInsertDialog,
+  openInsertDialogFromToolbar,
+  openMoreTools,
   openPdfInDialog,
   PAGE,
   passwordPdf,
@@ -163,5 +167,55 @@ test.describe("IN-1, IN-2: inserting PDF pages as reference images", () => {
       "aria-checked",
       "true",
     );
+  });
+});
+
+test.describe("IN-1: Insert PDF pages in the toolbar's More tools menu (D-115)", () => {
+  test("is the menu's first entry, and pages go in from there", async ({ page }) => {
+    await openEditor(page);
+    const cue = page.getByTestId("first-use-cue");
+    await expect(cue).toBeVisible();
+
+    const menu = await openMoreTools(page);
+    // Triya Board's entry comes first, then Excalidraw's own tools (PRV-1 hides the rest).
+    const labels = (await menu.locator("button").filter({ visible: true }).allInnerTexts()).map(
+      (text) => text.split("\n")[0]?.trim() ?? "",
+    );
+    expect(labels).toEqual(["Insert PDF pages…", "Frame tool", "Laser pointer"]);
+    // On a blank board the first-use cue under the toolbar steps aside for the menu.
+    await expect(cue).toBeHidden();
+
+    await press(page, menu.getByTestId("more-tools-insert-pdf"));
+    await expect(insertDialog(page)).toBeVisible();
+    await expect(moreToolsMenu(page)).toHaveCount(0);
+    await openPdfInDialog(page, samplePdf([PAGE.A4, PAGE.A4]), 2);
+    await chooseMode(page, "reference");
+    await choosePages(page, [2]);
+    await confirmInsert(page);
+    await expect.poll(async () => (await imagesOnCanvas(page)).length).toBe(1);
+  });
+
+  test("a dialog closed without inserting gives the keyboard back to the menu's button", async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await openInsertDialogFromToolbar(page);
+    await page.keyboard.press("Escape");
+    await expect(insertDialog(page)).toHaveCount(0);
+    await expect(page.locator(".App-toolbar__extra-tools-trigger")).toBeFocused();
+    await expect(page.getByTestId("first-use-cue")).toBeVisible();
+  });
+
+  test("Excalidraw's own entries still work below it", async ({ page }) => {
+    await openEditor(page);
+    const menu = await openMoreTools(page);
+    await press(page, menu.getByTestId("toolbar-frame"));
+    await expect(moreToolsMenu(page)).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => window.__triyaCanvas?.getAppState().activeTool.type))
+      .toBe("frame");
+    // Opened again, the entry is there again, once.
+    await openMoreTools(page);
+    await expect(moreToolsMenu(page).getByTestId("more-tools-insert-pdf")).toHaveCount(1);
   });
 });
