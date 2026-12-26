@@ -53,7 +53,11 @@ test.describe("TREE-2: inline create and rename", () => {
     await page.keyboard.type("Sketches");
     await page.keyboard.press("Enter");
     // The keyboard stays on the place the folder went into, so the next New makes another
-    // beside it (D-048); the new folder is the row below.
+    // beside it (D-048); the new folder is the row below. The place has the keyboard from the
+    // moment Enter is pressed, before the folder is stored and drawn, so wait for both (its
+    // notice comes once it is stored) before moving down.
+    await expect(page.getByTestId("notices")).toContainText("Folder “Sketches” created");
+    await expect(treeRow(page, "folder", "Sketches")).toBeVisible();
     await expect.poll(() => focusedRow(page)).toBe("project:Pump Station");
     await page.keyboard.press("ArrowDown");
     await expect.poll(() => focusedRow(page)).toBe("folder:Sketches");
@@ -63,6 +67,8 @@ test.describe("TREE-2: inline create and rename", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type("Piping");
     await page.keyboard.press("Enter");
+    await expect(page.getByTestId("notices")).toContainText("Folder “Piping” created");
+    await expect(treeRow(page, "folder", "Piping")).toBeVisible();
     await expect.poll(() => focusedRow(page)).toBe("folder:Sketches");
     await page.keyboard.press("ArrowDown");
     await expect.poll(() => focusedRow(page)).toBe("folder:Piping");
