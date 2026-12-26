@@ -2,16 +2,17 @@
 
 The single place that says where development stands. Every phase PR updates this file.
 
-**Next:** Phase 20 (output and safety), then Phase 22 ([REDESIGN.md](REDESIGN.md) §7). Phases 13 to
-19 and 21 have landed; Phase 15 (the dock) and Phase 17 end at gate U2, which is waiting for
+**Next:** the first production release, `v1.0.0` (Shubham makes the tag and runs Release,
+[DEPLOY.md](DEPLOY.md) §6), then Phase 22 ([REDESIGN.md](REDESIGN.md) §7). Phases 13 to 21 have
+landed; Phase 15 (the dock) and Phase 17 end at gate U2, which is waiting for
 Shubham's look (it does not pause anything). From his first look at U2 (2026-12-15), the
 Explorer now follows a desktop file explorer's rules (D-048): New folder makes siblings, a click
 chooses and the chevron folds, indent guides, drops on the open space under the tree.
 
 Before that cycle: gate M4, the hands-on check before the private trial
 ([#21](https://github.com/Triya-Labs/Triya-Board/issues/21)). Every phase of the first plan has
-landed; the app is release candidate 1.0.0-rc.1. Gates M1, M2 and M3 are still open for Shubham's
-hands-on check.
+landed; `package.json` says 1.0.0, the version the first release ships. Gates M1, M2 and M3 are
+still open for Shubham's hands-on check.
 
 ## Phases
 
@@ -67,12 +68,12 @@ Since 2026-12-13 hosting is Cloudflare Workers (DECISIONS D-042, [DEPLOY.md](DEP
 `main` deploys to staging, pull requests to previews, and production changes only through
 **Actions → Release**.
 
-- Staging (https://triya-board-staging.openengtools.com) and PR previews: **skipped: secrets not
-  configured** until `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set.
-- Production (https://triya-board.openengtools.com): not released yet. The first run of the
-  Release workflow creates it, as `v1.0.0-rc.1`.
-- Shubham decided on 2026-12-05 that missing deploys do not hold up any phase. Until the secrets
-  are set, a gate checklist can be walked on a local build (`npm run build && npm run preview`).
+- Staging (https://triya-board-staging.openengtools.com): live since 2026-12-14, deployed by every
+  push to `main` that changes the app, after the whole suite passed. PR previews work too.
+- Production (https://triya-board.openengtools.com): not released yet. Releases run only from a
+  `v*` tag (D-042); the first will be `v1.0.0`, and its Release run creates the production Worker
+  and its custom domain.
+- Shubham decided on 2026-12-05 that missing deploys do not hold up any phase.
 
 ## Fixes from hands-on use
 

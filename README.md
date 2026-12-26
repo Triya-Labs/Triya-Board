@@ -16,8 +16,8 @@ Home: https://triya-board.openengtools.com (an Open Engineering Tools app)
 
 ## Status
 
-Release candidate 1.0.0-rc.1. Every phase of the development plan has landed; the last hands-on
-check before release (milestone gate M4) is under way. See [docs/STATUS.md](docs/STATUS.md).
+Version 1.0.0. Every phase of the first development plan and most of the UI redesign have landed.
+See [docs/STATUS.md](docs/STATUS.md).
 
 ## Browser support
 

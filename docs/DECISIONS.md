@@ -1054,7 +1054,7 @@ Phase 12 (PERF-1, PRV-2, PRV-3, STO-7, PRD §2 and §8). ARCHITECTURE §11 and �
   through an anchor, so the app makes no request. With no address, no feedback control exists.
   Tests set the address through `window.__triyaFeedbackEmail`, read only when the test flag is
   set, so one build serves both cases.
-- **About** shows the version from `package.json` (now `1.0.0-rc.1`), the MIT licence, the
+- **About** shows the version from `package.json` (`1.0.0-rc.1` then, `1.0.0` at the first release), the MIT licence, the
   privacy statement, the honest-limits statement (PRD principle 6), a short "Getting started" and
   the source link. It opens from the canvas menu and the home screen.
 - **Install.** The browser's install offer (`beforeinstallprompt`) is kept from the first moment
@@ -1113,12 +1113,14 @@ D-003 (Pages) and D-018 (push to `main` deploys production). Guide: `docs/DEPLOY
 - **`main` goes to staging, not production.** Production now changes only when someone clicks
   Release. That keeps the colleague trial (PRD §8) on a site that moves when Shubham decides, while
   `main` still gets a live, fully tested deploy on every merge.
-- **The release button** (`release.yml`, `workflow_dispatch`): the version defaults to
-  `package.json` on `main`; a new tag is only made when `package.json` says that version, and an
-  existing tag must be on `main`. It runs the whole suite on that commit and deploys the build it
-  tested (D-003 still holds), creating the tag and GitHub release before the upload so a failed
-  upload can simply be run again. Running it with an older version redeploys that release.
-  Unlike the Deploy workflow it fails when the secrets are missing.
+- **The release button** (`release.yml`, `workflow_dispatch`) runs **only from a `v*` tag**
+  (Shubham, the same day: "staging shall be from main but release shall be only from tag with
+  v*"). The run refuses a branch, a tag not shaped `v1.2.3` or `v1.2.3-rc.1`, a tag whose
+  `package.json` says another version, and a tagged commit that is not on `main`. It runs the
+  whole suite on that commit and deploys the build it tested (D-003 still holds). The workflow
+  never creates tags; Shubham makes them (GitHub Releases page or `git tag`). Running it from an
+  older tag redeploys that release. Unlike the Deploy workflow it fails when the secrets are
+  missing. It is a button, not a trigger on tag push, so a tag can be checked on staging first.
 - **Names.** Workers `triya-board` and `triya-board-staging`; staging at
   `triya-board-staging.openengtools.com` (a one-level name, easy to type on an iPad); PR previews
   `pr-<number>-triya-board-staging.<subdomain>.workers.dev`. Production and staging are not
